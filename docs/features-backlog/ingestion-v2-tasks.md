@@ -58,8 +58,8 @@ Przeliczane skryptem. Nie edytuj ręcznie.
 
 | | P0 | P1 | P2 | P3 | razem |
 |---|---|---|---|---|---|
-| `finished` | 11 | 0 | 0 | 0 | **11** |
-| `open` | 27 | 42 | 15 | 5 | **89** |
+| `finished` | 16 | 0 | 0 | 0 | **16** |
+| `open` | 22 | 42 | 15 | 5 | **84** |
 | **razem** | 38 | 42 | 15 | 5 | **100** |
 
 ## Gotowe do wzięcia
@@ -68,15 +68,18 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 
 | # | prio | zadanie | odblokowuje |
 |---|---|---|---|
-| **K10** | P0 | Testy kontraktowe protokołu | — |
 | **K11** | P0 | GroupKey zgodny z ContextMapping silnika | L3, M4 |
 | **K13** | P0 | Katalog kluczy konfiguracyjnych z wartościami domyślnymi | — |
-| **K14** | P0 | Dopełnienie pól typów wyników kroków | — |
-| **M1** | P0 | Kontrakt magazynu wierszy, tylko do czytania | L1, M2, Z1 |
-| **S1** | P0 | Encja sesji: jedna maszyna stanów z FAILED | S2, S4, T8, W6 |
+| **M2** | P0 | Encja wiersza, indeksy, TTL, cleaner | M3, M5, S11, T8, W6, Z2 |
+| **S13** | P0 | Tabela przejść sagi jako dokument, nie tylko nazwy testów | — |
+| **S3** | P0 | StepDispatcher in-process i przełącznik transportu | S6, S12 |
+| **S4** | P0 | Start sesji: pre-flight, parsowanie, idempotencja po sha256 | S5, S7, S17 |
+| **Z1** | P0 | Tworzenie kategorii jako osobny, nieprzemilczany krok | Z2, Z3 |
 | **K15** | P1 | Money.plus i minus nie pilnują waluty | — |
+| **L1** | P1 | Worker klasyfikacji i mapowanie na kontrakt silnika | L2, L3, L4 |
 | **R1** | P1 | Moduł rozstrzygania i trwałe mapowania | R2, R6, R7, T8 |
 | **S19** | P1 | Osiemnasta kolumna: saldo po operacji | S18 |
+| **S8** | P1 | AutonomyPolicy i filtr istotności | S9, S16 |
 | **X9** | P1 | confirmBalance w cashflow-api | S18 |
 
 ## Zadania według ścieżek
@@ -94,19 +97,19 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **K7** | P0 | **finished** | Protokół: StepCommand, StepReply, typy wartości | K4 | K8, K13, K14, M1, R1, S1 |
 | **K8** | P0 | **finished** | Dwanaście komend i dwanaście gniazd handlerów | K5, K7 | K10, K11, L1, M3, M5, R2, S2, S12, Z1 |
 | **K9** | P0 | **finished** | Osiem ErrorCode w shared-kernel jednym commitem | K3 | K15, M7 |
-| **K10** | P0 | `open` | Testy kontraktowe protokołu | K8 | — |
+| **K10** | P0 | **finished** | Testy kontraktowe protokołu | K8 | — |
 | **K11** | P0 | `open` | GroupKey zgodny z ContextMapping silnika | K5, K8 | L3, M4 |
 | **K12** | P0 | **finished** | Fixture kanoniczny dla dwóch banków | K3 | T1 |
 | **K13** | P0 | `open` | Katalog kluczy konfiguracyjnych z wartościami domyślnymi | K7 | — |
-| **K14** | P0 | `open` | Dopełnienie pól typów wyników kroków | K7 | — |
+| **K14** | P0 | **finished** | Dopełnienie pól typów wyników kroków | K7 | — |
 | **K15** | P1 | `open` | Money.plus i minus nie pilnują waluty | K9 | — |
 
 ### S — Saga i sesja
 
 | # | prio | status | zadanie | zależy od | odblokowuje |
 |---|---|---|---|---|---|
-| **S1** | P0 | `open` | Encja sesji: jedna maszyna stanów z FAILED | K7 | S2, S4, T8, W6 |
-| **S2** | P0 | `open` | IngestionSaga jako czysta funkcja | K8, S1 | L4, S3, S6, S8, S13, W2 |
+| **S1** | P0 | **finished** | Encja sesji: jedna maszyna stanów z FAILED | K7 | S2, S4, T8, W6 |
+| **S2** | P0 | **finished** | IngestionSaga jako czysta funkcja | K8, S1 | L4, S3, S6, S8, S13, W2 |
 | **S3** | P0 | `open` | StepDispatcher in-process i przełącznik transportu | S2 | S6, S12 |
 | **S4** | P0 | `open` | Start sesji: pre-flight, parsowanie, idempotencja po sha256 | K6, S1 | S5, S7, S17 |
 | **S5** | P0 | `open` | REST v2: start, widok sesji, lista | S4 | S9, S11, S15, T11, U1, U2, W5 |
@@ -129,7 +132,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 
 | # | prio | status | zadanie | zależy od | odblokowuje |
 |---|---|---|---|---|---|
-| **M1** | P0 | `open` | Kontrakt magazynu wierszy, tylko do czytania | K7 | L1, M2, Z1 |
+| **M1** | P0 | **finished** | Kontrakt magazynu wierszy, tylko do czytania | K7 | L1, M2, Z1 |
 | **M2** | P0 | `open` | Encja wiersza, indeksy, TTL, cleaner | M1 | M3, M5, S11, T8, W6, Z2 |
 | **M3** | P0 | `open` | Walidacja wiersza w jednej, zamrożonej kolejności | K8, M2 | M4, M6, M7, M8, M9, M14, T1, T5, U3 |
 | **M4** | P0 | `open` | Grupowanie wierszy i udział w wartości | K11, M3 | M12, Z4 |
@@ -369,13 +372,13 @@ ErrorHttpHandler siedzi w shared-kernelu i mapuje BusinessException.getErrorCode
 ### K10 · Testy kontraktowe protokołu
 
 **PR:** `test(ingestion): testy kontraktowe protokołu sagi`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** K8 · **Odblokowuje:** —
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** K8 · **Odblokowuje:** —
 
 Refleksyjne i serializacyjne: każda komenda jest rekordem implementującym StepCommand, topici unikalne, StepOutcome wyczerpuje kroki, Money przechodzi round-trip Jacksona ze skalą, ZonedDateTime ze strefą i godziną.
 
 **Definicja ukończenia:**
-- 16 przypadków
-- round-trip 1234.50 zachowuje equals, nie tylko compareTo
+- 16 przypadków — dowiezione razem z K7/K8 2026-12-18: 23 metody testowe (46 przypadków po rozwinięciu parametrów) pokrywające **wszystkie 16** nazwanych w specyfikacji 03, plus siedem, które wyszły z czterech znalezionych defektów kontraktu
+- round-trip 1234.50 zachowuje equals, nie tylko compareTo — i przy okazji zmierzone, że ratuje go **typ pola**, a nie `USE_BIG_DECIMAL_FOR_FLOATS`; co naprawdę ginie, to strefa czasowa, i trzeba trzech ustawień (Dziennik 2026-12-18)
 
 **Pliki:** `vidulum-app-ingestion/ingestion-conductor-api/src/test/`
 **Specyfikacja:** [03](ingestion-conductor-design/03-ingestion-conductor-api.md)
@@ -429,13 +432,13 @@ Na 247 KB projektu nazwany jest jeden klucz: vidulum.ingestion.step.transport. B
 ### K14 · Dopełnienie pól typów wyników kroków
 
 **PR:** `feat(ingestion): pełne sygnatury StepOutcome`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** K7 · **Odblokowuje:** —
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** K7 · **Odblokowuje:** —
 
 Pięć wyników kroków ma w specyfikacji tylko podpis w tabeli (CategoriesResolved, GroupsClassified, DecisionsLearned, ImportProgress, ImportCompensated). Dopóki pola nie są rozpisane, każdy worker wymyśla je sobie, a koperta StepReply jest wspólna.
 
 **Definicja ukończenia:**
-- każdy rekord StepOutcome ma wypisane pola i typy
-- test wyczerpujący po StepOutcome.getPermittedSubclasses()
+- każdy rekord StepOutcome ma wypisane pola i typy — dowiezione razem z K7/K8: wszystkie 13, w tym pięć, które miały w specyfikacji sam podpis
+- test wyczerpujący po StepOutcome.getPermittedSubclasses() — `stepOutcomePermitsExactlyTheOutcomesOfDeclaredSteps` sprawdza zgodność w obie strony, wobec `StepOutcomes`
 
 **Pliki:** `vidulum-app-ingestion/ingestion-conductor-api/`
 **Specyfikacja:** [03](ingestion-conductor-design/03-ingestion-conductor-api.md)
@@ -458,14 +461,15 @@ new Money(amount.add(other.amount), currency) — kwota z drugiej strony, waluta
 ### S1 · Encja sesji: jedna maszyna stanów z FAILED
 
 **PR:** `feat(ingestion): sesja jako jedyny rekord procesu`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** K7 · **Odblokowuje:** S2, S4, T8, W6
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** K7 · **Odblokowuje:** S2, S4, T8, W6
 
 IngestionSessionEntity z jedną fazą (nie trzema statusami), steps[], counters, groups[], decisions[], compensations i failure, które NIGDY nie jest zerowane. Plus repozytorium domenowe i DataCleaner.
 
 **Definicja ukończenia:**
 - @Version na encji
 - test: fail → compensate → failure nadal obecne
-- cleaner czyści przez remove(), nie dropCollection
+- cleaner czyści przez remove(), nie dropCollection — zweryfikowane atrapą `MongoTemplate`: `remove` z pustym zapytaniem wołane, `dropCollection` **nigdy**
+- ponad DoD, bo wyszło przy pisaniu: pierwsza porażka wygrywa (późniejsza nie przepisuje przyczyny), fazy końcowej nie da się opuścić, `expire()` odmawia na fazie końcowej, kompensacja dwa razy odmawia, a test strukturalny pilnuje, że encja ma **dokładnie jedno** pole enumowe — drugie byłoby drugim źródłem prawdy
 
 **Pliki:** `vidulum-app-ingestion/ingestion-conductor/`
 **Specyfikacja:** [04](ingestion-conductor-design/04-ingestion-conductor.md) §20.2
@@ -473,14 +477,15 @@ IngestionSessionEntity z jedną fazą (nie trzema statusami), steps[], counters,
 ### S2 · IngestionSaga jako czysta funkcja
 
 **PR:** `feat(ingestion): saga jako czysta funkcja decyzji o następnym kroku`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** K8, S1 · **Odblokowuje:** L4, S3, S6, S8, S13, W2
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** K8, S1 · **Odblokowuje:** L4, S3, S6, S8, S13, W2
 
 next(session, reply, now) → NextAction (Dispatch | Ask | Finish | Compensate | Fail | Ignore). Bez repozytorium, bez Kafki, bez zegara w polu — więc cała decyzyjność procesu jest testowalna tabelą.
 
 **Definicja ukończenia:**
-- 20 testów przejść
-- test parametryzowany po IngestionPhase.values() × StepStatus.values()
-- RESOLVE pomija CLASSIFY, gdy open jest puste
+- 20 testów przejść — jest 26, plus parametryzowany
+- test parametryzowany po IngestionPhase.values() × StepStatus.values() — rozszerzony o `IngestionStep.values()`, bo sama para (faza, status) nie wyznacza decyzji: decyduje **krok**, którego odpowiedź dotyczy. **672 kombinacje**, żadna nie zwraca null ani nie rzuca
+- RESOLVE pomija CLASSIFY, gdy open jest puste — i to jest oszczędność, nie skrót: przy pustym `open` model **nie jest pytany ani razu**
+- ponad DoD: `MaterialityFilter` musiał powstać tutaj, bo bez niego gałąź `Ask` nie ma czego zwrócić. Wyczerpująca tabela jego granic (89/90, 49/50, powód per grupa) zostaje w **S8**
 
 **Pliki:** `vidulum-app-ingestion/ingestion-conductor/.../saga/`
 **Specyfikacja:** [04](ingestion-conductor-design/04-ingestion-conductor.md) §A
@@ -755,13 +760,14 @@ Pokrycie jest twierdzeniem o tym, CO WGRANO, a nie o tym, jakie transakcje istni
 ### M1 · Kontrakt magazynu wierszy, tylko do czytania
 
 **PR:** `feat(ingestion): ingestion-staging-api jako kontrakt tylko do czytania`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** K7 · **Odblokowuje:** L1, M2, Z1
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** K7 · **Odblokowuje:** L1, M2, Z1
 
 IngestionRowsApi: rowsOf, countsOf, rowsOfGroup plus StagedRowView i RowFilter. Trzech czytających (writer, klasyfikacja, conductor), zero piszących poza stagingiem — i kontrakt nie ma metody zapisującej, więc to nie jest obietnica, a kształt.
 
 **Definicja ukończenia:**
-- brak typu Mongo na powierzchni kontraktu
-- ValidationStatus ma trzy stany, bez PENDING_MAPPING
+- brak typu Mongo na powierzchni kontraktu — sprawdzane refleksyjnie po każdej metodzie, razem z asercją, że **żadna nie jest zapisem**: nazwa nie zaczyna się od save/delete/update/mark/apply, a żadna nie zwraca `void`
+- ValidationStatus ma trzy stany, bez PENDING_MAPPING — pętla po `values()`
+- LUKA do rozstrzygnięcia w U5: `RowFilter(statuses, resolved, imported)` z tej specyfikacji **nie wyraża listy „do przejrzenia"** (zaimportowane ORAZ prowizoryczne). Prowizoryczność jest własnością rozstrzygnięcia, nie tych trzech pól, więc da się ją odczytać per wiersz, ale nie stronicować
 
 **Pliki:** `vidulum-app-ingestion/ingestion-staging-api/`
 **Specyfikacja:** [05](ingestion-conductor-design/05-ingestion-staging.md)
@@ -2087,6 +2093,110 @@ testu.
 gdy powstanie `vidulum-ingestion-tests`, fixture'y kanoniczne należą do rodziny ingestion, a nie do
 modułu testowego cashflow — i ta ścieżka znika razem z przenosinami.
 
+### 2026-12-18 — kontrakt wierszy i rekord procesu (K10, K14, M1, S1)
+
+Cały reaktor zielony: **1717 testów, 10:01 min**. Rodzina ingestion: **184 testy w ~7 s, bez Dockera**.
+
+- **K10, K14** oznaczone zrobionymi — **dowiezione razem z K7/K8**, nie wykonane osobno. K10: 23 metody
+  testowe pokrywające wszystkie 16 przypadków z tabeli specyfikacji 03. K14: wszystkie 13 wyników mają
+  pełne sygnatury, a `stepOutcomePermitsExactlyTheOutcomesOfDeclaredSteps` pilnuje zgodności w obie
+  strony. Nie dało się napisać K8 bez pól wyników ani zobaczyć, że `StepOutcome` się nie
+  deserializuje, bez round-tripu.
+- **M1** `ingestion-staging-api`: `IngestionRowsApi`, `StagedRowView`, `RowFilter`, `RowPage`,
+  `RowCounts`, `ValidationStatus`. 14 testów.
+- **S1** `ingestion-conductor`: `IngestionSessionEntity` + `IngestionPhase`, `AutonomyPolicy`,
+  `StepRecord`, `RowCounters`, `GroupRecord`, `DecisionRecord`, `Compensations`, `BalanceCheck`,
+  repozytorium domenowe, repozytorium Mongo i `DataCleaner`. 49 testów.
+
+**Cztery decyzje podjęte po drodze, warte zapisania:**
+
+1. **`SessionId` powstał w `conductor-api`, a `StepCommand.sessionId()` zostaje `String`** — i to nie
+   jest niespójność. Tam jest to **klucz partycji Kafki**, czyli string z definicji brokera, a nie z
+   naszej. Wszędzie, gdzie konsument *pyta o sesję* — czyli w `staging-api` — jest typ, bo metoda
+   biorąca `String` zaprasza dowolny string. Same specyfikacje były tu rozjechane: 03 pokazuje
+   `String`, 05 pokazuje `SessionId`.
+2. **Brak metody zapisującej w kontrakcie jest asercją, nie komentarzem.** Test przechodzi po
+   wszystkich metodach `IngestionRowsApi` i sprawdza, że żadna nie nazywa się jak zapis i żadna nie
+   zwraca `void`. Dzięki temu „krawędź nie urośnie w pisanie do cudzej kolekcji" jest sprawdzane, a
+   nie obiecywane.
+3. **`findStalled` wymaga `$elemMatch`, i to jest pułapka warta nazwania.** Deadline siedzi w tablicy
+   `steps`, więc zapytanie musi w nią sięgnąć: krok bez `finishedAt`, którego `deadline` już minął.
+   Bez `$elemMatch` oba warunki mogłyby zostać spełnione przez **różne** elementy — zakończony krok
+   wczesny i niezakończony późniejszy — i **każda zdrowa sesja wyglądałaby na zawieszoną**.
+4. **Lista faz „w biegu" jest wyprowadzana z enuma**
+   (`Arrays.stream(values()).filter(not(isTerminal))`), a nie wypisywana. Nowa faza nie może zostać
+   pominięta w zapytaniu o zawieszone sesje.
+
+**Zakres pomu conductora celowo niepełny:** `spring-boot-starter-webmvc` dochodzi z **S5**, a
+`spring-kafka` z **S12** — wtedy, gdy moduł naprawdę nabywa te zdolności. Pom jako dokumentacja
+modułu, reguła z CLAUDE.md.
+
+**Luka w specyfikacji, znaleziona przy M1 i wpisana do jego DoD:** `RowFilter(statuses, resolved,
+imported)` **nie wyraża listy „do przejrzenia"** — czyli wierszy zaimportowanych *oraz*
+prowizorycznych, której wprost wymaga ekran sukcesu (specyfikacja 12 §5.3). Prowizoryczność jest
+własnością rozstrzygnięcia, nie tych trzech pól, więc da się ją odczytać per wiersz
+(`StagedRowView.isProvisional()`), ale nie stronicować. Czy filtr dostanie czwarte pole, czy conductor
+zada inne pytanie — do rozstrzygnięcia w **U5**. Nie dopisałem go sam, bo sygnatura jest tym, co M1
+definiuje.
+
+**Czego S1 świadomie nie zrobiło:** zachowań, które należą do późniejszych zadań — filtra istotności
+(S8), odpowiadania na decyzje (S9), TTL decyzji (S10). Encja niesie `DecisionRecord` z
+`autoResolveAt` i metodami `isDue`/`autoResolvedBecause`, ale nikt ich jeszcze nie woła. Saga jako
+czysta funkcja nad tą encją to **S2**.
+
+### 2026-12-18 — saga jako czysta funkcja (S2)
+
+Cały reaktor zielony: **2416 testów, 8:17 min**. Sam conductor: **748 testów w 1 s**, z czego 672 to
+jedna tabela parametryzowana.
+
+`IngestionSaga.next(session, reply, now) → NextAction` plus `start(session, rows, now)`. Sześć
+odpowiedzi w `sealed NextAction`: `Dispatch`, `Ask`, `Finish`, `Compensate`, `Fail`, `Ignore`. Zero
+repozytorium, zero Kafki, zero zegara w polu — saga decyduje, nie działa.
+
+**Trzy rzeczy, które projekt zostawiał otwarte, a implementacja musiała rozstrzygnąć:**
+
+1. **`start` bierze wiersze, wbrew dwuargumentowej sygnaturze ze specyfikacji.** `VALIDATE` jest
+   jedyną komendą niosącą dane wierszowe — dalej podróżuje już tylko `sessionId` — więc `start`, który
+   nie widzi wierszy, nie zbudowałby jedynej komendy, dla której istnieje.
+2. **Identyfikatory są WYPROWADZANE, nie losowane**, i to jest poprawność, nie estetyka:
+   `commandId = {sessionId}:{step}:{occurrence}` jest **ten sam przy każdej próbie**, a
+   `stepId = commandId#{attempt}` — nowy dla każdej. Ponowienie więc *z definicji* używa tego samego
+   `commandId`, co jest warunkiem rozpoznania powtórki przez workera, a `occurrence` rozdziela dwa
+   przebiegi RESOLVE, które są różnymi komendami, a nie ponowieniem jednej. Funkcja zostaje czysta.
+3. **Próg istotności liczy się względem grup WCIĄŻ OTWARTYCH, nie całego wyciągu** — zmierzone na
+   jedynym przykładzie specyfikacji z prawdziwymi liczbami. Osiem grup o udziałach
+   .36/.17/.12/.09/.08/.04/.02/.01 ma dać **pięć** pytań, a daje je tylko wtedy, gdy 90 % bierze się z
+   ich sumy (0,89), nie z 1,0. Przy liczeniu wobec całego wyciągu wychodziło **siedem**. To też
+   użyteczniejszy odczyt: gdy darmowa drabina rozstrzygnęła już 80 % wartości, „90 % wyciągu" jest
+   nieosiągalne i pytaniem zostałaby każda otwarta grupa. Ownerowi nadal raportujemy udział
+   **bezwzględny**, więc „te siedem pytań obejmuje 61 % wyciągu" pozostaje prawdą (S16).
+
+**Parametryzowany test musiał dostać trzeci wymiar.** DoD mówi `IngestionPhase.values()` ×
+`StepStatus.values()`, ale sama ta para nie wyznacza decyzji — decyduje **krok**, którego odpowiedź
+dotyczy. Stąd × `IngestionStep.values()` z pominięciem `PARSE`: **672 kombinacje**, żadna nie zwraca
+null ani nie rzuca.
+
+**`PARTIAL` nie jest zakończeniem i nie ma siódmej odpowiedzi.** Postęp importu wraca jako
+`Ignore("progress on IMPORT, still running")` — krok dalej biegnie, saga nie ma czego decydować.
+Dopisanie siódmego wariantu do `NextAction` kusiło, ale `Ignore` z nazwanym powodem mówi dokładnie
+to samo, a sealed lista zostaje taka, jak w projekcie.
+
+**Dwa pola dołożone do encji sesji:** `statementBalance` i `statementLastOperationDate`. Gałąź
+kontroli salda ich potrzebuje, a napełni je parser dopiero po **S19**. Do tego czasu są null dla
+każdego banku i ta gałąź jest osiągalna wyłącznie z testu — dlatego napisana teraz, a nie odkryta
+później. Encja **nie ma setterów**: pola ustala builder przy tworzeniu sesji, bo to własność wgrania,
+nie stan do mutowania.
+
+**`MaterialityFilter` powstał tutaj**, choć formalnie należy do S8, bo bez niego gałąź `Ask` nie ma
+czego zwrócić. S8 zostaje wyczerpująca tabela granic z §B: 89 wobec 90, 49 wobec 50, powód zapisany
+per nieprzepytana grupa oraz zmierzony przypadek wyciągu kartowego. Jedna decyzja filtra warta
+odnotowania: **grupa bez żadnej sugestii jest nadal warta pytania** — próg `askConfidenceFloor`
+dotyczy *słabego zgadnięcia*, a brak zgadnięcia to inny przypadek: nikt nie wie, więc tylko owner
+może powiedzieć, a istotna grupa nie ma prawa trafić po cichu do fallbacku.
+
+**S13 ma teraz z czego powstać:** tabela przejść jest w kodzie i w 26 nazwanych testach, ale wciąż nie
+ma jej jako dokumentu — to dokładnie to, o co chodzi w tamtym zadaniu.
+
 ## Graf zależności
 
 ```mermaid
@@ -2106,17 +2216,17 @@ flowchart LR
     K7["K7 Protokół: StepCommand, StepReply, typ…"]:::done
     K8["K8 Dwanaście komend i dwanaście gniazd h…"]:::done
     K9["K9 Osiem ErrorCode w shared-kernel jedny…"]:::done
-    K10["K10 Testy kontraktowe protokołu"]:::p0
+    K10["K10 Testy kontraktowe protokołu"]:::done
     K11["K11 GroupKey zgodny z ContextMapping siln…"]:::p0
     K12["K12 Fixture kanoniczny dla dwóch banków"]:::done
     K13["K13 Katalog kluczy konfiguracyjnych z war…"]:::p0
-    K14["K14 Dopełnienie pól typów wyników kroków"]:::p0
+    K14["K14 Dopełnienie pól typów wyników kroków"]:::done
     K15["K15 Money.plus i minus nie pilnują waluty"]:::p1
     L1["L1 Worker klasyfikacji i mapowanie na ko…"]:::p1
     L2["L2 Cache odpowiedzi modelu z czyszczeniem"]:::p1
     L3["L3 Odwzorowanie odpowiedzi silnika na gr…"]:::p1
     L4["L4 Porażka klasyfikacji nie zabiera impo…"]:::p1
-    M1["M1 Kontrakt magazynu wierszy, tylko do c…"]:::p0
+    M1["M1 Kontrakt magazynu wierszy, tylko do c…"]:::done
     M2["M2 Encja wiersza, indeksy, TTL, cleaner"]:::p0
     M3["M3 Walidacja wiersza w jednej, zamrożone…"]:::p0
     M4["M4 Grupowanie wierszy i udział w wartości"]:::p0
@@ -2137,8 +2247,8 @@ flowchart LR
     R8["R8 Drugi upload tego samego banku nie py…"]:::p1
     R9["R9 Generyczne kategorie banku nie są dop…"]:::p1
     R10["R10 Próg tworzenia nowej kategorii dla og…"]:::p2
-    S1["S1 Encja sesji: jedna maszyna stanów z F…"]:::p0
-    S2["S2 IngestionSaga jako czysta funkcja"]:::p0
+    S1["S1 Encja sesji: jedna maszyna stanów z F…"]:::done
+    S2["S2 IngestionSaga jako czysta funkcja"]:::done
     S3["S3 StepDispatcher in-process i przełączn…"]:::p0
     S4["S4 Start sesji: pre-flight, parsowanie,…"]:::p0
     S5["S5 REST v2: start, widok sesji, lista"]:::p0
