@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.multi</groupId>
+        <artifactId>vidulum</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>vidulum-ingestion-staging-api</artifactId>
+    <name>Vidulum Ingestion Staging API</name>
+    <description>
+        CONTRACT R: the rows of a session and their groups, READ-ONLY. It exposes no saving method,
+        and that is the point - the edge cannot grow into writing another module's collection.
+
+        Row data travels by reference and group data by value: one command carries the rows in, and
+        from then on only the sessionId travels, because there are ~38 groups where there are 402
+        rows. Two workers hold this contract (cashflow-writer and classification) plus the conductor,
+        which uses it for one thing: the row preview under GET /api/v2/ingestion/{id}/rows.
+
+        Skeleton created by task K4; filled by task M1.
+        Specification: docs/features-backlog/ingestion-conductor-design/05-ingestion-staging.md
+    </description>
+
+</project>

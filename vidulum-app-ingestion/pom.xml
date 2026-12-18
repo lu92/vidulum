@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.multi</groupId>
+        <artifactId>vidulum</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>vidulum-app-ingestion</artifactId>
+    <packaging>pom</packaging>
+    <name>Vidulum Ingestion Group</name>
+    <description>
+        What a bank statement becomes on its way into a cash flow: one process record, a saga that
+        owns it, and workers that each answer exactly one step.
+
+        An aggregator, not a parent - every module below still inherits from the root pom, so moving
+        a module in or out of this folder changes no dependency and no artifactId. Same arrangement
+        as market/, wealth/ and vidulum-app-cashflow/. Build the group with
+        `./mvnw test -f vidulum-app-ingestion/pom.xml`; that reactor does not contain
+        vidulum-shared-kernel or vidulum-app-cashflow, so it resolves them from the local repository.
+
+        Why many small artifacts instead of one module with packages: the previous attempt
+        (bank-data-ingestion, six sections enforced by ArchUnit) proved the sections could be named
+        and checked, but they still live in one jar - so `importing` reads another section's Spring
+        Data repository and that is legal. A Maven boundary is what turns the rule from a test into
+        a compilation fact.
+
+        Four rules hold inside this group, and all four are checked rather than hoped for:
+        - The conductor depends on no worker's implementation. It owns the saga and declares the
+          step protocol as sockets (ModuleSpi); workers implement them. Its only edge towards a
+          worker is ingestion-staging-api, read-only, used to expose a row preview over REST.
+        - No worker depends on another worker's implementation. The one allowed edge between
+          workers is ingestion-staging-api, and exactly two have it: cashflow-writer and
+          classification.
+        - Only ingestion-cashflow-writer writes to cash flow. createCategory, importHistorical and
+          rollbackImport appear in no other module - a rule on method calls, not packages, because
+          three sections call createCategory today, each with its own catch.
+        - The conductor does not know who classifies. Nothing here reaches spring-ai except
+          ingestion-classification, and nothing depends on ingestion-classification - that leaf
+          position is what makes the classifier replaceable.
+
+        Design: docs/features-backlog/2026-10-24-data-ingestion-conductor-saga.md
+        Per-module specifications: docs/features-backlog/ingestion-conductor-design/00-index.md
+        Measured boundaries: docs/features-backlog/ingestion-conductor-design/10-granice-artefaktow.md
+        Tasks and statuses: docs/features-backlog/ingestion-v2-tasks.md
+
+        The family's tenth artifact, vidulum-ingestion-tests, is deliberately NOT here: it holds
+        every Spring/Testcontainers test of the flow, which needs a running cash flow - that is,
+        the vidulum-cashflow implementation. Were it inside this group, a worker would acquire an
+        edge to an implementation it must not see. It sits next to vidulum-cashflow-tests at the
+        root instead, and is created by task T1.
+    </description>
+
+    <modules>
+        <!-- The vocabulary and the way in: no Spring, no storage, no state -->
+        <module>ingestion-canonical</module>
+        <module>ingestion-intake</module>
+
+        <!-- Contracts: the step protocol, and read-only access to the rows -->
+        <module>ingestion-conductor-api</module>
+        <module>ingestion-staging-api</module>
+
+        <!-- The owner of the process record -->
+        <module>ingestion-conductor</module>
+
+        <!-- Workers: one step each, none aware of another's implementation -->
+        <module>ingestion-staging</module>
+        <module>ingestion-classification</module>
+        <module>ingestion-category-resolution</module>
+        <module>ingestion-cashflow-writer</module>
+    </modules>
+
+</project>

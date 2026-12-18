@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.multi</groupId>
+        <artifactId>vidulum</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>vidulum-ingestion-cashflow-writer</artifactId>
+    <name>Vidulum Ingestion CashFlow Writer</name>
+    <description>
+        The ONLY module that writes to cash flow: PROVISION_CATEGORIES, IMPORT, CONFIRM_BALANCE and
+        the compensating UNIMPORT. Owns no collection of its own.
+
+        Creating categories is a step with its own reply, not a phase inside the import. Today it is
+        the latter, and its failure is swallowed by catch (Exception) { log.warn; processed++; } -
+        after which every row of that category fails one by one in phase two. Here a failed
+        provisioning is StepReply(FAILED), the import does not start, and what was already created
+        goes into the session's compensations.
+
+        Skeleton created by task K4; filled by path Z.
+        Specification: docs/features-backlog/ingestion-conductor-design/08-ingestion-cashflow-writer.md
+    </description>
+
+</project>

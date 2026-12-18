@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.multi</groupId>
+        <artifactId>vidulum</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>vidulum-ingestion-classification</artifactId>
+    <name>Vidulum Ingestion Classification</name>
+    <description>
+        The CLASSIFY worker: asks bank-data-ai-categorization-api about the groups the free ladder
+        could not settle, and maps the engine's answer back onto groups.
+
+        A LEAF - nothing depends on this module, and that is the condition of the classifier being
+        replaceable. It is also the only module in this family that may see spring-ai.
+
+        Its command carries group KEYS, not rows, and the worker fetches the rows through
+        staging-api. Measured, not assumed: CategorizationRequest takes transactions and the engine
+        groups them itself by effectiveMerchant(), so synthetic group representatives would make its
+        grouping a no-op and report transactionCount == 1 - fields filled with an untruth.
+
+        Skeleton created by task K4; filled by path L.
+        Specification: docs/features-backlog/ingestion-conductor-design/06-ingestion-classification.md
+    </description>
+
+</project>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.multi</groupId>
+        <artifactId>vidulum</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>vidulum-ingestion-category-resolution</artifactId>
+    <name>Vidulum Ingestion Category Resolution</name>
+    <description>
+        The RESOLVE, LEARN and UNLEARN worker, and the home of the category ladder - in ONE copy.
+        Today that ladder exists twice (stage_transactions and revalidate_staging, 763 + 436 lines)
+        and the two have already diverged on the order of priorities.
+
+        Owns the durable mappings (ingestion_category_mappings): knowledge about a bank, not about
+        one statement, which is why compensation leaves them alone while it forgets learned patterns.
+
+        Has cashflow-api in its pom FOR TYPES ONLY and calls not one method from it - the category
+        tree arrives in the command as a CategorySnapshot. Also checked on method calls.
+
+        Skeleton created by task K4; filled by path R.
+        Specification: docs/features-backlog/ingestion-conductor-design/07-ingestion-category-resolution.md
+    </description>
+
+</project>

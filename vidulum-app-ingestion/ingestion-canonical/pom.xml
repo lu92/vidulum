@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.multi</groupId>
+        <artifactId>vidulum</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>vidulum-ingestion-canonical</artifactId>
+    <name>Vidulum Ingestion Canonical</name>
+    <description>
+        The row vocabulary of the whole pipeline: CanonicalRow with the seventeen columns the
+        adapter produces, TransactionClassification, PaymentMethod, CanonicalColumns, and GroupKey -
+        the unit of work everything downstream reasons about (~38 groups where there are 402 rows).
+
+        No Spring, no storage, and nothing from this family on its classpath - that last one is an
+        assertion, not an intention. TransactionClassification is deliberately a SECOND copy of the
+        adapter's enum rather than a shared type: the contract between them is a column name and a
+        vocabulary of words, so a shared Java type would be a convenience pretending to be a
+        dependency. The copy is kept honest by a test (task T10), because the tolerance that makes
+        drift safe also makes it silent.
+
+        Skeleton created by task K4; filled by task K5.
+        Specification: docs/features-backlog/ingestion-conductor-design/01-ingestion-canonical.md
+    </description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-shared-kernel</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-cashflow-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+    </dependencies>
+
+</project>

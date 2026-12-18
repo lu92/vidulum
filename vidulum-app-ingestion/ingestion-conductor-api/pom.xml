@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.multi</groupId>
+        <artifactId>vidulum</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>vidulum-ingestion-conductor-api</artifactId>
+    <name>Vidulum Ingestion Conductor API</name>
+    <description>
+        THE STEP PROTOCOL, shaped as ModuleSpi: eleven step commands plus the handler interface
+        each worker plugs into, one StepReply envelope for every step, a sealed StepOutcome, and the
+        group and category value types the steps carry.
+
+        Deliberately WITHOUT a ModuleApi. Nothing asks the conductor anything today, and a contract
+        is written when a consumer exists - not before. When one appears (alerts, in P4), it gains
+        IngestionConductorApi with the methods that consumer asks for, and not one more.
+
+        No Spring. Shaped like ExchangeAdapter in vidulum-exchange-api: the owner of the saga
+        declares the sockets, the workers implement them.
+
+        Skeleton created by task K4; filled by tasks K7 and K8.
+        Specification: docs/features-backlog/ingestion-conductor-design/03-ingestion-conductor-api.md
+    </description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-shared-kernel</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-ingestion-canonical</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-cashflow-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <!-- Test only. The protocol crosses a topic as text, so "does it survive a round trip"
+             is a question about the contract, not about whoever serialises it. -->
+        <dependency>
+            <groupId>org.reflections</groupId>
+            <artifactId>reflections</artifactId>
+            <version>0.10.2</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+</project>

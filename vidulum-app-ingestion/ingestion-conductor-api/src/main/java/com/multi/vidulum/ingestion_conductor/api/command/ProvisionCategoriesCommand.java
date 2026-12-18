@@ -1,0 +1,32 @@
+package com.multi.vidulum.ingestion_conductor.api.command;
+
+import com.multi.vidulum.common.CashFlowId;
+import com.multi.vidulum.ingestion_conductor.api.IngestionStep;
+import com.multi.vidulum.ingestion_conductor.api.StepCommand;
+import com.multi.vidulum.ingestion_conductor.api.value.CategoryPlan;
+
+/**
+ * Create the categories the import will need - a step of its own, with its own reply.
+ *
+ * <p>In the module this replaces it is a phase inside {@code start_import} whose failure is swallowed
+ * by {@code catch (Exception) { log.warn; processed++; }}, after which every row of that category
+ * fails one by one in the next phase: one failure reported as N. Here a failure is
+ * {@code StepReply(FAILED)}, the import does not start, and what was already created is recorded for
+ * compensation.
+ */
+public record ProvisionCategoriesCommand(
+        String sessionId,
+        String commandId,
+        int attempt,
+        CashFlowId cashFlowId,
+        CategoryPlan plan) implements StepCommand {
+
+    public ProvisionCategoriesCommand {
+        plan = plan == null ? CategoryPlan.empty() : plan;
+    }
+
+    @Override
+    public IngestionStep step() {
+        return IngestionStep.PROVISION_CATEGORIES;
+    }
+}
