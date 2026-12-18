@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.multi</groupId>
+        <artifactId>vidulum</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>vidulum-ingestion-staging</artifactId>
+    <name>Vidulum Ingestion Staging</name>
+    <description>
+        The row store and the VALIDATE worker: duplicates, dates, self-transfer, grouping and value
+        share. The only module allowed to write ingestion_rows, and only in answer to a saga command.
+
+        Validation keeps cashflow's order and must not reorder it - importWindow().refusalFor first,
+        monthStatuses.acceptsImportAt only if that passed - because one date can break two conditions
+        at once and the first one decides which ErrorCode an endpoint answers with.
+
+        Rows have a TTL; the session record does not. That is the inverse of today's arrangement,
+        where the session expires after 24h and the import job has no TTL at all.
+
+        Skeleton created by task K4; filled by path M.
+        Specification: docs/features-backlog/ingestion-conductor-design/05-ingestion-staging.md
+    </description>
+
+</project>

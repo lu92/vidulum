@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.multi</groupId>
+        <artifactId>vidulum</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>vidulum-ingestion-intake</artifactId>
+    <name>Vidulum Ingestion Intake</name>
+    <description>
+        Bytes to canonical rows. A leaf: no storage, no state, and parse(byte[], Charset) rather
+        than MultipartFile, because a port has no business forcing a Spring type on its caller.
+
+        A bad row is a position in errors[], never an exception - one broken line must not take the
+        other 401 with it. Where the bank gave no transaction id, intake mints one deterministically:
+        the same input twice yields the same id.
+
+        Skeleton created by task K4; filled by task K6.
+        Specification: docs/features-backlog/ingestion-conductor-design/02-ingestion-intake.md
+    </description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-ingestion-canonical</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-csv</artifactId>
+            <!-- Pinned to the version bank-data-ingestion already uses: both modules coexist until
+                 the old one is removed (X4), and two commons-csv on one classpath is nobody's gain. -->
+            <version>1.10.0</version>
+        </dependency>
+    </dependencies>
+
+</project>

@@ -58,9 +58,9 @@ Przeliczane skryptem. Nie edytuj ręcznie.
 
 | | P0 | P1 | P2 | P3 | razem |
 |---|---|---|---|---|---|
-| `finished` | 5 | 0 | 0 | 0 | **5** |
-| `open` | 33 | 41 | 16 | 5 | **95** |
-| **razem** | 38 | 41 | 16 | 5 | **100** |
+| `finished` | 11 | 0 | 0 | 0 | **11** |
+| `open` | 27 | 42 | 15 | 5 | **89** |
+| **razem** | 38 | 42 | 15 | 5 | **100** |
 
 ## Gotowe do wzięcia
 
@@ -68,8 +68,15 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 
 | # | prio | zadanie | odblokowuje |
 |---|---|---|---|
-| **K4** | P0 | Agregator vidulum-app-ingestion i miejsce w reaktorze | K5, K7 |
-| **K9** | P0 | Siedem ErrorCode w shared-kernel jednym commitem | K15, M7 |
+| **K10** | P0 | Testy kontraktowe protokołu | — |
+| **K11** | P0 | GroupKey zgodny z ContextMapping silnika | L3, M4 |
+| **K13** | P0 | Katalog kluczy konfiguracyjnych z wartościami domyślnymi | — |
+| **K14** | P0 | Dopełnienie pól typów wyników kroków | — |
+| **M1** | P0 | Kontrakt magazynu wierszy, tylko do czytania | L1, M2, Z1 |
+| **S1** | P0 | Encja sesji: jedna maszyna stanów z FAILED | S2, S4, T8, W6 |
+| **K15** | P1 | Money.plus i minus nie pilnują waluty | — |
+| **R1** | P1 | Moduł rozstrzygania i trwałe mapowania | R2, R6, R7, T8 |
+| **S19** | P1 | Osiemnasta kolumna: saldo po operacji | S18 |
 | **X9** | P1 | confirmBalance w cashflow-api | S18 |
 
 ## Zadania według ścieżek
@@ -81,12 +88,12 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **K1** | P0 | **finished** | Analiza stanu obecnego i projekt sagi z conductorem | — | K2 |
 | **K2** | P0 | **finished** | Specyfikacje per moduł: kontrakty, metody, testy | K1 | K3 |
 | **K3** | P0 | **finished** | Audyt granic artefaktów i potwierdzenie /api/v2 | K2 | K4, K9, K12, X7 |
-| **K4** | P0 | `open` | Agregator vidulum-app-ingestion i miejsce w reaktorze | K3 | K5, K7 |
-| **K5** | P0 | `open` | ingestion-canonical: słownik wiersza i GroupKey | K4 | K6, K8, K11, S19, T10 |
-| **K6** | P0 | `open` | ingestion-intake: parser CSV bez Springa | K5 | S4 |
-| **K7** | P0 | `open` | Protokół: StepCommand, StepReply, typy wartości | K4 | K8, K13, K14, M1, R1, S1 |
-| **K8** | P0 | `open` | Jedenaście komend i jedenaście gniazd handlerów | K5, K7 | K10, K11, L1, M3, M5, R2, S2, S12, Z1 |
-| **K9** | P0 | `open` | Siedem ErrorCode w shared-kernel jednym commitem | K3 | K15, M7 |
+| **K4** | P0 | **finished** | Agregator vidulum-app-ingestion i miejsce w reaktorze | K3 | K5, K7 |
+| **K5** | P0 | **finished** | ingestion-canonical: słownik wiersza i GroupKey | K4 | K6, K8, K11, S19, T10 |
+| **K6** | P0 | **finished** | ingestion-intake: parser CSV bez Springa | K5 | S4 |
+| **K7** | P0 | **finished** | Protokół: StepCommand, StepReply, typy wartości | K4 | K8, K13, K14, M1, R1, S1 |
+| **K8** | P0 | **finished** | Dwanaście komend i dwanaście gniazd handlerów | K5, K7 | K10, K11, L1, M3, M5, R2, S2, S12, Z1 |
+| **K9** | P0 | **finished** | Osiem ErrorCode w shared-kernel jednym commitem | K3 | K15, M7 |
 | **K10** | P0 | `open` | Testy kontraktowe protokołu | K8 | — |
 | **K11** | P0 | `open` | GroupKey zgodny z ContextMapping silnika | K5, K8 | L3, M4 |
 | **K12** | P0 | **finished** | Fixture kanoniczny dla dwóch banków | K3 | T1 |
@@ -114,8 +121,8 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **S15** | P1 | `open` | Endpoint przerwania sesji | S5 | U7 |
 | **S16** | P1 | `open` | Jaki procent wartości pokryły zadane pytania | S8 | U4 |
 | **S17** | P1 | `open` | Tryb sesji: backfill czy dowgranie | S4 | S18, S20, U8, X8 |
-| **S18** | P1 | `open` | Wyrównanie salda na koniec każdego wgrania | S17, S20, X9 | U9 |
-| **S19** | P2 | `open` | Osiemnasta kolumna: saldo po operacji | K5 | — |
+| **S18** | P1 | `open` | Wyrównanie salda na koniec każdego wgrania | S17, S19, S20, X9 | U9 |
+| **S19** | P1 | `open` | Osiemnasta kolumna: saldo po operacji | K5 | S18 |
 | **S20** | P1 | `open` | Pokrycie danych: luki, nachodzenie, zapełnianie | S17 | S18, U10 |
 
 ### M — Magazyn wierszy
@@ -274,7 +281,7 @@ Dziesięć krawędzi między sekcjami policzonych plik po pliku, wywołania kont
 ### K4 · Agregator vidulum-app-ingestion i miejsce w reaktorze
 
 **PR:** `build: agregator vidulum-app-ingestion z dziesięcioma modułami`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** K3 · **Odblokowuje:** K5, K7
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** K3 · **Odblokowuje:** K5, K7
 
 Pom-packaged agregator obok market/ i wealth/, z opisem mówiącym, co trzyma rodzinę razem. Moduły puste, ale reaktor policzony: po vidulum-app-cashflow, przed vidulum-cashflow-tests.
 
@@ -288,7 +295,7 @@ Pom-packaged agregator obok market/ i wealth/, z opisem mówiącym, co trzyma ro
 ### K5 · ingestion-canonical: słownik wiersza i GroupKey
 
 **PR:** `feat(ingestion): słownik wiersza kanonicznego jako osobny artefakt`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** K4 · **Odblokowuje:** K6, K8, K11, S19, T10
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** K4 · **Odblokowuje:** K6, K8, K11, S19, T10
 
 CanonicalRow z 17 polami i metodami effective*, TransactionClassification, PaymentMethod, CanonicalColumns oraz GroupKey — jednostka pracy całego pipeline'u. Bez Springa, bez storage, dwie zależności.
 
@@ -303,7 +310,7 @@ CanonicalRow z 17 polami i metodami effective*, TransactionClassification, Payme
 ### K6 · ingestion-intake: parser CSV bez Springa
 
 **PR:** `feat(ingestion): parser kanonicznego CSV jako liść bez Springa`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** K5 · **Odblokowuje:** S4
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** K5 · **Odblokowuje:** S4
 
 CanonicalCsvParser.parse(byte[], Charset) zamiast MultipartFile, błąd wiersza jako pozycja w errors[] a nie wyjątek, deterministyczne nadanie bankTransactionId gdy go nie ma. Heurystyka polskich typów operacji przenosi się tu ze słownika.
 
@@ -311,7 +318,7 @@ CanonicalCsvParser.parse(byte[], Charset) zamiast MultipartFile, błąd wiersza 
 - 25 testów, w tym plik złoty 402-wierszowy
 - zły wiersz nie zabiera 401 pozostałych
 - to samo wejście dwa razy → to samo id
-- UWAGA z K12: udokumentowany przepis hash(operationDate+amount+name) zlepia 30 z 402 wierszy Nest, które są różnymi transakcjami — do skrótu musi wejść coś różnicującego wiersz (saldo po operacji albo numer linii)
+- ROZSTRZYGNIĘTE 2026-12-18, inaczej niż przewidywała ta uwaga: skrót bierze WSZYSTKIE 17 kolumn, nie saldo i nie numer linii. Zmierzone na obu fixture'ach — przepis `operationDate|amount|currency|name` zlepia 17 wierszy Nest i 19 Pekao (nie 30), a pełny wiersz zlepia **zero** na 1193. Numer linii odpada, bo nie jest własnością transakcji: przy nachodzących zakresach (`shouldAcceptOverlappingDateRanges`) ten sam przelew stoi w innej linii i wszystkie 61 duplikatów wyglądałoby na nowe. Saldo odpada, bo to dopiero S19, a Pekao go nie publikuje. Dla wierszy identycznych we wszystkich 17 kolumnach doklejana jest kolejność wystąpienia
 
 **Pliki:** `vidulum-app-ingestion/ingestion-intake/`
 **Specyfikacja:** [02](ingestion-conductor-design/02-ingestion-intake.md)
@@ -319,7 +326,7 @@ CanonicalCsvParser.parse(byte[], Charset) zamiast MultipartFile, błąd wiersza 
 ### K7 · Protokół: StepCommand, StepReply, typy wartości
 
 **PR:** `feat(ingestion): protokół sagi — koperty i typy wartości`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** K4 · **Odblokowuje:** K8, K13, K14, M1, R1, S1
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** K4 · **Odblokowuje:** K8, K13, K14, M1, R1, S1
 
 StepCommand z commandId i attempt, jedna koperta StepReply dla wszystkich kroków, sealed StepOutcome, rozróżnienie FAILED/REJECTED oraz typy grup i kategorii: GroupSummary, Resolution, CategoryPlan, Option, CategorySnapshot.
 
@@ -330,30 +337,30 @@ StepCommand z commandId i attempt, jedna koperta StepReply dla wszystkich krokó
 **Pliki:** `vidulum-app-ingestion/ingestion-conductor-api/`
 **Specyfikacja:** [03](ingestion-conductor-design/03-ingestion-conductor-api.md)
 
-### K8 · Jedenaście komend i jedenaście gniazd handlerów
+### K8 · Dwanaście komend i dwanaście gniazd handlerów
 
 **PR:** `feat(ingestion): komendy kroków i gniazda dla workerów`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** K5, K7 · **Odblokowuje:** K10, K11, L1, M3, M5, R2, S2, S12, Z1
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** K5, K7 · **Odblokowuje:** K10, K11, L1, M3, M5, R2, S2, S12, Z1
 
 Komenda na krok plus interfejs handlera ze stałymi TOPIC i CONTAINER_FACTORY — wzorzec TradeConfirmedHandler. Conductor deklaruje gniazda, workerzy je implementują; kształtem to ModuleSpi, nie ModuleApi.
 
 **Definicja ukończenia:**
-- 11 par komenda/handler
+- **12** par komenda/handler. Tytuł mówił „jedenaście" do 2026-12-18 — liczba sprzed dopisania `CONFIRM_BALANCE` (S18/S19, 2026-10-24). `PARSE` świadomie nie ma ani komendy, ani gniazda: intake jest liściem bez Springa, więc conductor woła go w procesie. §10 dokumentu nadrzędnego wymienia dokładnie te 12
 - topici unikalne i zgodne z konwencją ingestion.cmd.*
 - żadnej koperty z Map<String,String>
 
 **Pliki:** `vidulum-app-ingestion/ingestion-conductor-api/`
 **Specyfikacja:** [03](ingestion-conductor-design/03-ingestion-conductor-api.md)
 
-### K9 · Siedem ErrorCode w shared-kernel jednym commitem
+### K9 · Osiem ErrorCode w shared-kernel jednym commitem
 
-**PR:** `feat(shared-kernel): siedem kodów błędu dla ingestion v2`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** K3 · **Odblokowuje:** K15, M7
+**PR:** `feat(shared-kernel): osiem kodów błędu dla ingestion v2`  
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** K3 · **Odblokowuje:** K15, M7
 
 ErrorHttpHandler siedzi w shared-kernelu i mapuje BusinessException.getErrorCode(), więc każdy nowy kod to zmiana shared-kernela, czyli pełny przebieg reaktora. Osiem kodów po jednym na moduł to osiem przebiegów zamiast jednego — stąd jeden commit na początku.
 
 **Definicja ukończenia:**
-- siedem stałych z właściwymi statusami HTTP — ósma (CASHFLOW_CURRENCY_MISMATCH) weszła już z X7
+- osiem stałych z właściwymi statusami HTTP — tyle, ile wylicza [10](ingestion-conductor-design/10-granice-artefaktow.md) §6. Tytuł mówił „siedem" do 2026-12-18, przy założeniu że ósmą jest `CASHFLOW_CURRENCY_MISMATCH` z X7; zmierzone stała po stałej: tamten kod **nie jest** na liście §6 (siedzi w sekcji CashFlow) i **żadnego** z ośmiu nie było w enumie
 - `./mvnw clean test` cały reaktor zielony, raz
 
 **Pliki:** `vidulum-shared-kernel/src/main/java/com/multi/vidulum/common/error/ErrorCode.java`
@@ -684,7 +691,7 @@ Cały projekt opisuje backfill, a po atestacji cash flow jest OPEN i kolejne wyc
 ### S18 · Wyrównanie salda na koniec każdego wgrania
 
 **PR:** `feat(ingestion): potwierdzenie salda po wgraniu i korekta wyrównująca`  
-**Priorytet:** P1 · **Status:** `open` · **Zależy od:** S17, S20, X9 · **Odblokowuje:** U9
+**Priorytet:** P1 · **Status:** `open` · **Zależy od:** S17, S19, S20, X9 · **Odblokowuje:** U9
 
 Uogólnienie mechanizmu, który już istnieje dla importu historycznego: AttestHistoricalImportCommand ma createAdjustment, agregat tworzy cash change Balance Adjustment (CONFIRMED, Uncategorized, bankTransactionId=null), a projekcja dokłada go do miesiąca ACTIVE. Tutaj to samo, ale po KAŻDYM wgraniu — i to zastępuje atestację miesiąca jako mechanizm kontroli.
 
@@ -702,7 +709,7 @@ Uogólnienie mechanizmu, który już istnieje dla importu historycznego: AttestH
 ### S19 · Osiemnasta kolumna: saldo po operacji
 
 **PR:** `feat(ingestion): balanceAfter w formacie kanonicznym`  
-**Priorytet:** P2 · **Status:** `open` · **Zależy od:** K5 · **Odblokowuje:** —
+**Priorytet:** P1 · **Status:** `open` · **Zależy od:** K5 · **Odblokowuje:** S18
 
 Wyciąg Nest nosi kolumnę Saldo po operacji, a jej ostatnia wartość to 76 047,25 — dokładnie ta liczba, którą przewodnik manualnego testu każe przepisywać RĘCZNIE jako confirmedBalance. Transformacja ją wyrzuca: format kanoniczny ma 17 kolumn i żadna nie nosi salda. Pekao tej kolumny nie ma, więc pole jest opcjonalne.
 
@@ -711,6 +718,13 @@ Wyciąg Nest nosi kolumnę Saldo po operacji, a jej ostatnia wartość to 76 047
 - wymaga jednej zmiany w adapterze, który już dokleja trzy kolumny przy enrichmencie
 - gdy wypełniona, kontrola salda nie wymaga ani jednego kliknięcia ownera
 - fixture kanoniczny Nest dostaje tę kolumnę, Pekao zostaje bez niej — i test to pinuje
+- UWAGA, do rozstrzygnięcia przy wzięciu zadania: **to jedyne zadanie tej tablicy, które narusza
+  invariant „`bank-data-adapter` nietknięty"** (§16 dokumentu nadrzędnego). Adapter ma zabity na stałe
+  adres v1, a tutaj dochodzi mu kolumna — decyzja świadoma, nie przeoczenie. Alternatywa (owner
+  przepisuje saldo ręcznie przy każdym wgraniu) jest dokładnie tym, co S18 ma usunąć
+- wymaga regeneracji fixture'u Nest przez `tools/fixtures/make_canonical_csv.py` i dociągnięcia
+  `CanonicalFixtureMatchesRawStatementTest`; `CanonicalColumns.HEADERS` (K5) nosi już komentarz o tej
+  osiemnastej kolumnie, więc miejsce jest wskazane
 
 **Pliki:** `vidulum-app-ingestion/ingestion-canonical/`, `vidulum-cashflow-tests/src/test/resources/canonical/`
 **Specyfikacja:** [13](ingestion-conductor-design/13-import-ciagly.md)
@@ -901,7 +915,7 @@ W surowym wyciągu Pekao 7 z 791 wierszy ma pustą kolumnę 'Nadawca / Odbiorca'
 - łańcuch kontrahent -> tytuł -> typ operacji, pierwszy niepusty wygrywa
 - pomiar potwierdza wystarczalność: wszystkie 7 wierszy mają niepusty Tytułem, a fixture kanoniczny ma 0 pustych name na 791 wierszy
 - trzeci element łańcucha zostaje mimo to, bo POBRANIE ZALEGŁEJ OPŁATY pokazuje tytuł będący kopią typu — istnieje bank, który zostawi oba puste
-- to NIE to samo co rozliczenia kartowe (M11): tam kontrahent jest, tylko nieprawdziwy jako merchant; tu kontrahenta nie ma i nie powinno być. Wydobywanie kontra uzupełnianie — dwie reguły, łatwe do pomylenia w jednym if
+- to NIE to samo co rozliczenia kartowe (M12): tam kontrahent jest, tylko nieprawdziwy jako merchant; tu kontrahenta nie ma i nie powinno być. Wydobywanie kontra uzupełnianie — dwie reguły, łatwe do pomylenia w jednym if
 - test na siedmiu wierszach opłat z fixture Pekao
 
 **Pliki:** `vidulum-app-ingestion/ingestion-canonical/`
@@ -1954,6 +1968,125 @@ o tym mówić nazwą.
 traci powód dla wyjątku, bo nic nie staje się `ATTESTED` → P2. To rzadki przypadek, w którym
 propozycja **zdejmuje** zadania, a nie dokłada.
 
+### 2026-12-18 — fundament reaktora i kody błędu (K4, K9)
+
+- **K4** Agregator `vidulum-app-ingestion` z **dziewięcioma** modułami i szkieletowymi pomami.
+  Reaktor policzony i sprawdzony: rodzina wchodzi **po grupie cashflow, przed `market`**, czyli na
+  długo przed `vidulum-cashflow-tests`. 39 pozycji w reaktorze zamiast 30.
+- **K9** Osiem `ErrorCode` jednym commitem, własna sekcja `// Ingestion v2` trzymana osobno od kodów
+  v1 — tamte odejdą razem z `bank-data-ingestion` (X4). Pełne `./mvnw clean test`: **1533 testy,
+  zero porażek, 8:02 min**, zapłacone raz.
+
+**Trzy rzeczy zmierzone przy okazji, warte zapamiętania:**
+
+1. **Kodów jest osiem, nie siedem.** Tytuł K9 zakładał, że ósmą stałą jest
+   `CASHFLOW_CURRENCY_MISMATCH` z X7. Sprawdzone stała po stałej: tamtego kodu **nie ma na liście
+   §6** (siedzi w sekcji CashFlow, linia 40), a **żadnego z ośmiu §6 nie było w enumie**. Dodanie
+   siedmiu zostawiłoby ósmą na drugi pełny przebieg reaktora — dokładnie to, czemu to zadanie ma
+   zapobiegać. DoD poprawione.
+2. **`HttpStatus.GONE` (410) nie występował w `ErrorCode` ani razu**, a `INGESTION_SESSION_EXPIRED`
+   go potrzebuje. Sprawdzone przed edycją, czy coś tego nie rozbije: `ApiError.of()` robi
+   `errorCode.getHttpStatus().value()`, bez żadnego `switch` po statusach, więc 410 przechodzi **bez
+   zmiany w `ErrorHttpHandler`**. Nie istnieje też żaden test pinujący `ErrorCode.values()`, czyli
+   dopisanie stałych niczego nie psuje, ale i niczego samo nie potwierdza.
+3. **W repo są dwie konwencje nazw katalogów** i trzeba było wybrać świadomie: `market/` trzyma
+   katalog z prefiksem (`market/vidulum-exchange-api/` = artifactId `vidulum-exchange-api`), a
+   `vidulum-app-cashflow/` bez (`cashflow-api/` = artifactId `vidulum-cashflow-api`). Rodzina idzie
+   za wzorcem cashflow, bo tak pokazuje §8 projektu i tabela w indeksie: katalog
+   `ingestion-canonical/`, artifactId `vidulum-ingestion-canonical`.
+
+**Dziewięć modułów w agregatorze, nie dziesięć.** Tytuł PR mówi „dziesięcioma", bo liczy całą
+rodzinę. `vidulum-ingestion-tests` **świadomie nie trafia do agregatora**: potrzebuje *działającego*
+cash flow, czyli implementacji `vidulum-cashflow`, a gdyby mieszkał wewnątrz grupy, worker zyskałby
+krawędź do implementacji, której nie wolno mu widzieć. Siada obok `vidulum-cashflow-tests` w roocie
+i powstaje z zadaniem **T1** — tak jak mówi specyfikacja 09.
+
+**Czego K4 celowo nie zrobiło:** pomy modułów nie deklarują ani jednej zależności. „Dwie zależności"
+w K5 i „trzy" w K7 są częścią *tamtych* definicji ukończenia, więc wpisanie ich teraz zabrałoby
+asercję zadaniu, które ma ją postawić.
+
+**Dług do rozliczenia przy X5:** CLAUDE.md mówi „full reactor, ~7min, **21 modułów**" — od dziś
+pozycji jest 39, a czas 8 minut. Liczba była nieaktualna już wcześniej (30 pozycji), więc to poprawka
+do zrobienia razem z resztą dokumentacji, nie osobno.
+
+### 2026-12-18 — słownik, parser i protokół (K5, K6, K7, K8)
+
+Trzy pierwsze artefakty rodziny mają kod: **121 testów, 5 sekund, zero Dockera**. Cały reaktor
+zielony — **1654 testy, 8:33 min**.
+
+- **K5** `ingestion-canonical`: `CanonicalRow` (17 pól, 12 metod `effective*`),
+  `TransactionClassification`, `PaymentMethod`, `CanonicalColumns`, `GroupKey`. 37 testów, zależności
+  dokładnie dwie, zero rodziny ingestion na classpathie.
+- **K6** `ingestion-intake`: `CanonicalCsvParser.parse(byte[], Charset)`, `ParseResult/ParseError`,
+  `PolishBankPaymentMethods`, `BankTransactionIdFallback`. 38 testów, w tym **oba prawdziwe wyciągi
+  (1193 wiersze) bez ani jednego błędu wiersza**.
+- **K7 + K8** `ingestion-conductor-api`: protokół — 12 komend, 12 gniazd, 13 wyników, `StepReply`,
+  `StepOutcomes`. 46 testów, w tym refleksyjne i pełny round-trip każdej komendy.
+
+**Cztery defekty kontraktu, które znalazł dopiero round-trip — każdy wysadziłby komunikat na
+topicu**, i żadnego nie dałoby się zobaczyć czytaniem kodu:
+
+1. **`StepOutcome` serializował się i nie dawał odczytać.** Sealed interface bez dyskryminatora:
+   „cannot construct instance of StepOutcome (no Creators)". Dopisane `@JsonTypeInfo` + `@JsonSubTypes`
+   z **wypisanymi nazwami**, nie dedukcją — zmiana nazwy klasy Javy nie ma prawa po cichu zepsuć
+   parsowania odpowiedzi wszystkich workerów. Nazwę wolno dodać, nigdy zmienić.
+2. **Metody wyliczane jechały na drucie jako dane.** Jackson czyta `isX()` na rekordzie jako
+   właściwość, więc `CanonicalRow.isAutoCategorizeable()` szło w każdym komunikacie jako
+   `autoCategorizeable` i było odrzucane przy odczycie — konstruktor kanoniczny takiego parametru nie
+   ma. `@JsonIgnore` w pięciu miejscach (`CanonicalRow`, `CategoryPlanEntry`, `CategoryPlan`,
+   `RowsImported`, `ValidateRowsCommand`).
+3. **`Map<GroupKey, Resolution>` nie dawało się odczytać** — Jackson nie ma deserializatora klucza dla
+   rekordu. `GroupKey` dostał `@JsonValue` + `@JsonCreator`: klucz, który jest jednym stringiem, ma
+   wyglądać jak jeden string.
+4. **`CategorySnapshot` trzeba było przeprojektować, i zdecydował o tym drut.** Pierwszy kształt miał
+   `Map<TypedCategory, CategoryName> parents` — ta sama blokada co wyżej. Rodzic przeniesiony na
+   `CategoryEntry`, mapa zniknęła, a wyszukiwanie iteruje: cash flow ma dziesiątki kategorii, nie
+   tysiące.
+
+**Jedna teza obalona pomiarem, i warto o tym pamiętać.** Napisałem w komentarzu, że
+`USE_BIG_DECIMAL_FOR_FLOATS` jest tym, co ratuje skalę `Money`. **Nieprawda** — mapper bez tej flagi
+round-trypuje `1234.50` tak samo dokładnie, bo pole `Money.amount` jest zadeklarowane jako
+`BigDecimal` i liczba nigdy nie przechodzi przez `double`. Flaga rządzi odczytem do celu
+**nietypowanego** (`Object`, `Map`). Test został, bo ta różnica jest praktyczna: generyczny konsument,
+log albo inspektor DLQ czytający ten protokół do mapy **potrzebuje** flagi, a ten czytający do
+rekordów nie.
+
+**Co naprawdę gubi dane, to strefa czasowa — i trzeba trzech ustawień, nie jednego.** Wyłączenie
+`ADJUST_DATES_TO_CONTEXT_TIME_ZONE` samo nie wystarczyło: strefy nie było już przy zapisie, bo
+`JavaTimeModule` pisze `ZonedDateTime` jako znacznik, a nawet jako ISO niesie **offset**, nie strefę,
+dopóki nie włączy się `WRITE_DATES_WITH_ZONE_ID`. Offset to nie strefa — `+01:00` to Warszawa w
+styczniu i pomyłka w lipcu. To ta sama strata, którą port ingestion już raz przeżył.
+**Kto konfiguruje serializator brokera (S12), musi ustawić wszystkie trzy** — zapisane w javadocu
+testu.
+
+**Dwie rozbieżności w tablicy, obie poprawione w definicjach ukończenia:**
+
+- **K8 to 12 par, nie 11.** Tytuł jest sprzed dopisania `CONFIRM_BALANCE`; `PARSE` świadomie nie ma
+  komendy ani gniazda, bo intake jest liściem bez Springa i conductor woła go w procesie. §10
+  dokumentu nadrzędnego wymienia dokładnie 12.
+- **K6: przepis na `bankTransactionId` rozstrzygnięty inaczej, niż zakładała uwaga w zadaniu.**
+  Ani saldo, ani numer linii — **wszystkie 17 kolumn**. Pomiar: przepis z dokumentu zlepia 17 wierszy
+  Nest i 19 Pekao (nie 30, jak mówiła uwaga), pełny wiersz zlepia **zero na 1193**. Numer linii odpada,
+  bo nie jest własnością transakcji: przy nachodzących zakresach ten sam przelew stoi w innej linii i
+  wszystkie 61 duplikatów wyglądałoby na nowe, czego wprost wymaga `shouldAcceptOverlappingDateRanges`.
+  Saldo odpada, bo to dopiero S19, a Pekao go nie publikuje.
+
+**Dwie decyzje podjęte po drodze, warte zapisania:**
+
+- **Parser sprawdza nagłówek, a nie ustawia go.** Ten, który zastępujemy, *nadaje* nagłówek z prywatnej
+  tablicy, więc plik z właściwą liczbą kolumn w złej kolejności jest mapowany po pozycji bez słowa —
+  kwoty lądują w datach. Tu niezgodność z `CanonicalColumns.HEADERS` to odmowa pliku.
+- **`MM/dd/yyyy` wypadło z listy formatów daty.** Stary parser je przyjmuje obok `dd/MM/yyyy`, więc
+  każda data, której dzień jest ≤ 12, parsuje się pod oboma i wygrywa pierwszy. Dwa odczyty
+  `03/04/2023` to nie tolerancja, to rzut monetą o to, w którym miesiącu wyląduje transakcja.
+
+**Dług, świadomy:** `GoldenCanonicalFileTest` czyta fixture'y **ścieżką w repozytorium**
+(`../../vidulum-cashflow-tests/...`), bo intake nie może zależeć od modułu, który zależy od
+`vidulum-cashflow`. Kopia 108 KB CSV rozjechałaby się z tą, którą
+`CanonicalFixtureMatchesRawStatementTest` pinuje wobec surowego wyciągu. **Do rozstrzygnięcia w T1**:
+gdy powstanie `vidulum-ingestion-tests`, fixture'y kanoniczne należą do rodziny ingestion, a nie do
+modułu testowego cashflow — i ta ścieżka znika razem z przenosinami.
+
 ## Graf zależności
 
 ```mermaid
@@ -1967,12 +2100,12 @@ flowchart LR
     K1["K1 Analiza stanu obecnego i projekt sagi…"]:::done
     K2["K2 Specyfikacje per moduł: kontrakty, me…"]:::done
     K3["K3 Audyt granic artefaktów i potwierdzen…"]:::done
-    K4["K4 Agregator vidulum-app-ingestion i mie…"]:::p0
-    K5["K5 ingestion-canonical: słownik wiersza…"]:::p0
-    K6["K6 ingestion-intake: parser CSV bez Spri…"]:::p0
-    K7["K7 Protokół: StepCommand, StepReply, typ…"]:::p0
-    K8["K8 Jedenaście komend i jedenaście gniazd…"]:::p0
-    K9["K9 Siedem ErrorCode w shared-kernel jedn…"]:::p0
+    K4["K4 Agregator vidulum-app-ingestion i mie…"]:::done
+    K5["K5 ingestion-canonical: słownik wiersza…"]:::done
+    K6["K6 ingestion-intake: parser CSV bez Spri…"]:::done
+    K7["K7 Protokół: StepCommand, StepReply, typ…"]:::done
+    K8["K8 Dwanaście komend i dwanaście gniazd h…"]:::done
+    K9["K9 Osiem ErrorCode w shared-kernel jedny…"]:::done
     K10["K10 Testy kontraktowe protokołu"]:::p0
     K11["K11 GroupKey zgodny z ContextMapping siln…"]:::p0
     K12["K12 Fixture kanoniczny dla dwóch banków"]:::done
@@ -2021,7 +2154,7 @@ flowchart LR
     S16["S16 Jaki procent wartości pokryły zadane…"]:::p1
     S17["S17 Tryb sesji: backfill czy dowgranie"]:::p1
     S18["S18 Wyrównanie salda na koniec każdego wg…"]:::p1
-    S19["S19 Osiemnasta kolumna: saldo po operacji"]:::p2
+    S19["S19 Osiemnasta kolumna: saldo po operacji"]:::p1
     S20["S20 Pokrycie danych: luki, nachodzenie, z…"]:::p1
     T1["T1 Moduł testów integracyjnych i jego ba…"]:::p0
     T2["T2 Reguły architektoniczne rodziny, zero…"]:::p0
@@ -2143,6 +2276,7 @@ flowchart LR
     S8 --> S16
     S4 --> S17
     S17 --> S18
+    S19 --> S18
     S20 --> S18
     X9 --> S18
     K5 --> S19

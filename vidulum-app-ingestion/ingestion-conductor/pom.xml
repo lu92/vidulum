@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.multi</groupId>
+        <artifactId>vidulum</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>vidulum-ingestion-conductor</artifactId>
+    <name>Vidulum Ingestion Conductor</name>
+    <description>
+        The owner of the only process record. Holds the session entity (ingestion_sessions), the
+        saga as a pure function, the REST surface under /api/v2/ingestion, the autonomy policy and
+        the recovery scheduler.
+
+        One state machine, not three. The module it replaces keeps StagingSessionStatus,
+        ClassificationStatus and ImportJobStatus side by side, so a failed classification leaves the
+        session saying HAS_UNMAPPED_CATEGORIES and the UI with nothing to show. Here FAILED exists as
+        a phase, failure is never cleared once recorded, and compensation lives in the same document
+        as progress - so a rollback cannot leave a second record saying COMPLETED over an empty cash
+        flow.
+
+        IngestionSaga has no Spring, no Mongo and no Kafka: next(session, reply, now) returns a
+        sealed NextAction, which is why it is tested by a transition table rather than a container.
+        From cashflow-api it uses exactly two methods, exists and skeletonOf - a rule on method
+        calls, checked.
+
+        Skeleton created by task K4; filled by path S.
+        Specification: docs/features-backlog/ingestion-conductor-design/04-ingestion-conductor.md
+    </description>
+
+</project>

@@ -18,6 +18,7 @@
 	<modules>
 		<module>vidulum-shared-kernel</module>
 		<module>vidulum-app-cashflow</module>
+		<module>vidulum-app-ingestion</module>
 		<module>market</module>
 		<module>wealth</module>
 		<module>vidulum-cashflow-tests</module>

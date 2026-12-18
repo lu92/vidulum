@@ -89,6 +89,17 @@ public enum ErrorCode {
     // Bank Data Ingestion - Conflicts
     INGESTION_JOB_ALREADY_EXISTS(HttpStatus.CONFLICT, "Import job already exists for this staging session"),
 
+    // Ingestion v2 - the conductor's session, steps and decisions.
+    // Kept apart from the codes above: those belong to bank-data-ingestion and go when it does (X4).
+    INGESTION_SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "Ingestion session not found"),
+    INGESTION_SESSION_ALREADY_ACTIVE(HttpStatus.CONFLICT, "Another ingestion session for this cash flow is still running"),
+    INGESTION_SESSION_EXPIRED(HttpStatus.GONE, "Ingestion session has expired"),
+    INGESTION_DECISION_NOT_FOUND(HttpStatus.NOT_FOUND, "Ingestion decision not found"),
+    INGESTION_DECISION_CLOSED(HttpStatus.CONFLICT, "Ingestion decision has already been settled"),
+    INGESTION_STEP_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "Ingestion step failed after all attempts"),
+    INGESTION_COMPENSATION_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "Ingestion cannot be compensated any more"),
+    INGESTION_PLAN_INVALID(HttpStatus.INTERNAL_SERVER_ERROR, "Category plan lists a child before its parent"),
+
     // CashFlow - Rollover
     CASHFLOW_ROLLOVER_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "Month rollover not allowed"),
 
