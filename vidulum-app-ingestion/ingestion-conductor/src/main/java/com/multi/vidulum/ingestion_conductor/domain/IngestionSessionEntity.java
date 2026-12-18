@@ -199,6 +199,47 @@ public class IngestionSessionEntity {
     }
 
     /**
+     * Whether this reply is for the attempt that is actually running.
+     *
+     * <p>Both ids, not just the command: the command id is the same across retries by design, so it
+     * alone cannot tell attempt two's answer from attempt three's. A late answer to a superseded
+     * attempt has to be harmless.
+     */
+    public boolean isCurrentReply(String stepId, String commandId) {
+        return currentStep()
+                .map(step -> step.stepId().equals(stepId) && step.commandId().equals(commandId))
+                .orElse(false);
+    }
+
+    /** Records the questions put to the owner. Appends, because a session may be asked more than once. */
+    public void recordDecisions(List<DecisionRecord> asked, Instant now) {
+        decisions.addAll(asked);
+        this.lastModifiedAt = now;
+    }
+
+    /** Replaces one decision with its answered or auto-resolved form. */
+    public void replaceDecision(DecisionRecord answered, Instant now) {
+        for (int i = 0; i < decisions.size(); i++) {
+            if (decisions.get(i).decisionId().equals(answered.decisionId())) {
+                decisions.set(i, answered);
+                this.lastModifiedAt = now;
+                return;
+            }
+        }
+    }
+
+    /** Where the groups are settled as the resolution comes back. */
+    public void replaceGroup(GroupRecord resolved, Instant now) {
+        for (int i = 0; i < groups.size(); i++) {
+            if (groups.get(i).groupKey().equals(resolved.groupKey())) {
+                groups.set(i, resolved);
+                this.lastModifiedAt = now;
+                return;
+            }
+        }
+    }
+
+    /**
      * Records the failure and moves to {@link IngestionPhase#FAILED}.
      *
      * <p>The first failure wins: a later one does not overwrite the reason the session got here, and

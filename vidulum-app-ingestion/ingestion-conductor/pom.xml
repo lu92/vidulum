@@ -51,6 +51,14 @@
             <version>${project.version}</version>
         </dependency>
 
+        <!-- Bytes to canonical rows. A leaf with no Spring and no storage, so the conductor calls it
+             in process rather than paying a broker round trip for a pure function. -->
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-ingestion-intake</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
         <!-- Read-only, and used for exactly one thing: the row preview the REST surface exposes. -->
         <dependency>
             <groupId>com.multi</groupId>
@@ -65,8 +73,8 @@
             <version>${project.version}</version>
         </dependency>
 
-        <!-- "This module persists" - the pom as documentation. webmvc arrives with S5 and
-             spring-kafka with S12, when the module actually acquires those capabilities. -->
+        <!-- "This module persists", and since S3 also "speaks events" - the pom as documentation.
+             spring-boot-starter-webmvc arrives with S5, when the module gains its endpoints. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-mongodb</artifactId>
@@ -74,6 +82,10 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-classic</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.kafka</groupId>
+            <artifactId>spring-kafka</artifactId>
         </dependency>
     </dependencies>
 

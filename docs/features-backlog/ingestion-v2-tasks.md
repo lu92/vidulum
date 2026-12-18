@@ -58,8 +58,8 @@ Przeliczane skryptem. Nie edytuj ręcznie.
 
 | | P0 | P1 | P2 | P3 | razem |
 |---|---|---|---|---|---|
-| `finished` | 16 | 0 | 0 | 0 | **16** |
-| `open` | 22 | 42 | 15 | 5 | **84** |
+| `finished` | 20 | 0 | 0 | 0 | **20** |
+| `open` | 18 | 42 | 15 | 5 | **80** |
 | **razem** | 38 | 42 | 15 | 5 | **100** |
 
 ## Gotowe do wzięcia
@@ -71,16 +71,18 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **K11** | P0 | GroupKey zgodny z ContextMapping silnika | L3, M4 |
 | **K13** | P0 | Katalog kluczy konfiguracyjnych z wartościami domyślnymi | — |
 | **M2** | P0 | Encja wiersza, indeksy, TTL, cleaner | M3, M5, S11, T8, W6, Z2 |
+| **S12** | P0 | Kafka: topici komend, topic odpowiedzi, dispatcher | T1, T9, W4, Z4 |
 | **S13** | P0 | Tabela przejść sagi jako dokument, nie tylko nazwy testów | — |
-| **S3** | P0 | StepDispatcher in-process i przełącznik transportu | S6, S12 |
-| **S4** | P0 | Start sesji: pre-flight, parsowanie, idempotencja po sha256 | S5, S7, S17 |
+| **S5** | P0 | REST v2: start, widok sesji, lista | S9, S11, S15, T11, U1, U2, W5 |
 | **Z1** | P0 | Tworzenie kategorii jako osobny, nieprzemilczany krok | Z2, Z3 |
 | **K15** | P1 | Money.plus i minus nie pilnują waluty | — |
 | **L1** | P1 | Worker klasyfikacji i mapowanie na kontrakt silnika | L2, L3, L4 |
 | **R1** | P1 | Moduł rozstrzygania i trwałe mapowania | R2, R6, R7, T8 |
+| **S17** | P1 | Tryb sesji: backfill czy dowgranie | S18, S20, U8, X8 |
 | **S19** | P1 | Osiemnasta kolumna: saldo po operacji | S18 |
 | **S8** | P1 | AutonomyPolicy i filtr istotności | S9, S16 |
 | **X9** | P1 | confirmBalance w cashflow-api | S18 |
+| **W1** | P2 | Ponowienia, backoff i rozróżnienie FAILED/REJECTED | W3 |
 
 ## Zadania według ścieżek
 
@@ -110,11 +112,11 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 |---|---|---|---|---|---|
 | **S1** | P0 | **finished** | Encja sesji: jedna maszyna stanów z FAILED | K7 | S2, S4, T8, W6 |
 | **S2** | P0 | **finished** | IngestionSaga jako czysta funkcja | K8, S1 | L4, S3, S6, S8, S13, W2 |
-| **S3** | P0 | `open` | StepDispatcher in-process i przełącznik transportu | S2 | S6, S12 |
-| **S4** | P0 | `open` | Start sesji: pre-flight, parsowanie, idempotencja po sha256 | K6, S1 | S5, S7, S17 |
+| **S3** | P0 | **finished** | StepDispatcher in-process i przełącznik transportu | S2 | S6, S12 |
+| **S4** | P0 | **finished** | Start sesji: pre-flight, parsowanie, idempotencja po sha256 | K6, S1 | S5, S7, S17 |
 | **S5** | P0 | `open` | REST v2: start, widok sesji, lista | S4 | S9, S11, S15, T11, U1, U2, W5 |
-| **S6** | P0 | `open` | Odbiór odpowiedzi kroków i idempotencja | S2, S3 | S12, W1 |
-| **S7** | P0 | `open` | Jedna aktywna sesja na cash flow w fazie SETUP | S4 | U1 |
+| **S6** | P0 | **finished** | Odbiór odpowiedzi kroków i idempotencja | S2, S3 | S12, W1 |
+| **S7** | P0 | **finished** | Jedna aktywna sesja na cash flow w fazie SETUP | S4 | U1 |
 | **S8** | P1 | `open` | AutonomyPolicy i filtr istotności | S2 | S9, S16 |
 | **S9** | P1 | `open` | Decyzje usera w jednym żądaniu | S5, S8 | R6, S10, T4, U4 |
 | **S10** | P1 | `open` | TTL decyzji: polityka zamiast utraty uploadu | S9 | U7 |
@@ -493,13 +495,14 @@ next(session, reply, now) → NextAction (Dispatch | Ask | Finish | Compensate |
 ### S3 · StepDispatcher in-process i przełącznik transportu
 
 **PR:** `feat(ingestion): transport kroku wymienny, domyślnie in-process`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** S2 · **Odblokowuje:** S6, S12
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** S2 · **Odblokowuje:** S6, S12
 
 vidulum.ingestion.step.transport = kafka | in-process, domyślnie in-process — bo matchIfMissing na implementacji zdalnej jest pułapką, którą ten projekt już raz przeżył. Testy komponentowe przechodzą całą sagę bez Dockera.
 
 **Definicja ukończenia:**
-- dwie implementacje, dokładnie jedna jako bean
-- domyślna jest lokalna
+- dwie implementacje, dokładnie jedna jako bean — sprawdzone `ApplicationContextRunner`-em na prawdziwym kontekście, nie refleksją po adnotacji (adnotacja niczego nie dowodzi: 28 adnotacji indeksu w tym repo nie tworzyło żadnego indeksu)
+- domyślna jest lokalna — i `matchIfMissing` siedzi **na niej**, nigdy na zdalnej
+- ponad DoD: nieznana wartość property zostawia aplikację **bez** dyspozytora zamiast po cichu wybrać jedną z dwóch; 12 komend ma 12 tras, a brak workera na classpathie kończy się głośnym wyjątkiem z nazwą kroku i sesji
 
 **Pliki:** `vidulum-app-ingestion/ingestion-conductor/.../saga/`
 **Specyfikacja:** [04](ingestion-conductor-design/04-ingestion-conductor.md)
@@ -507,13 +510,14 @@ vidulum.ingestion.step.transport = kafka | in-process, domyślnie in-process —
 ### S4 · Start sesji: pre-flight, parsowanie, idempotencja po sha256
 
 **PR:** `feat(ingestion): start sesji z pre-flightem cash flow i idempotencją pliku`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** K6, S1 · **Odblokowuje:** S5, S7, S17
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** K6, S1 · **Odblokowuje:** S5, S7, S17
 
 exists + skeletonOf przed założeniem sesji (404/409 natychmiast), parsowanie przez intake, sha256 pliku jako klucz idempotencji startu, zapis sesji w fazie PARSED i wysłanie ValidateRowsCommand.
 
 **Definicja ukończenia:**
-- brak cash flow → 404, sesja nie powstaje
-- ten sam plik dwa razy → ten sam sessionId
+- brak cash flow → 404, sesja nie powstaje — **ani jednego zapisu**, bo 404 zostawiające niedoszłą sesję jest gorsze niż samo 404
+- ten sam plik dwa razy → ten sam sessionId, i sprawdzane **przed** strażnikiem jednej sesji: ponowne wgranie tego samego pliku to podwójne kliknięcie, nie konflikt
+- ponad DoD: rekord kroku zapisywany **przed** wysłaniem komendy, żeby awaria między jednym a drugim zostawiła krok bez odpowiedzi — wznawialny przez W3, zamiast zgubionej komendy
 
 **Pliki:** `vidulum-app-ingestion/ingestion-conductor/.../app/commands/`
 **Specyfikacja:** [04](ingestion-conductor-design/04-ingestion-conductor.md) §D
@@ -535,13 +539,14 @@ POST /api/v2/ingestion (202 + sessionId), GET /api/v2/ingestion/{id} z pełnym s
 ### S6 · Odbiór odpowiedzi kroków i idempotencja
 
 **PR:** `feat(ingestion): StepReplyListener i idempotentne księgowanie odpowiedzi`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** S2, S3 · **Odblokowuje:** S12, W1
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** S2, S3 · **Odblokowuje:** S12, W1
 
 Odpowiedź po commandId zamyka krok; duplikat jest ignorowany, odpowiedź na nieaktualny stepId też, odpowiedź dla nieznanej sesji nie wywala konsumenta.
 
 **Definicja ukończenia:**
-- trzy testy ignorowania
+- trzy testy ignorowania — nieznana sesja (konsument nie wywala się), duplikat, odpowiedź na nieaktualną próbę (po `stepId`, bo `commandId` jest z założenia ten sam przy ponowieniu)
 - historia kroków przeżywa ponowienia (trzy StepRecord, nie jeden)
+- ponad DoD: księgowanie wyniku na sesji jako **wyczerpujący switch po `StepOutcome`**, więc czternasty wynik nie przejdzie bez decyzji, gdzie trafiają jego liczby; plus `SagaLoopClosesTest` — dowód, że pętla naprawdę się zamyka od pierwszej komendy do `IMPORTED`
 
 **Pliki:** `vidulum-app-ingestion/ingestion-conductor/.../saga/`
 **Specyfikacja:** [04](ingestion-conductor-design/04-ingestion-conductor.md) §A
@@ -549,7 +554,7 @@ Odpowiedź po commandId zamyka krok; duplikat jest ignorowany, odpowiedź na nie
 ### S7 · Jedna aktywna sesja na cash flow w fazie SETUP
 
 **PR:** `feat(ingestion): strażnik jednej aktywnej sesji na cash flow w SETUP`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** S4 · **Odblokowuje:** U1
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** S4 · **Odblokowuje:** U1
 
 rollbackImport kasuje cały import cash flow, nie wiersze jednej sesji — więc dwie sesje w SETUP znaczyłyby, że kompensacja jednej zabiera dane drugiej. Druga sesja dostaje 409, dopóki pierwsza nie jest w stanie końcowym.
 
@@ -2197,6 +2202,119 @@ może powiedzieć, a istotna grupa nie ma prawa trafić po cichu do fallbacku.
 **S13 ma teraz z czego powstać:** tabela przejść jest w kodzie i w 26 nazwanych testach, ale wciąż nie
 ma jej jako dokumentu — to dokładnie to, o co chodzi w tamtym zadaniu.
 
+### 2026-12-18 — transport kroku i start sesji (S3, S4, S7)
+
+Cały reaktor zielony: **2450 testów, 8:22 min**. Conductor: **782 testy w ~2 s**.
+
+- **S3** `StepDispatcher` + `InProcessStepDispatcher` + `KafkaStepDispatcher` + `StepTransportConfig`.
+- **S4** `StartIngestionCommand` i jego handler: pre-flight, sha256, parsowanie w procesie, zapis sesji
+  w fazie `PARSED`, wysłanie `ValidateRowsCommand`.
+- **S7** domknięte przy okazji S4 — strażnik jednej aktywnej sesji to cztery linie w tym samym
+  handlerze i nie dało się go sensownie odłożyć, bo kolejność sprawdzeń *jest* tu kontraktem.
+
+**Kolejność czterech sprawdzeń w starcie to kontrakt, nie szczegół:**
+
+1. **Pre-flight wobec cash flow** (`exists`, `skeletonOf` — jedyne dwie metody, jakie ten moduł woła z
+   tamtego kontraktu). Nieznany albo zamknięty cash flow dostaje odpowiedź natychmiast i **sesja nie
+   powstaje**: 404 zostawiające niedoszłą sesję jest gorsze niż samo 404.
+2. **Idempotencja po treści** — te same bajty dla tego samego cash flow zwracają istniejącą sesję.
+   Sprawdzane **przed** strażnikiem, bo ponowne wgranie tego samego pliku w trakcie jego sesji to
+   podwójne kliknięcie, a nie konflikt. Odwrotna kolejność dawałaby 409 na podwójny klik.
+3. **Jedna sesja w SETUP** (S7) — i tylko w SETUP. Gdy cash flow jest OPEN, każde wgranie dokłada do
+   historii, której nikt nie wycofuje hurtem, więc nachodzące się sesje przestają być groźne. To
+   fundament trybu ciągłego z S17.
+4. **Parsowanie w procesie** — intake jest liściem bez Springa, więc nie ma rundy przez brokera dla
+   czystej funkcji. Plik niebędący kanonicznym CSV rzuca; zły **wiersz** nie rzuca, tylko zwiększa
+   licznik.
+
+**Rekord kroku zapisywany PRZED wysłaniem komendy.** Awaria między jednym a drugim zostawia wtedy krok
+bez odpowiedzi — czyli coś, co wznowi harmonogram odzysku (W3). Odwrotna kolejność gubi komendę bez
+śladu.
+
+**Dwie decyzje projektowe warte zapisania:**
+
+- **`matchIfMissing` siedzi na implementacji LOKALNEJ, nigdy na zdalnej** — to jest cała lekcja, nie
+  szczegół. Port ingestion, który ta rodzina zastępuje, miał ją na implementacji **HTTP** pod
+  property, którego nic nie ustawiało, więc aplikacja tworzyła kategorie, wołając własne endpointy po
+  loopbacku wewnątrz jednego JVM; każdy test integracyjny wyłączał to i podstawiał atrapę, i dlatego
+  defekt przeżył tak długo. Sprawdzone `ApplicationContextRunner`-em na prawdziwym kontekście, bo
+  asercja na obecność adnotacji nie dowodzi niczego — 28 adnotacji indeksu w tym repo nie tworzyło
+  żadnego indeksu aż do F1.
+- **Nieznana wartość property zostawia aplikację bez dyspozytora.** Cichy wybór którejkolwiek z dwóch
+  implementacji znaczyłby, że wdrożenie nie robi tego, co mówi jego konfiguracja.
+
+**`SessionIdGenerator` nie wyprowadza id z hasha pliku**, choć to zrobiłoby idempotencję strukturalną.
+Byłoby jednak błędne: owner, który wycofał import i wgrywa ten sam plik ponownie, zasługuje na **nową**
+sesję, a nie na wskrzeszenie tej, którą właśnie cofnął. Idempotencja jest wyszukaniem po hashu, bo
+wyszukanie może wziąć pod uwagę fazę sesji — wyprowadzone id nie mogłoby.
+
+**`KafkaStepDispatcher` powstał, ale celowo niekompletny:** publikuje komendę na topic kroku z kluczem
+`sessionId`, czyta nazwy topiców ze stałych gniazd (zero nazwy topicu jako gołego stringa) — i **nie**
+tworzy topiców, nie ustawia partycji ani retencji, nie podpina listenera odpowiedzi i nie kieruje
+wiadomości trujących do DLQ. To są **S12** i **W4**; tutaj jest sama połowa wysyłająca, żeby dało się
+dowieść działania przełącznika, zanim broker wejdzie do buildu.
+
+**Pom conductora dostał `spring-kafka`** — moduł od teraz „mówi zdarzeniami". `spring-boot-starter-webmvc`
+nadal czeka na **S5**, czyli na moment, w którym moduł naprawdę zyska endpointy.
+
+**Atrapa `CashFlowModuleApi` w teście rzuca na siedmiu z dziewięciu metod**, zamiast je udawać.
+Conductor woła dokładnie dwie; dopóki **T2** nie sprawdzi tego na poziomie wywołań, atrapa, która
+krzyczy na pozostałych, jest najtańszym sposobem, żeby zauważyć, gdyby to przestało być prawdą.
+
+### 2026-12-18 — odbiór odpowiedzi domyka pętlę (S6)
+
+Cały reaktor zielony: **2468 testów, 8:25 min**. Conductor: **800 testów w ~2 s**.
+
+`StepReplyHandler` (gniazdo w kontrakcie), `RecordStepReplyCommand` + handler (księgowanie),
+`StepReplyListener` (@KafkaListener, tylko przy transporcie `kafka`). Od tego zadania **pętla jest
+zamknięta**: saga wysyła → worker odpowiada → odpowiedź jest księgowana → saga decyduje dalej.
+
+**Podział pracy, który jest całym powodem, dla którego saga jest czystą funkcją:** handler **pisze i
+wysyła**, saga **decyduje**, i żadne z nich nie robi roboty drugiego. Czytając jedno, wiadomo co się
+dzieje; czytając drugie — dlaczego.
+
+**Trzy odpowiedzi muszą być nieszkodliwe, nie wyjątkowe**, bo broker redostarcza, a odzysk ściga się
+ze spóźnioną odpowiedzią:
+
+1. **Odpowiedź dla nieistniejącej sesji** — retencja ją usunęła albo nigdy jej nie było. Log i koniec:
+   listener, który tu rzuci, **przestaje konsumować dla wszystkich**.
+2. **Duplikat** — ten sam `commandId`, krok już zamknięty.
+3. **Odpowiedź na wyprzedzoną próbę** — `commandId` jest z założenia ten sam przy ponowieniu, więc
+   **tylko `stepId`** odróżnia odpowiedź drugiej próby od trzeciej. Stąd `isCurrentReply(stepId, commandId)`
+   na encji, a nie samo `isCurrentCommand`.
+
+Wszystkie trzy rozpoznaje **saga** i zwraca `Ignore`, więc reguła mieszka w jednym miejscu, a handler
+musi tylko nic nie zapisać, gdy to usłyszy.
+
+**Jeden realny błąd projektowy, znaleziony przez test, nie przez czytanie kodu.**
+`shouldRecordTheFailureAndKeepItAfterCompensating` wywaliło się na
+`IllegalStateException: session is already FAILED and cannot become IMPORTING` — bo mój `phaseFor`
+mapował kroki kompensujące na `IMPORTING`. **Strażnik fazy końcowej na encji miał rację:** sesja, którą
+się wycofuje, nie ma prawa twierdzić, że znowu importuje. Kroki kompensujące **nie zmieniają fazy
+wcale** — sesja zachowuje to, co osiągnęła (`FAILED` albo import, który cofa), a `COMPENSATED`
+dostaje dopiero, gdy łańcuch się skończy. `phaseFor` zwraca teraz `Optional.empty()` dla tych trzech.
+
+**Księgowanie wyniku to wyczerpujący switch po `StepOutcome`**, więc czternasty wynik nie przejdzie
+bez decyzji, gdzie trafiają jego liczby. Pięć wyników mówi wprost, że nie zostawia na sesji nic —
+zamiast przelecieć przez `default`.
+
+**Rekord kroku znów przed wysłaniem**, tak jak w S4: awaria między zapisem a wysyłką zostawia krok bez
+odpowiedzi, czyli coś wznawialnego przez W3. Odwrotna kolejność gubi komendę bez śladu.
+
+**`SagaLoopClosesTest` — dowód, że części do siebie pasują.** Każdy kawałek ma własny test: saga
+tabelą przejść, księgowanie testem komponentowym, transport kontekstem Springa. Ten jeden przechodzi
+**całą drogę od pierwszej komendy do `IMPORTED`**, czego żadna liczba testów per kawałek nie pokaże.
+Trzy scenariusze: AUTOPILOT bez jednego pytania (model **nigdy nie pytany**, bo darmowa drabina
+rozstrzygnęła wszystko), częściowy import jako **wynik, nie porażka** (`failure` puste), oraz
+zatrzymanie dokładnie na pytaniach i ani kroku dalej. Ta sama droga po prawdziwym brokerze to **T9** —
+i tamto zadanie istnieje po to, żeby dowieść, że ten test nie kłamie.
+
+**`StepReplyListener` celowo bez DLQ.** Wiadomość, której nie da się zdeserializować, nigdy nie dotrze
+do tej metody, a obsługa tego to **W4** (`DefaultErrorHandler` + `<topic>.dlt`). Do tego czasu
+nieparsowalna odpowiedź byłaby ponawiana przez kontener — czyli dokładnie to zachowanie, które ta
+rodzina zastępuje. **W4 jest więc warunkiem wstępnym poważnego uruchomienia na Kafce**, a nie
+ulepszeniem.
+
 ## Graf zależności
 
 ```mermaid
@@ -2249,11 +2367,11 @@ flowchart LR
     R10["R10 Próg tworzenia nowej kategorii dla og…"]:::p2
     S1["S1 Encja sesji: jedna maszyna stanów z F…"]:::done
     S2["S2 IngestionSaga jako czysta funkcja"]:::done
-    S3["S3 StepDispatcher in-process i przełączn…"]:::p0
-    S4["S4 Start sesji: pre-flight, parsowanie,…"]:::p0
+    S3["S3 StepDispatcher in-process i przełączn…"]:::done
+    S4["S4 Start sesji: pre-flight, parsowanie,…"]:::done
     S5["S5 REST v2: start, widok sesji, lista"]:::p0
-    S6["S6 Odbiór odpowiedzi kroków i idempotenc…"]:::p0
-    S7["S7 Jedna aktywna sesja na cash flow w fa…"]:::p0
+    S6["S6 Odbiór odpowiedzi kroków i idempotenc…"]:::done
+    S7["S7 Jedna aktywna sesja na cash flow w fa…"]:::done
     S8["S8 AutonomyPolicy i filtr istotności"]:::p1
     S9["S9 Decyzje usera w jednym żądaniu"]:::p1
     S10["S10 TTL decyzji: polityka zamiast utraty…"]:::p1
