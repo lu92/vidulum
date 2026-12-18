@@ -34,4 +34,47 @@
         Specification: docs/features-backlog/ingestion-conductor-design/04-ingestion-conductor.md
     </description>
 
+    <dependencies>
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-shared-kernel</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-ingestion-canonical</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-ingestion-conductor-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <!-- Read-only, and used for exactly one thing: the row preview the REST surface exposes. -->
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-ingestion-staging-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <!-- Exactly two methods are called from it: exists and skeletonOf. Checked, not hoped for. -->
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-cashflow-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <!-- "This module persists" - the pom as documentation. webmvc arrives with S5 and
+             spring-kafka with S12, when the module actually acquires those capabilities. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-mongodb</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-classic</artifactId>
+        </dependency>
+    </dependencies>
+
 </project>
