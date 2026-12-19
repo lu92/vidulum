@@ -129,7 +129,7 @@ class SagaLoopClosesTest {
     }
 
     private void start(IngestionSessionEntity session) {
-        NextAction action = saga.start(session, List.of(), NOW);
+        NextAction action = saga.start(session, List.of(), List.of(), NOW);
         StepCommand first = ((NextAction.Dispatch) action).command();
         session.beginStep(IngestionSaga.stepId(session, first.step(), 1, 1), first.step(), 1,
                 first.commandId(), NOW, saga.deadlineFor(NOW));

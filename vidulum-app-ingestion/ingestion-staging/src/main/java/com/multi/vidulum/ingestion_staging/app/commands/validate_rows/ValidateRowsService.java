@@ -1,0 +1,226 @@
+package com.multi.vidulum.ingestion_staging.app.commands.validate_rows;
+
+import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
+import com.multi.vidulum.cashflow.api.Type;
+import com.multi.vidulum.cashflow.api.forecast.CashFlowForecastApi;
+import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
+import com.multi.vidulum.common.Money;
+import com.multi.vidulum.ingestion_canonical.CanonicalRow;
+import com.multi.vidulum.ingestion_canonical.GroupKey;
+import com.multi.vidulum.ingestion_conductor.api.Failure;
+import com.multi.vidulum.ingestion_conductor.api.IngestionStep;
+import com.multi.vidulum.ingestion_conductor.api.RowsValidated;
+import com.multi.vidulum.ingestion_conductor.api.SessionId;
+import com.multi.vidulum.ingestion_conductor.api.StepReply;
+import com.multi.vidulum.ingestion_conductor.api.command.ValidateRowsCommand;
+import com.multi.vidulum.ingestion_conductor.api.value.DuplicateRow;
+import com.multi.vidulum.ingestion_conductor.api.value.GroupSummary;
+import com.multi.vidulum.ingestion_conductor.api.value.RejectedRow;
+import com.multi.vidulum.ingestion_staging.api.ValidationStatus;
+import com.multi.vidulum.ingestion_staging.domain.DomainIngestionRowRepository;
+import com.multi.vidulum.ingestion_staging.domain.IngestionRowEntity;
+import com.multi.vidulum.common.error.ErrorCode;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Judges a statement's rows, stores them, and answers with what they came to.
+ *
+ * <h2>Three external questions for 402 rows, not 1 206</h2>
+ *
+ * <p>The import window, the already-imported transactions and the month statuses are each asked
+ * <b>once for the whole batch</b> and handed to a pure {@link RowValidator}. Asking per row would be
+ * the same answers fetched 402 times; the measurement that makes this family worth building is
+ * precisely that the number of questions does not grow with the number of rows. The owner's own
+ * accounts make a fourth, and they are already in the command - see {@code ValidateRowsCommand} for why
+ * they could not be asked from here at all.
+ *
+ * <p>The owner comes from the command, never from the skeleton: the conductor has it from the JWT, and
+ * reading it back off the aggregate would be asking cashflow a question we already know the answer to.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class ValidateRowsService {
+
+    /** Three names a person can see, which is what makes a group decidable without opening the rows. */
+    private static final int SAMPLES_PER_GROUP = 3;
+
+    private final CashFlowModuleApi cashFlowApi;
+    private final CashFlowForecastApi forecastApi;
+    private final DomainIngestionRowRepository repository;
+    private final Clock clock;
+
+    /** How long a session's rows live once written. Externalised by task K13. */
+    @Value("${vidulum.ingestion.rows.ttl:PT24H}")
+    private Duration rowsTtl = Duration.ofHours(24);
+
+    public StepReply validate(ValidateRowsCommand command) {
+        Instant now = clock.instant();
+        ZonedDateTime nowAt = now.atZone(ZoneOffset.UTC);
+
+        try {
+            CashFlowSkeletonView skeleton = cashFlowApi.skeletonOf(command.cashFlowId());
+            RowValidator validator = new RowValidator(
+                    skeleton.importWindow(),
+                    forecastApi.monthStatusesOf(command.cashFlowId()),
+                    cashFlowApi.alreadyImported(command.cashFlowId()),
+                    command.ownedAccounts(),
+                    skeleton.isOpen());
+
+            List<IngestionRowEntity> stored = new ArrayList<>();
+            List<RejectedRow> rejected = new ArrayList<>();
+            List<DuplicateRow> duplicates = new ArrayList<>();
+            int valid = 0;
+
+            int lineNo = firstLineOf(command);
+            for (CanonicalRow row : command.rows()) {
+                RowValidator.Verdict verdict = validator.judge(row, nowAt);
+                String rowId = rowIdOf(command, row);
+
+                stored.add(IngestionRowEntity.builder()
+                        .rowId(rowId)
+                        .sessionId(command.sessionId())
+                        .cashFlowId(command.cashFlowId().id())
+                        .lineNo(lineNo)
+                        .original(row)
+                        .status(verdict.status())
+                        .errors(verdict.errors())
+                        .duplicateOfCashChangeId(verdict.duplicateOfCashChangeId())
+                        .selfTransfer(verdict.selfTransfer())
+                        .groupKey(verdict.groupKey().value())
+                        .createdAt(now)
+                        .expiresAt(now.plus(rowsTtl))
+                        .build());
+
+                switch (verdict.status()) {
+                    case VALID -> valid++;
+                    case DUPLICATE -> duplicates.add(new DuplicateRow(rowId, row.bankTransactionId(),
+                            com.multi.vidulum.common.CashChangeId.of(verdict.duplicateOfCashChangeId())));
+                    case REJECTED -> rejected.add(new RejectedRow(rowId, lineNo,
+                            ErrorCode.INGESTION_INVALID_CSV,
+                            String.join("; ", verdict.errors())));
+                }
+                lineNo++;
+            }
+
+            repository.saveAll(stored);
+
+            return StepReply.succeeded(command.sessionId(), stepIdOf(command), IngestionStep.VALIDATE,
+                    command.commandId(),
+                    new RowsValidated(stored.size(), valid, duplicates.size(), rejected.size(),
+                            groupsOf(stored), rejected, duplicates),
+                    now);
+        } catch (RuntimeException broke) {
+            // Nothing swallowed: a failure here is the saga's to act on, not a line in a log.
+            log.warn("validating session {} broke: {}", command.sessionId(), broke.getMessage());
+            return StepReply.failed(command.sessionId(), stepIdOf(command), IngestionStep.VALIDATE,
+                    command.commandId(),
+                    new Failure(ErrorCode.INGESTION_STEP_FAILED, broke.getMessage(), true,
+                            IngestionStep.VALIDATE),
+                    now);
+        }
+    }
+
+    /**
+     * The groups, which are the real product of this step.
+     *
+     * <p><b>Built from the valid rows alone.</b> A duplicate is already in the cash flow and a rejected
+     * row is never going in, so counting either towards a group's total would make the materiality
+     * filter weigh money that is not at stake - and the filter is what decides which groups are worth
+     * asking the owner about.
+     *
+     * <p>{@code valueShare} is each group's share of the batch's absolute value, so the shares sum to
+     * one. That invariant is the thing worth asserting; the absolute number of groups is a fact only
+     * after a run against a real file (task M4).
+     */
+    private static List<GroupSummary> groupsOf(List<IngestionRowEntity> rows) {
+        Map<String, Aggregate> byKey = new LinkedHashMap<>();
+        for (IngestionRowEntity row : rows) {
+            if (row.getStatus() != ValidationStatus.VALID) {
+                continue;
+            }
+            byKey.computeIfAbsent(row.getGroupKey(), key -> new Aggregate(row)).add(row);
+        }
+
+        BigDecimal total = byKey.values().stream()
+                .map(aggregate -> aggregate.total.abs())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        List<GroupSummary> groups = new ArrayList<>();
+        byKey.forEach((key, aggregate) -> groups.add(new GroupSummary(
+                new GroupKey(key), aggregate.type, aggregate.rowCount,
+                Money.of(aggregate.total, aggregate.currency), aggregate.samples,
+                aggregate.merchant, aggregate.bankCategory, aggregate.classificationWord,
+                aggregate.selfTransfer,
+                total.signum() == 0 ? 0.0
+                        : aggregate.total.abs().divide(total, 10, RoundingMode.HALF_UP).doubleValue())));
+        return groups;
+    }
+
+    /**
+     * A stable row id, derived rather than generated.
+     *
+     * <p>So that retrying VALIDATE with the same command writes over the same 402 documents instead of
+     * adding 402 more - the import is idempotent by {@code bankTransactionId} and this step has to be
+     * idempotent too, or a redelivered command doubles the statement in the row store.
+     */
+    private static String rowIdOf(ValidateRowsCommand command, CanonicalRow row) {
+        return command.sessionId() + ":" + row.bankTransactionId();
+    }
+
+    /** Line 1 is the header, so the first data row of the first chunk is line 2. */
+    private static int firstLineOf(ValidateRowsCommand command) {
+        return 2 + command.chunkIndex() * Math.max(1, command.rows().size());
+    }
+
+    private static String stepIdOf(ValidateRowsCommand command) {
+        return command.commandId() + "#" + command.attempt();
+    }
+
+    /** One group being accumulated. */
+    private static final class Aggregate {
+
+        private final Type type;
+        private final String currency;
+        private final String merchant;
+        private final String bankCategory;
+        private final String classificationWord;
+        private final boolean selfTransfer;
+        private final List<String> samples = new ArrayList<>();
+        private BigDecimal total = BigDecimal.ZERO;
+        private int rowCount;
+
+        private Aggregate(IngestionRowEntity first) {
+            CanonicalRow row = first.getOriginal();
+            this.type = row.type();
+            this.currency = row.currency();
+            this.merchant = row.merchant();
+            this.bankCategory = row.effectiveBankCategory();
+            this.classificationWord = row.effectiveClassification().name();
+            this.selfTransfer = first.isSelfTransfer();
+        }
+
+        private void add(IngestionRowEntity row) {
+            rowCount++;
+            total = total.add(row.getOriginal().amount());
+            if (samples.size() < SAMPLES_PER_GROUP) {
+                samples.add(row.getOriginal().name());
+            }
+        }
+    }
+}

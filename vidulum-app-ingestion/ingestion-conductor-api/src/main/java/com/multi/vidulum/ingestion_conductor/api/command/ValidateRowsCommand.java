@@ -23,6 +23,14 @@ import java.util.List;
  * <p>The account and currency ride along so that staging can refuse a statement belonging to another
  * account (M8) and a row in a currency the cash flow does not hold (M7) - both read off the skeleton
  * by the conductor, so the worker needs no call of its own.
+ *
+ * <p><b>{@code ownedAccounts} rides along for a sharper reason.</b> Self-transfer detection needs the
+ * owner's own account numbers, and {@code UserFinancialProfileApi} is caller-scoped: {@code list()}
+ * takes no owner and answers for whoever is holding the JWT. A background worker holds none, so asking
+ * that contract from a Kafka listener would answer for nobody - or, worse, for whoever the thread last
+ * belonged to. The conductor asks it where the question is well-formed, in the request that starts the
+ * session, and the answer travels here. Measured correction to specification 05, which lists
+ * {@code user-financial-profile-api} among staging's dependencies.
  */
 public record ValidateRowsCommand(
         String sessionId,
@@ -32,12 +40,15 @@ public record ValidateRowsCommand(
         UserId owner,
         BankAccountId cashFlowAccount,
         Currency cashFlowCurrency,
+        /** The owner's own account numbers, so a transfer between them is not spending - see above. */
+        List<String> ownedAccounts,
         int chunkIndex,
         int chunkCount,
         List<CanonicalRow> rows) implements StepCommand {
 
     public ValidateRowsCommand {
         rows = rows == null ? List.of() : List.copyOf(rows);
+        ownedAccounts = ownedAccounts == null ? List.of() : List.copyOf(ownedAccounts);
     }
 
     @Override

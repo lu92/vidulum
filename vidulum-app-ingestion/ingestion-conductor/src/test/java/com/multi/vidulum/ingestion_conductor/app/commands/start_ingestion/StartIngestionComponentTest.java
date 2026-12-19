@@ -47,6 +47,7 @@ class StartIngestionComponentTest {
     private static final CashFlowId CASH_FLOW = CashFlowId.of("CF10000001");
     private static final UserId OWNER = UserId.of("U10000001");
     private static final SessionId MINTED = SessionId.of("ING-7f3a9c21");
+    private static final List<String> OWNED_ACCOUNTS = List.of("PL61109010140000071219812874");
 
     private InMemoryIngestionSessionRepository repository;
     private RecordingStepDispatcher dispatcher;
@@ -58,8 +59,8 @@ class StartIngestionComponentTest {
         repository = new InMemoryIngestionSessionRepository();
         dispatcher = new RecordingStepDispatcher();
         cashFlowApi = new StubCashFlowApi(CashFlowSkeletonView.LifecyclePhase.SETUP);
-        handler = new StartIngestionCommandHandler(cashFlowApi, new CanonicalCsvParser(), repository,
-                new IngestionSaga(), dispatcher, () -> MINTED,
+        handler = new StartIngestionCommandHandler(cashFlowApi, owner -> OWNED_ACCOUNTS,
+                new CanonicalCsvParser(), repository, new IngestionSaga(), dispatcher, () -> MINTED,
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -115,8 +116,9 @@ class StartIngestionComponentTest {
     @Test
     void shouldRefuseWhenCashFlowIsClosed() {
         cashFlowApi = new StubCashFlowApi(CashFlowSkeletonView.LifecyclePhase.CLOSED);
-        handler = new StartIngestionCommandHandler(cashFlowApi, new CanonicalCsvParser(), repository,
-                new IngestionSaga(), dispatcher, () -> MINTED, Clock.fixed(NOW, ZoneOffset.UTC));
+        handler = new StartIngestionCommandHandler(cashFlowApi, owner -> OWNED_ACCOUNTS,
+                new CanonicalCsvParser(), repository, new IngestionSaga(), dispatcher, () -> MINTED,
+                Clock.fixed(NOW, ZoneOffset.UTC));
 
         assertThatThrownBy(() -> handler.handle(command(csv(3))))
                 .isInstanceOf(CashFlowClosedForImportException.class);
@@ -171,8 +173,9 @@ class StartIngestionComponentTest {
     @Test
     void shouldNotGuardConcurrencyOnceTheCashFlowIsOpen() {
         cashFlowApi = new StubCashFlowApi(CashFlowSkeletonView.LifecyclePhase.OPEN);
-        handler = new StartIngestionCommandHandler(cashFlowApi, new CanonicalCsvParser(), repository,
-                new IngestionSaga(), dispatcher, () -> MINTED, Clock.fixed(NOW, ZoneOffset.UTC));
+        handler = new StartIngestionCommandHandler(cashFlowApi, owner -> OWNED_ACCOUNTS,
+                new CanonicalCsvParser(), repository, new IngestionSaga(), dispatcher, () -> MINTED,
+                Clock.fixed(NOW, ZoneOffset.UTC));
         handler.handle(command(csv(3)));
 
         assertThat(handler.handle(command(csv(5)))).isEqualTo(MINTED);
@@ -228,6 +231,22 @@ class StartIngestionComponentTest {
         IngestionSessionEntity session = repository.findById(sessionId).orElseThrow();
         assertThat(session.getTransformationId()).isEqualTo("TR-1");
         assertThat(session.getOriginalFileName()).isEqualTo("nest.csv");
+    }
+
+    /**
+     * The owner's own accounts travel in the command, because the contract that knows them is
+     * caller-scoped and this request is the only place in an ingestion holding a JWT.
+     */
+    @Test
+    void shouldCarryTheOwnersAccountsIntoTheCommand() {
+        handler.handle(command(csv(3)));
+
+        assertThat(dispatcher.dispatched()).singleElement()
+                .isInstanceOfSatisfying(ValidateRowsCommand.class, validate ->
+                        assertThat(validate.ownedAccounts())
+                                .withFailMessage("a Kafka listener holds no security context, so it "
+                                        + "could not ask for these itself")
+                                .isEqualTo(OWNED_ACCOUNTS));
     }
 
     /** Two files differing by one byte are two sessions, which is what makes the hash worth taking. */

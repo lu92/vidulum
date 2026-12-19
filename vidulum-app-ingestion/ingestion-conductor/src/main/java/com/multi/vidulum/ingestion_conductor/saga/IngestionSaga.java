@@ -104,7 +104,8 @@ public final class IngestionSaga {
      * happens in the caller: {@code ingestion-intake} is a leaf with no Spring, so the conductor calls
      * it in process rather than paying a broker round trip for a pure function.
      */
-    public NextAction start(IngestionSessionEntity session, List<CanonicalRow> rows, Instant now) {
+    public NextAction start(IngestionSessionEntity session, List<CanonicalRow> rows,
+                           List<String> ownedAccounts, Instant now) {
         if (session == null) {
             return new Ignore("no session to start");
         }
@@ -115,7 +116,7 @@ public final class IngestionSaga {
                     commandId ->
                 new ValidateRowsCommand(session.getSessionId(), commandId, 1,
                         CashFlowId.of(session.getCashFlowId()), UserId.of(session.getOwnerId()),
-                        null, null, 0, 1, rows));
+                        null, null, ownedAccounts, 0, 1, rows));
     }
 
     /**
@@ -232,7 +233,7 @@ public final class IngestionSaga {
             case PARSE -> dispatch(session, IngestionStep.VALIDATE, 1,
                     commandId -> new ValidateRowsCommand(session.getSessionId(), commandId, 1,
                             CashFlowId.of(session.getCashFlowId()), UserId.of(session.getOwnerId()),
-                            null, null, 0, 1, List.of()));
+                            null, null, List.of(), 0, 1, List.of()));
 
             case VALIDATE -> dispatchResolve(session, 1, List.of());
 

@@ -45,10 +45,16 @@
             <version>${project.version}</version>
         </dependency>
 
-        <!-- "This module persists", and it is the only one allowed to write ingestion_rows.
-             cashflow-api, user-financial-profile-api and spring-kafka arrive with M3, when validation
-             starts asking the import window, the month statuses and the owner's own accounts, and when
-             the module starts answering saga commands. -->
+        <!-- The import window, the duplicates and the month statuses: three questions per upload, not
+             three per row. NOT user-financial-profile-api - that contract is caller-scoped, so the
+             owner's accounts arrive in the command instead (see ValidateRowsCommand). -->
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-cashflow-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <!-- "This module persists", and it is the only one allowed to write ingestion_rows. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-mongodb</artifactId>
@@ -56,6 +62,10 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-classic</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.kafka</groupId>
+            <artifactId>spring-kafka</artifactId>
         </dependency>
     </dependencies>
 

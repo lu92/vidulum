@@ -72,7 +72,7 @@ class IngestionSagaTest {
     void shouldDispatchValidateAfterParse() {
         IngestionSessionEntity session = session(IngestionPhase.PARSED);
 
-        NextAction action = saga.start(session, List.of(), NOW);
+        NextAction action = saga.start(session, List.of(), List.of(), NOW);
 
         assertThat(action).isInstanceOfSatisfying(NextAction.Dispatch.class, dispatch ->
                 assertThat(dispatch.command()).isInstanceOf(ValidateRowsCommand.class));
@@ -493,7 +493,7 @@ class IngestionSagaTest {
     void shouldRefuseToStartATerminalSession() {
         IngestionSessionEntity session = session(IngestionPhase.COMPENSATED);
 
-        assertThat(saga.start(session, List.of(), NOW)).isInstanceOf(NextAction.Ignore.class);
+        assertThat(saga.start(session, List.of(), List.of(), NOW)).isInstanceOf(NextAction.Ignore.class);
     }
 
     /**

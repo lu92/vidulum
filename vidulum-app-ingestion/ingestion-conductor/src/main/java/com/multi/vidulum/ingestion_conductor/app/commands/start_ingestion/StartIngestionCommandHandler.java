@@ -26,6 +26,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -59,6 +60,7 @@ import java.util.Optional;
 public class StartIngestionCommandHandler implements CommandHandler<StartIngestionCommand, SessionId> {
 
     private final CashFlowModuleApi cashFlowApi;
+    private final OwnedAccountsProvider ownedAccounts;
     private final CanonicalCsvParser parser;
     private final DomainIngestionSessionRepository repository;
     private final IngestionSaga saga;
@@ -98,10 +100,14 @@ public class StartIngestionCommandHandler implements CommandHandler<StartIngesti
         }
 
         ParseResult parsed = parser.parse(command.csv(), StandardCharsets.UTF_8);
+        // Asked here and nowhere later: UserFinancialProfileApi answers for whoever holds the JWT, and
+        // this is the only point in an ingestion where somebody does. The answer travels in the
+        // command, so no worker has to ask a caller-scoped contract from a background thread.
+        List<String> owned = ownedAccounts.of(command.owner());
         IngestionSessionEntity session = newSession(command, sha256, parsed, now);
         repository.save(session);
 
-        dispatchFirstStep(session, parsed.rows(), now);
+        dispatchFirstStep(session, parsed.rows(), owned, now);
         return session.id();
     }
 
@@ -131,9 +137,9 @@ public class StartIngestionCommandHandler implements CommandHandler<StartIngesti
      * <p>The record goes in first so that a crash between the two leaves a step with no reply, which
      * the recovery scheduler can resume (task W3). The other order would lose the command entirely.
      */
-    private void dispatchFirstStep(IngestionSessionEntity session, java.util.List<CanonicalRow> rows,
-                                   Instant now) {
-        NextAction action = saga.start(session, rows, now);
+    private void dispatchFirstStep(IngestionSessionEntity session, List<CanonicalRow> rows,
+                                   List<String> ownedAccounts, Instant now) {
+        NextAction action = saga.start(session, rows, ownedAccounts, now);
         if (!(action instanceof NextAction.Dispatch dispatch)) {
             log.warn("the saga declined to start session {}: {}", session.getSessionId(), action);
             return;

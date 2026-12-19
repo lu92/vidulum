@@ -58,8 +58,8 @@ Przeliczane skryptem. Nie edytuj ręcznie.
 
 | | P0 | P1 | P2 | P3 | razem |
 |---|---|---|---|---|---|
-| `finished` | 22 | 0 | 0 | 0 | **22** |
-| `open` | 16 | 42 | 15 | 5 | **78** |
+| `finished` | 25 | 0 | 0 | 0 | **25** |
+| `open` | 13 | 42 | 15 | 5 | **75** |
 | **razem** | 38 | 42 | 15 | 5 | **100** |
 
 ## Gotowe do wzięcia
@@ -70,21 +70,28 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 |---|---|---|---|
 | **K11** | P0 | GroupKey zgodny z ContextMapping silnika | L3, M4 |
 | **K13** | P0 | Katalog kluczy konfiguracyjnych z wartościami domyślnymi | — |
-| **M3** | P0 | Walidacja wiersza w jednej, zamrożonej kolejności | M4, M6, M7, M8, M9, M14, T1, T5, U3 |
 | **M5** | P0 | Zastosowanie rozstrzygnięcia, oznaczenie importu, kasowanie | W2 |
+| **M7** | P0 | Waluta wiersza wobec waluty cash flow | — |
+| **M8** | P0 | Wyciąg musi należeć do tego cash flow | — |
 | **S12** | P0 | Kafka: topici komend, topic odpowiedzi, dispatcher | T1, T9, W4, Z4 |
 | **S13** | P0 | Tabela przejść sagi jako dokument, nie tylko nazwy testów | — |
-| **S5** | P0 | REST v2: start, widok sesji, lista | S9, S11, S15, T11, U1, U2, W5 |
-| **Z2** | P0 | Import wierszy do cash flow z postępem | T1, U5, W5, Z4 |
 | **K15** | P1 | Money.plus i minus nie pilnują waluty | — |
 | **L1** | P1 | Worker klasyfikacji i mapowanie na kontrakt silnika | L2, L3, L4 |
+| **M14** | P1 | Pusty kontrahent: opłata banku nie ma drugiej strony | — |
+| **M6** | P1 | Chunkowanie komendy walidacji | T9 |
 | **R1** | P1 | Moduł rozstrzygania i trwałe mapowania | R2, R6, R7, T8 |
+| **S11** | P1 | Podgląd wierszy sesji przez staging-api | — |
+| **S15** | P1 | Endpoint przerwania sesji | U7 |
 | **S17** | P1 | Tryb sesji: backfill czy dowgranie | S18, S20, U8, X8 |
 | **S19** | P1 | Osiemnasta kolumna: saldo po operacji | S18 |
 | **S8** | P1 | AutonomyPolicy i filtr istotności | S9, S16 |
+| **U1** | P1 | Ekran startu i trzy odmowy wejściowe | — |
+| **U2** | P1 | Warstwa pollingu i jedno źródło stanu | U3, U4, U5, U6, U7 |
 | **X9** | P1 | confirmBalance w cashflow-api | S18 |
 | **Z3** | P1 | Wycofanie importu z prawdziwymi liczbami | W2 |
+| **M9** | P2 | Która data rządzi miesiącem transakcji | — |
 | **W1** | P2 | Ponowienia, backoff i rozróżnienie FAILED/REJECTED | W3 |
+| **W5** | P2 | Częściowy import i raport odrzutów | U6 |
 | **W6** | P2 | Retencja: dane znikają, rekord procesu zostaje | — |
 
 ## Zadania według ścieżek
@@ -117,7 +124,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **S2** | P0 | **finished** | IngestionSaga jako czysta funkcja | K8, S1 | L4, S3, S6, S8, S13, W2 |
 | **S3** | P0 | **finished** | StepDispatcher in-process i przełącznik transportu | S2 | S6, S12 |
 | **S4** | P0 | **finished** | Start sesji: pre-flight, parsowanie, idempotencja po sha256 | K6, S1 | S5, S7, S17 |
-| **S5** | P0 | `open` | REST v2: start, widok sesji, lista | S4 | S9, S11, S15, T11, U1, U2, W5 |
+| **S5** | P0 | **finished** | REST v2: start, widok sesji, lista | S4 | S9, S11, S15, T11, U1, U2, W5 |
 | **S6** | P0 | **finished** | Odbiór odpowiedzi kroków i idempotencja | S2, S3 | S12, W1 |
 | **S7** | P0 | **finished** | Jedna aktywna sesja na cash flow w fazie SETUP | S4 | U1 |
 | **S8** | P1 | `open` | AutonomyPolicy i filtr istotności | S2 | S9, S16 |
@@ -139,7 +146,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 |---|---|---|---|---|---|
 | **M1** | P0 | **finished** | Kontrakt magazynu wierszy, tylko do czytania | K7 | L1, M2, Z1 |
 | **M2** | P0 | **finished** | Encja wiersza, indeksy, TTL, cleaner | M1 | M3, M5, S11, T8, W6, Z2 |
-| **M3** | P0 | `open` | Walidacja wiersza w jednej, zamrożonej kolejności | K8, M2 | M4, M6, M7, M8, M9, M14, T1, T5, U3 |
+| **M3** | P0 | **finished** | Walidacja wiersza w jednej, zamrożonej kolejności | K8, M2 | M4, M6, M7, M8, M9, M14, T1, T5, U3 |
 | **M4** | P0 | `open` | Grupowanie wierszy i udział w wartości | K11, M3 | M12, Z4 |
 | **M5** | P0 | `open` | Zastosowanie rozstrzygnięcia, oznaczenie importu, kasowanie | K8, M2 | W2 |
 | **M6** | P1 | `open` | Chunkowanie komendy walidacji | M3 | T9 |
@@ -154,7 +161,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | # | prio | status | zadanie | zależy od | odblokowuje |
 |---|---|---|---|---|---|
 | **Z1** | P0 | **finished** | Tworzenie kategorii jako osobny, nieprzemilczany krok | K8, M1 | Z2, Z3 |
-| **Z2** | P0 | `open` | Import wierszy do cash flow z postępem | M2, Z1 | T1, U5, W5, Z4 |
+| **Z2** | P0 | **finished** | Import wierszy do cash flow z postępem | M2, Z1 | T1, U5, W5, Z4 |
 | **Z3** | P1 | `open` | Wycofanie importu z prawdziwymi liczbami | Z1 | W2 |
 | **Z4** | P0 | `open` | Pierwszy import end-to-end bez pytań (AUTOPILOT) | M4, S12, Z2 | T3 |
 
@@ -528,13 +535,15 @@ exists + skeletonOf przed założeniem sesji (404/409 natychmiast), parsowanie p
 ### S5 · REST v2: start, widok sesji, lista
 
 **PR:** `feat(ingestion): endpointy /api/v2/ingestion`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** S4 · **Odblokowuje:** S9, S11, S15, T11, U1, U2, W5
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** S4 · **Odblokowuje:** S9, S11, S15, T11, U1, U2, W5
 
 POST /api/v2/ingestion (202 + sessionId), GET /api/v2/ingestion/{id} z pełnym stanem procesu, GET /api/v2/ingestion?cashFlowId=. userId z JWT, sesja innego usera to 404 a nie 403.
 
 **Definicja ukończenia:**
-- jeden GET pokazuje fazy, kroki, czasy, liczniki, decyzje, odrzuty
-- 202 wraca przed wykonaniem pracy
+- jeden GET pokazuje fazy, kroki, czasy, liczniki, decyzje, odrzuty — plus grupy, politykę, kontrolę salda i `failure`, bo ekran porażki renderuje się z tej samej odpowiedzi
+- 202 wraca przed wykonaniem pracy — asercja na fazie `PARSED` i na tym, że pierwsza komenda jest wysłana, a nie zakończona
+- ponad DoD: sesja innego usera to **404, nie 403** (403 potwierdziłoby, że istnieje), a lista cudzego cash flow jest po prostu pusta — lista nie jest zasobem, którego można komuś odmówić
+- UWAGA: odrzuty per wiersz są dziś w `RowsValidated`, czyli w odpowiedzi kroku, a nie w widoku sesji. Wystawienie ich przez `GET /rows` to **S11**
 
 **Pliki:** `vidulum-app-ingestion/ingestion-conductor/.../IngestionRestController.java`
 **Specyfikacja:** [04](ingestion-conductor-design/04-ingestion-conductor.md)
@@ -798,14 +807,15 @@ IngestionRowEntity (original + validation + groupKey + resolution + importResult
 ### M3 · Walidacja wiersza w jednej, zamrożonej kolejności
 
 **PR:** `feat(ingestion): walidacja wierszy — duplikaty, okno importu, miesiące, przelewy własne`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** K8, M2 · **Odblokowuje:** M4, M6, M7, M8, M9, M14, T1, T5, U3
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** K8, M2 · **Odblokowuje:** M4, M6, M7, M8, M9, M14, T1, T5, U3
 
 Duplikat po bankTransactionId, potem okno importu cashflow, i TYLKO jeśli przeszło — statusy miesięcy prognozy, żeby jedna zła data nie dała dwóch komunikatów. Plus wykrycie przelewu własnego po IBAN-ie i nadanie groupKey.
 
 **Definicja ukończenia:**
 - duplicateOfCashChangeId to id ISTNIEJĄCEGO cash change
-- cztery pytania zewnętrzne na 402 wiersze, nie 1608
-- owner z komendy, nie ze skeletonu
+- cztery pytania zewnętrzne na 402 wiersze, nie 1608 — wyszły **trzy**, bo czwarte (konta własne) przeniosło się do komendy: `UserFinancialProfileApi.list()` jest per-wywołujący i worker w tle nie ma JWT. Test liczy wywołania i pilnuje, że liczba pytań nie rośnie z liczbą wierszy
+- owner z komendy, nie ze skeletonu — sprawdzane atrapą, która rzuca, gdyby ktoś sięgnął po `skeleton.owner()`
+- ponad DoD: grupy liczone **tylko z wierszy ważnych**, bo duplikat już jest w cash flow, a odrzut nigdy nie wejdzie — liczenie ich ważyłoby pieniądze, których nie ma w grze, a to wejście filtra istotności
 
 **Pliki:** `vidulum-app-ingestion/ingestion-staging/.../commands/`
 **Specyfikacja:** [05](ingestion-conductor-design/05-ingestion-staging.md) §A–B
@@ -955,14 +965,15 @@ CategoryPlan wykonywany osobnym krokiem: rodzice przed dziećmi (bo apply(Catego
 ### Z2 · Import wierszy do cash flow z postępem
 
 **PR:** `feat(ingestion): import wierszy przez kontrakt cashflow, z postępem`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** M2, Z1 · **Odblokowuje:** T1, U5, W5, Z4
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** M2, Z1 · **Odblokowuje:** T1, U5, W5, Z4
 
 Wiersze czytane stronicowo przez staging-api, HistoricalCashChange z nietkniętą skalą Money i strefą paidDate, dueDate = paidDate, bankTransactionId i flaga selfTransfer. Postęp jako StepReply(PARTIAL) co 50 wierszy — telemetria, która wreszcie ma konsumenta.
 
 **Definicja ukończenia:**
 - 381 wierszy → 381 wywołań i 381 par
 - ponowienie oddaje te same id (idempotencja po bankTransactionId)
-- wiersz, który padł, nie zatrzymuje pozostałych
+- wiersz, który padł, nie zatrzymuje pozostałych — ale **odmowa całego importu tak**: `CASHFLOW_CLOSED` kończy krok jako `REJECTED` bez 381 prób przeciwko cash flow, który odmówił pierwszej
+- ponad DoD: skala `Money`, strefa `paidDate`, `dueDate == paidDate` i `bankTransactionId` zamrożone osobnymi testami; postęp co 50 wierszy jako `PARTIAL`, monotonicznie rosnący
 
 **Pliki:** `vidulum-app-ingestion/ingestion-cashflow-writer/`
 **Specyfikacja:** [08](ingestion-conductor-design/08-ingestion-cashflow-writer.md) §B
@@ -2377,6 +2388,119 @@ moduł zacznie odpowiadać na komendy sagi.
 alternatywą jest zapytanie na kombinację. Stronicowanie zostaje uczciwe, bo to **status** zwęża 402
 wiersze do 381 i to jego obsługuje indeks.
 
+### 2026-12-19 — walidacja i import, czyli pierwszy przepływ na prawdziwych danych (M3, Z2)
+
+Cały reaktor zielony: **2537 testów, 8:29 min**. Staging **43 testy**, writer **25**.
+
+**Trzy pytania zewnętrzne na 402 wiersze, nie 1 206** — i to jest pomiar, dla którego ta rodzina w
+ogóle powstaje. Okno importu, już zaimportowane transakcje i statusy miesięcy pytane **raz na batch** i
+podane czystemu `RowValidator`-owi. Test liczy wywołania i pilnuje, że liczba pytań **nie rośnie z
+liczbą wierszy**.
+
+**Czwarte pytanie musiało się przenieść, i to jest poprawka do specyfikacji 05.**
+`UserFinancialProfileApi.list()` **nie bierze ownera** — odpowiada temu, kto trzyma JWT. Listener Kafki
+nie trzyma żadnego, więc zapytany stamtąd odpowiedziałby dla nikogo albo, gorzej, dla tego, do kogo
+wątek ostatnio należał. Konta własne pyta więc conductor — w żądaniu, które zaczyna sesję, czyli w
+jedynym miejscu całego przepływu, gdzie ktoś jest — i jadą w `ValidateRowsCommand`. Staging **nie ma**
+`user-financial-profile-api` w pomie, wbrew temu, co wymienia specyfikacja.
+
+**Kolejność sprawdzeń zamrożona testem**, bo data potrafi złamać dwie reguły naraz, a to, którą
+zgłosimy, decyduje o `ErrorCode`, jakim odpowie endpoint:
+
+```
+1. duplikat        → DUPLICATE + id ISTNIEJĄCEGO cash change
+2. okno importu    → REJECTED, kodem cashflow
+3. status miesiąca → REJECTED  [TYLKO gdy 2 przeszło, i tylko gdy cash flow jest OPEN]
+4. przelew własny  → selfTransfer
+5. grupa           → GroupKey.of(row, selfTransfer)
+```
+
+Punkt 3 tylko po przejściu 2, żeby jedna zła data dała **jeden** komunikat — reguła surowsza nie ma nic
+do powiedzenia o dacie, którą okno już odrzuciło. I tylko gdy cash flow jest OPEN: w SETUP miesiące
+historyczne są dopiero zapełniane, więc ich status prognozy nie decyduje o wpuszczeniu wiersza.
+
+**Grupy liczone tylko z wierszy ważnych.** Duplikat już jest w cash flow, a odrzut nigdy nie wejdzie —
+wliczanie ich do sumy grupy kazałoby filtrowi istotności ważyć pieniądze, których nie ma w grze, a to
+właśnie filtr decyduje, o które grupy pytamy ownera.
+
+**Jedno konto zapisane na trzy sposoby i wszystkie trzy to ono** — 26-cyfrowy NRB, to samo zacytowane
+przez eksport z arkusza, i 28-znakowy IBAN. Porównanie po literach i cyfrach, z prefiksem kraju
+zdejmowanym, gdy niesie go tylko jedna strona; ta sama normalizacja, którą
+`CashFlowSkeletonView.isSameAccount` robi dla rachunku wyciągu.
+
+**Z2: trzy świadome powtórzenia starego kodu, każde z własnym testem** — skala `Money` nietknięta
+(`1234.50`, nie `1234.5`), **`dueDate == paidDate`** (wyciąg nie zna terminu płatności, a wymyślenie go
+byłoby wymyśleniem danych) oraz `bankTransactionId`, który — jak mówi komentarz w starym handlerze —
+„był dostępny cały czas i po prostu nigdy nie przekraczał granicy".
+
+**Jeden wiersz, który padł, to jeden wiersz** — pętla leci dalej, a `failed` niepuste daje `PARTIAL`,
+czyli sesję `PARTIALLY_IMPORTED`: wynik, który owner może doatestować, a nie powód do cofania 380
+dobrych wierszy. **Odmowa całego importu to co innego:** `CASHFLOW_CLOSED` czytane z `ErrorCode` kończy
+krok jako `REJECTED` natychmiast — 381 prób przeciwko cash flow, który odmówił pierwszej, to czysta
+strata.
+
+**Postęp wreszcie ma konsumenta.** Stary moduł emituje `ImportProgressEvent` co dziesięć transakcji na
+topic **bez ani jednego konsumenta w reaktorze**; tutaj co `progressEvery` wierszy powstaje
+`StepReply(PARTIAL)`, które conductor księguje na sesji — czyli to, co renderuje ekran.
+
+**Data wiersza to UTC-północ, nie strefa serwera.** Wiersz kanoniczny niesie `LocalDate` i nic więcej,
+więc każda strefa wybrana tutaj jest wymysłem — a wymyślenie strefy **serwera** to dokładnie sposób, w
+jaki jeden CSV dawał inne dane per wdrożenie, przesuwając transakcję do innego miesiąca przy granicy.
+Która z dwóch dat rządzi miesiącem, rozstrzyga **M9**.
+
+**Co zostało M4:** pomiar na pliku złotym (38 grup) i asercje bezwzględne. Agregacja, próbki ograniczone
+do trzech i `valueShare` sumujący się do 1 są już zrobione, bo bez nich `RowsValidated` nie miałby czym
+wypełnić swojego najważniejszego pola.
+
+### 2026-12-19 — drzwi do ingestion v2 (S5)
+
+Cały reaktor zielony: **2554 testy, 8:28 min**. Conductor: **818 testów**.
+
+Trzy endpointy pod `/api/v2/ingestion`: `POST` (202 + `sessionId`), `GET /{sessionId}` (cały stan
+procesu), `GET ?cashFlowId=` (lista). Plus `IngestionDto` z siedmioma rekordami, dwa zapytania CQRS i
+`IngestionSessionNotFoundException`.
+
+**Dwa żądania zamiast siedmiu, i jedno z nich to GET.** Stary moduł wymaga siedmiu wywołań w ustalonej
+kolejności, każde o innym kształcie odpowiedzi, a przeglądarka musi wiedzieć, którą z trzech dróg
+wybrać. Tutaj proces zna własną kolejność, a ekran renderuje `phase`.
+
+**404, nie 403, dla cudzej sesji** — ta sama konwencja co `/exchange-connection`. 403 potwierdziłoby,
+że sesja istnieje, a to odpowiedź, do której nikt pytający o cudzy wyciąg nie ma prawa. Dlatego
+„nie ma" i „nie twoja" to **jeden wyjątek**, nie dwa: inaczej kod statusu rozróżniałby je za nas.
+Lista działa inaczej i to też jest decyzja: cudzy cash flow zwraca **pustą listę**, bo lista nie jest
+zasobem, którego można komuś odmówić.
+
+**Właścicielstwo jest częścią pytania, nie kontrolą po fakcie.** `GetIngestionSessionQuery` niesie
+`askedBy`, a filtrowanie po właścicielu siedzi w handlerze — handler, który zwracałby sesję i zostawiał
+porównanie kontrolerowi, byłby o jedno zapomniane porównanie od wycieku cudzego wyciągu.
+
+**202, bo praca się jeszcze nie wydarzyła.** Import jedzie poza żądaniem, więc owner może zamknąć kartę
+i wrócić do sesji z listy. Test sprawdza jedno i drugie: faza to `PARSED`, a pierwsza komenda jest
+**wysłana**, nie zakończona. Stary `start_import` robi odwrotnie — import w wątku żądania.
+
+**Plik przychodzi bajtami i conductor parsuje go w procesie** — celowo **nie** woła adaptera po plik.
+Ta aplikacja już raz tworzyła kategorie, wołając własne endpointy po loopbacku wewnątrz jednego JVM, i
+to jest nazwana pułapka. UI ma plik albo z transformacji, którą właśnie uruchomił, albo z publicznego
+`GET /api/v1/bank-data-adapter/{id}/download`.
+
+**Prefiks `/api/v2` nie kosztował nic** — potwierdzone pomiarem jeszcze w K3: zero kolizji w repo,
+`anyRequest().authenticated()` chroni go bez zmiany w `SecurityConfiguration`, CORS zarejestrowany na
+`/**`, `ErrorHttpHandler` globalny. Każdy `BusinessException` rzucony przez te endpointy mapuje się sam,
+bez jednej linii w shared-kernelu.
+
+**Sesja jest zasobem**, więc `/{sessionId}`, a nie zagnieżdżenie pod cash flow: id jest globalnie
+unikalne, a pięć poziomów ścieżki to właśnie to, co czyni adresy v1 trudnymi do zapamiętania. Konwencja
+`cf={id}` zostaje w v1.
+
+**Czego S5 nie zrobiło, świadomie:** `POST /decisions` (**S9**), `/balance` (**S18**), `/compensate`
+(**W2**), `/abandon` (**S15**), `GET /rows` (**S11**). Trzy endpointy, nie siedem. Konsekwencja warta
+zapisania: **odrzuty per wiersz są dziś w odpowiedzi kroku, nie w widoku sesji** — ekran sukcesu
+potrzebuje ich przez `GET /rows`, czyli przez S11.
+
+**Nadal nie działa w aplikacji.** `vidulum-app/pom.xml` wciąż nie wymienia ani jednego modułu rodziny,
+więc endpointy nie istnieją w uruchomionym procesie. To jest **T11**, które S5 właśnie odblokowało — i
+od tego momentu jest to ostatnia rzecz dzieląca ten kod od pierwszego prawdziwego wgrania pliku.
+
 ## Graf zależności
 
 ```mermaid
@@ -2408,7 +2532,7 @@ flowchart LR
     L4["L4 Porażka klasyfikacji nie zabiera impo…"]:::p1
     M1["M1 Kontrakt magazynu wierszy, tylko do c…"]:::done
     M2["M2 Encja wiersza, indeksy, TTL, cleaner"]:::done
-    M3["M3 Walidacja wiersza w jednej, zamrożone…"]:::p0
+    M3["M3 Walidacja wiersza w jednej, zamrożone…"]:::done
     M4["M4 Grupowanie wierszy i udział w wartości"]:::p0
     M5["M5 Zastosowanie rozstrzygnięcia, oznacze…"]:::p0
     M6["M6 Chunkowanie komendy walidacji"]:::p1
@@ -2431,7 +2555,7 @@ flowchart LR
     S2["S2 IngestionSaga jako czysta funkcja"]:::done
     S3["S3 StepDispatcher in-process i przełączn…"]:::done
     S4["S4 Start sesji: pre-flight, parsowanie,…"]:::done
-    S5["S5 REST v2: start, widok sesji, lista"]:::p0
+    S5["S5 REST v2: start, widok sesji, lista"]:::done
     S6["S6 Odbiór odpowiedzi kroków i idempotenc…"]:::done
     S7["S7 Jedna aktywna sesja na cash flow w fa…"]:::done
     S8["S8 AutonomyPolicy i filtr istotności"]:::p1
@@ -2484,7 +2608,7 @@ flowchart LR
     X8["X8 Endpoint atestacji miesiąca — opcjona…"]:::p3
     X9["X9 confirmBalance w cashflow-api"]:::p1
     Z1["Z1 Tworzenie kategorii jako osobny, niep…"]:::done
-    Z2["Z2 Import wierszy do cash flow z postępem"]:::p0
+    Z2["Z2 Import wierszy do cash flow z postępem"]:::done
     Z3["Z3 Wycofanie importu z prawdziwymi liczb…"]:::p1
     Z4["Z4 Pierwszy import end-to-end bez pytań…"]:::p0
 
