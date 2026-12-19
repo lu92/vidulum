@@ -58,8 +58,8 @@ Przeliczane skryptem. Nie edytuj ręcznie.
 
 | | P0 | P1 | P2 | P3 | razem |
 |---|---|---|---|---|---|
-| `finished` | 20 | 0 | 0 | 0 | **20** |
-| `open` | 18 | 42 | 15 | 5 | **80** |
+| `finished` | 22 | 0 | 0 | 0 | **22** |
+| `open` | 16 | 42 | 15 | 5 | **78** |
 | **razem** | 38 | 42 | 15 | 5 | **100** |
 
 ## Gotowe do wzięcia
@@ -70,11 +70,12 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 |---|---|---|---|
 | **K11** | P0 | GroupKey zgodny z ContextMapping silnika | L3, M4 |
 | **K13** | P0 | Katalog kluczy konfiguracyjnych z wartościami domyślnymi | — |
-| **M2** | P0 | Encja wiersza, indeksy, TTL, cleaner | M3, M5, S11, T8, W6, Z2 |
+| **M3** | P0 | Walidacja wiersza w jednej, zamrożonej kolejności | M4, M6, M7, M8, M9, M14, T1, T5, U3 |
+| **M5** | P0 | Zastosowanie rozstrzygnięcia, oznaczenie importu, kasowanie | W2 |
 | **S12** | P0 | Kafka: topici komend, topic odpowiedzi, dispatcher | T1, T9, W4, Z4 |
 | **S13** | P0 | Tabela przejść sagi jako dokument, nie tylko nazwy testów | — |
 | **S5** | P0 | REST v2: start, widok sesji, lista | S9, S11, S15, T11, U1, U2, W5 |
-| **Z1** | P0 | Tworzenie kategorii jako osobny, nieprzemilczany krok | Z2, Z3 |
+| **Z2** | P0 | Import wierszy do cash flow z postępem | T1, U5, W5, Z4 |
 | **K15** | P1 | Money.plus i minus nie pilnują waluty | — |
 | **L1** | P1 | Worker klasyfikacji i mapowanie na kontrakt silnika | L2, L3, L4 |
 | **R1** | P1 | Moduł rozstrzygania i trwałe mapowania | R2, R6, R7, T8 |
@@ -82,7 +83,9 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **S19** | P1 | Osiemnasta kolumna: saldo po operacji | S18 |
 | **S8** | P1 | AutonomyPolicy i filtr istotności | S9, S16 |
 | **X9** | P1 | confirmBalance w cashflow-api | S18 |
+| **Z3** | P1 | Wycofanie importu z prawdziwymi liczbami | W2 |
 | **W1** | P2 | Ponowienia, backoff i rozróżnienie FAILED/REJECTED | W3 |
+| **W6** | P2 | Retencja: dane znikają, rekord procesu zostaje | — |
 
 ## Zadania według ścieżek
 
@@ -135,7 +138,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | # | prio | status | zadanie | zależy od | odblokowuje |
 |---|---|---|---|---|---|
 | **M1** | P0 | **finished** | Kontrakt magazynu wierszy, tylko do czytania | K7 | L1, M2, Z1 |
-| **M2** | P0 | `open` | Encja wiersza, indeksy, TTL, cleaner | M1 | M3, M5, S11, T8, W6, Z2 |
+| **M2** | P0 | **finished** | Encja wiersza, indeksy, TTL, cleaner | M1 | M3, M5, S11, T8, W6, Z2 |
 | **M3** | P0 | `open` | Walidacja wiersza w jednej, zamrożonej kolejności | K8, M2 | M4, M6, M7, M8, M9, M14, T1, T5, U3 |
 | **M4** | P0 | `open` | Grupowanie wierszy i udział w wartości | K11, M3 | M12, Z4 |
 | **M5** | P0 | `open` | Zastosowanie rozstrzygnięcia, oznaczenie importu, kasowanie | K8, M2 | W2 |
@@ -150,7 +153,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 
 | # | prio | status | zadanie | zależy od | odblokowuje |
 |---|---|---|---|---|---|
-| **Z1** | P0 | `open` | Tworzenie kategorii jako osobny, nieprzemilczany krok | K8, M1 | Z2, Z3 |
+| **Z1** | P0 | **finished** | Tworzenie kategorii jako osobny, nieprzemilczany krok | K8, M1 | Z2, Z3 |
 | **Z2** | P0 | `open` | Import wierszy do cash flow z postępem | M2, Z1 | T1, U5, W5, Z4 |
 | **Z3** | P1 | `open` | Wycofanie importu z prawdziwymi liczbami | Z1 | W2 |
 | **Z4** | P0 | `open` | Pierwszy import end-to-end bez pytań (AUTOPILOT) | M4, S12, Z2 | T3 |
@@ -780,13 +783,14 @@ IngestionRowsApi: rowsOf, countsOf, rowsOfGroup plus StagedRowView i RowFilter. 
 ### M2 · Encja wiersza, indeksy, TTL, cleaner
 
 **PR:** `feat(ingestion): magazyn wierszy z indeksami i TTL`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** M1 · **Odblokowuje:** M3, M5, S11, T8, W6, Z2
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** M1 · **Odblokowuje:** M3, M5, S11, T8, W6, Z2
 
 IngestionRowEntity (original + validation + groupKey + resolution + importResult), dwa indeksy złożone, indeks TTL na expiresAt, repozytorium, implementacja kontraktu R i DataCleaner.
 
 **Definicja ukończenia:**
-- dokument na wiersz, nie tablica w sesji
-- cleaner czyści przez remove(), indeksy zostają
+- dokument na wiersz, nie tablica w sesji — i to jest cały powód, dla którego `cf_bank_txn_idx` w ogóle działa: Mongo dopuszcza powtórzenia wewnątrz tablicy jednego dokumentu
+- cleaner czyści przez remove(), indeksy zostają — zweryfikowane atrapą `MongoTemplate`
+- ponad DoD: `CanonicalRow` zapisywany **jako on sam**, bez przepisywania pola po polu do `OriginalDocument` — druga, ręczna kopia tego mapowania to dokładnie sposób, w jaki `bankTransactionId` raz wrócił ze storage'u jako null
 
 **Pliki:** `vidulum-app-ingestion/ingestion-staging/`
 **Specyfikacja:** [05](ingestion-conductor-design/05-ingestion-staging.md) §20.3
@@ -935,14 +939,15 @@ W surowym wyciągu Pekao 7 z 791 wierszy ma pustą kolumnę 'Nadawca / Odbiorca'
 ### Z1 · Tworzenie kategorii jako osobny, nieprzemilczany krok
 
 **PR:** `feat(ingestion): provisioning kategorii z planu, rodzice przed dziećmi`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** K8, M1 · **Odblokowuje:** Z2, Z3
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** K8, M1 · **Odblokowuje:** Z2, Z3
 
 CategoryPlan wykonywany osobnym krokiem: rodzice przed dziećmi (bo apply(CategoryCreatedEvent) rzuca bez rodzica), CategoryAlreadyExists to existed a nie błąd, a każda inna porażka to StepReply(FAILED) i import się NIE ZACZYNA. Dziś catch(Exception) + processed++ udaje sukces.
 
 **Definicja ukończenia:**
-- porażka tworzenia nie wpuszcza importu
+- porażka tworzenia nie wpuszcza importu — i **zero dalszych wywołań** `createCategory` po błędzie
 - created[] zgodne z tym, co naprawdę powstało
-- moduł nie ma -data-mongodb w pomie
+- moduł nie ma -data-mongodb w pomie — z komentarzem mówiącym, że to zdanie o module, nie przeoczenie
+- ponad DoD: kolejność planu sprawdzana **zanim** cokolwiek powstanie (`validated()`), więc zły plan kosztuje zero zamiast pół drzewa kategorii; `retryable` rozróżnia odmowę biznesową od zerwanego połączenia, bo pomyłka w którąkolwiek stronę kosztuje coś realnego
 
 **Pliki:** `vidulum-app-ingestion/ingestion-cashflow-writer/`
 **Specyfikacja:** [08](ingestion-conductor-design/08-ingestion-cashflow-writer.md) §A
@@ -2315,6 +2320,63 @@ nieparsowalna odpowiedź byłaby ponawiana przez kontener — czyli dokładnie t
 rodzina zastępuje. **W4 jest więc warunkiem wstępnym poważnego uruchomienia na Kafce**, a nie
 ulepszeniem.
 
+### 2026-12-19 — magazyn wierszy i tworzenie kategorii (M2, Z1)
+
+Cały reaktor zielony: **2496 testów, 8:15 min**. Nowe moduły: staging **17 testów**, writer **11**.
+
+- **M2** `ingestion-staging`: `IngestionRowEntity`, dwa indeksy złożone, TTL, repozytorium domenowe i
+  Mongo, implementacja kontraktu R, `DataCleaner`.
+- **Z1** `ingestion-cashflow-writer`: `ProvisionCategoriesService` + listener na gnieździe.
+
+**Dokument na wiersz to nie preferencja, to warunek działania indeksu.** Mongo dopuszcza powtórzenia
+wewnątrz tablicy jednego dokumentu, więc 402 wiersze osadzone w sesji **nigdy** nie dałyby się
+uczynić unikalnymi — to ta sama lekcja, którą zapisano przy `CashFlow.findImported`. Dopiero dokument
+na wiersz czyni `(cashFlowId, original.bankTransactionId)` prawdziwym indeksem.
+
+**`CanonicalRow` zapisywany jako on sam**, a nie przepisywany pole po polu do `OriginalDocument`. Druga,
+ręczna kopia tego mapowania to dokładnie sposób, w jaki `bankTransactionId` raz wrócił ze storage'u jako
+null, podczas gdy druga ścieżka mapowania była kompletna. Siedemnaście pól, jedna ścieżka — i jedno
+miejsce, w którym encja staje się typem kontraktu (`toView()`).
+
+**Wiersze wygasają, rekord procesu nie.** To odwrotność układu, który zastępujemy, gdzie sesja ma TTL
+24 h, a `ImportJobEntity` nie ma żadnego — czyli dane przeżywały zapis tego, co z nimi zrobiono.
+
+**Z1 to defekt zapisany jako kod.** W module, który zastępujemy, tworzenie kategorii jest fazą wewnątrz
+`start_import`, a jej porażkę łyka `catch (Exception) { log.warn; processed++; }` — po czym każdy wiersz
+tej kategorii pada pojedynczo w fazie drugiej. **Jedna porażka raportowana jako N**, a job i tak kończy
+`COMPLETED`, tylko z mniejszym licznikiem. Trzy reguły stąd, każda z własnym testem:
+
+1. **Kolejność sprawdzana, zanim cokolwiek powstanie** (`plan.validated()`) — zły plan kosztuje zero,
+   a nie pół drzewa kategorii.
+2. **„Już istnieje" to nie porażka** — kategoria, którą owner zrobił wcześniej, jest kategorią, której
+   import może użyć. Idzie do `existed`, krok nadal `SUCCEEDED`.
+3. **Każda inna porażka zatrzymuje krok w tym miejscu** — zero dalszych `createCategory`, import się nie
+   zaczyna, a `created` nazywa dokładnie to, co naprawdę powstało, bo na tym stoi kompensacja.
+
+**`retryable` rozróżnia odmowę biznesową od zerwanego połączenia**, i pomyłka w którąkolwiek stronę
+kosztuje coś realnego: ponawianie odmowy przepala budżet prób, a nieponawianie chwilowej usterki
+kompensuje import, który by przeszedł. Kryterium: `BusinessException` ma `ErrorCode` i odmówi znowu —
+wszystko inne jest warte kolejnej próby.
+
+**Brakujący kanał odpowiedzi dorobiony: `StepReplyPublisher`** w kontrakcie, z dwiema implementacjami w
+conductorze (ten sam property, `matchIfMissing` znów na lokalnej). **Implementacje muszą mieszkać przy
+conductorze**, bo wywołanie księgowania znaczy znajomość conductora, a worker, który by go znał, byłby
+krawędzią, której granice Mavena mają zapobiegać. Worker trzyma interfejs; conductor dostarcza bean.
+
+**Pom writera nie ma `-data-mongodb` i to jest zdanie o module** — z komentarzem wprost w pomie, żeby
+nikt tego nie „naprawił". Ten moduł niczego nie persystuje: zero kolekcji, zero encji, zero
+`DataCleaner`, jak `vidulum-risk` i `vidulum-quotation`. Gdyby zaczął cokolwiek zapisywać, znaczyłoby
+to, że przestał być pisarzem cudzego agregatu — stąd **T2** sprawdza tę nieobecność strukturalnie.
+
+**Pom stagingu też niepełny świadomie:** `cashflow-api`, `user-financial-profile-api` i `spring-kafka`
+dochodzą z **M3**, czyli gdy walidacja zacznie pytać o okno importu, statusy miesięcy i konta własne, a
+moduł zacznie odpowiadać na komendy sagi.
+
+**Filtr wierszy: status idzie do bazy, dwie flagi stosowane po.** Nie przeoczenie — `resolved` i
+`imported` są domyślnie „obojętne", więc w typowym przypadku nie ma czego stosować, a gdy jest,
+alternatywą jest zapytanie na kombinację. Stronicowanie zostaje uczciwe, bo to **status** zwęża 402
+wiersze do 381 i to jego obsługuje indeks.
+
 ## Graf zależności
 
 ```mermaid
@@ -2345,7 +2407,7 @@ flowchart LR
     L3["L3 Odwzorowanie odpowiedzi silnika na gr…"]:::p1
     L4["L4 Porażka klasyfikacji nie zabiera impo…"]:::p1
     M1["M1 Kontrakt magazynu wierszy, tylko do c…"]:::done
-    M2["M2 Encja wiersza, indeksy, TTL, cleaner"]:::p0
+    M2["M2 Encja wiersza, indeksy, TTL, cleaner"]:::done
     M3["M3 Walidacja wiersza w jednej, zamrożone…"]:::p0
     M4["M4 Grupowanie wierszy i udział w wartości"]:::p0
     M5["M5 Zastosowanie rozstrzygnięcia, oznacze…"]:::p0
@@ -2421,7 +2483,7 @@ flowchart LR
     X7["X7 Rachunek bankowy w kontrakcie cashflow"]:::done
     X8["X8 Endpoint atestacji miesiąca — opcjona…"]:::p3
     X9["X9 confirmBalance w cashflow-api"]:::p1
-    Z1["Z1 Tworzenie kategorii jako osobny, niep…"]:::p0
+    Z1["Z1 Tworzenie kategorii jako osobny, niep…"]:::done
     Z2["Z2 Import wierszy do cash flow z postępem"]:::p0
     Z3["Z3 Wycofanie importu z prawdziwymi liczb…"]:::p1
     Z4["Z4 Pierwszy import end-to-end bez pytań…"]:::p0
