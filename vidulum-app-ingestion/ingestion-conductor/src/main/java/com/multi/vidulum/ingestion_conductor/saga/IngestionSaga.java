@@ -1,10 +1,6 @@
 package com.multi.vidulum.ingestion_conductor.saga;
 
-import com.multi.vidulum.common.CashChangeId;
-import com.multi.vidulum.common.CashFlowId;
-import com.multi.vidulum.common.UserId;
 import com.multi.vidulum.ingestion_canonical.CanonicalRow;
-import com.multi.vidulum.ingestion_canonical.GroupKey;
 import com.multi.vidulum.ingestion_conductor.api.Failure;
 import com.multi.vidulum.ingestion_conductor.api.IngestionStep;
 import com.multi.vidulum.ingestion_conductor.api.saga.SagaInstruction;
@@ -12,23 +8,9 @@ import com.multi.vidulum.ingestion_conductor.api.StepReply;
 import com.multi.vidulum.ingestion_conductor.api.CategoriesResolved;
 import com.multi.vidulum.ingestion_conductor.api.GroupsClassified;
 import com.multi.vidulum.ingestion_conductor.api.RowsImported;
-import com.multi.vidulum.ingestion_conductor.api.saga.apply_resolution.ApplyResolution;
-import com.multi.vidulum.ingestion_conductor.api.saga.classify_groups.ClassifyGroups;
-import com.multi.vidulum.ingestion_conductor.api.saga.compensate_import.CompensateImport;
-import com.multi.vidulum.ingestion_conductor.api.saga.confirm_balance.ConfirmBalance;
-import com.multi.vidulum.ingestion_conductor.api.saga.discard_rows.DiscardRows;
-import com.multi.vidulum.ingestion_conductor.api.saga.forget_learned.ForgetLearned;
-import com.multi.vidulum.ingestion_conductor.api.saga.import_rows.ImportRows;
-import com.multi.vidulum.ingestion_conductor.api.saga.mark_imported.MarkImported;
-import com.multi.vidulum.ingestion_conductor.api.saga.provision_categories.ProvisionCategories;
-import com.multi.vidulum.ingestion_conductor.api.saga.resolve_categories.ResolveCategories;
-import com.multi.vidulum.ingestion_conductor.api.saga.validate_rows.ValidateRows;
-import com.multi.vidulum.ingestion_conductor.api.value.BalanceSource;
-import com.multi.vidulum.ingestion_conductor.api.value.CategorySnapshot;
 import com.multi.vidulum.ingestion_conductor.api.value.GroupSummary;
 import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
 import com.multi.vidulum.ingestion_conductor.api.value.ImportedPair;
-import com.multi.vidulum.ingestion_conductor.api.value.Resolution;
 import com.multi.vidulum.ingestion_conductor.api.value.Suggestion;
 import com.multi.vidulum.ingestion_conductor.domain.GroupRecord;
 import com.multi.vidulum.ingestion_conductor.domain.IngestionPhase;
@@ -45,9 +27,7 @@ import com.multi.vidulum.ingestion_conductor.saga.NextAction.Ignore;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -118,8 +98,6 @@ public final class IngestionSaga {
     public static final int DEFAULT_MAX_ATTEMPTS = 3;
     /** How long a step may go unanswered before the recovery scheduler treats it as lost (W3). */
     public static final Duration DEFAULT_STEP_TIMEOUT = Duration.ofMinutes(5);
-    private static final int DEFAULT_BATCH_SIZE = 100;
-    private static final int DEFAULT_PROGRESS_EVERY = 50;
     /** How long after an import it may still be taken back (W2). */
     private static final Duration ROLLBACK_WINDOW = Duration.ofHours(1);
 
@@ -154,10 +132,7 @@ public final class IngestionSaga {
         if (session.isTerminal()) {
             return new Ignore("session is already " + session.getPhase());
         }
-        return new Dispatch(new ValidateRows(session.getSessionId(),
-                instructionId(session, IngestionStep.VALIDATE, 1), 1,
-                CashFlowId.of(session.getCashFlowId()), UserId.of(session.getOwnerId()),
-                null, null, ownedAccounts, 0, 1, rows));
+        return new Dispatch(SagaInstructions.validateRows(session, rows, ownedAccounts));
     }
 
     /**
@@ -302,10 +277,10 @@ public final class IngestionSaga {
      * {@link #rebuildableFromTheSession} says which.
      */
     private NextAction retry(IngestionSessionEntity session, StepRecord running) {
-        if (!rebuildableFromTheSession(running.step())) {
+        if (!SagaInstructions.rebuildableFromTheSession(running.step())) {
             return new Ignore("retrying " + running.step() + " is the caller's to rebuild");
         }
-        return new Dispatch(instructionFor(session, running.step(), running.attempt() + 1));
+        return new Dispatch(SagaInstructions.forStep(session, running.step(), running.attempt() + 1));
     }
 
     /**
@@ -320,12 +295,12 @@ public final class IngestionSaga {
         var compensations = session.getCompensations();
         if (!compensations.importedCashChangeIds().isEmpty()
                 || !compensations.createdCategoryNames().isEmpty()) {
-            chain.add(instructionFor(session, IngestionStep.UNIMPORT, 1));
+            chain.add(SagaInstructions.forStep(session, IngestionStep.UNIMPORT, 1));
         }
         if (!compensations.learnedPatternIds().isEmpty()) {
-            chain.add(instructionFor(session, IngestionStep.UNLEARN, 1));
+            chain.add(SagaInstructions.forStep(session, IngestionStep.UNLEARN, 1));
         }
-        chain.add(instructionFor(session, IngestionStep.DISCARD_ROWS, 1));
+        chain.add(SagaInstructions.forStep(session, IngestionStep.DISCARD_ROWS, 1));
         return new Compensate(chain, cause);
     }
 
@@ -355,8 +330,7 @@ public final class IngestionSaga {
 
             case PROVISION_CATEGORIES -> dispatchNext(session, IngestionStep.IMPORT);
 
-            case IMPORT -> new Dispatch(new MarkImported(session.getSessionId(),
-                    instructionId(session, IngestionStep.MARK_IMPORTED, 1), 1, importedPairsIn(reply)));
+            case IMPORT -> new Dispatch(SagaInstructions.markImported(session, importedPairsIn(reply)));
 
             case MARK_IMPORTED -> afterTheMoneyIsIn(session);
 
@@ -386,7 +360,7 @@ public final class IngestionSaga {
         if (open.isEmpty()) {
             return dispatchNext(session, IngestionStep.APPLY_RESOLUTION);
         }
-        if (passOf(session) == 1) {
+        if (session.resolvePass() == 1) {
             return askTheModelAbout(session, open);
         }
         return askTheOwnerAboutWhatMatters(session, open, now);
@@ -394,11 +368,7 @@ public final class IngestionSaga {
 
     /** Only the groups the free ladder could not settle - never the whole statement. */
     private static NextAction askTheModelAbout(IngestionSessionEntity session, List<GroupSummary> open) {
-        return new Dispatch(new ClassifyGroups(session.getSessionId(),
-                instructionId(session, IngestionStep.CLASSIFY, 1), 1,
-                CashFlowId.of(session.getCashFlowId()), session.getDetectedLanguage(),
-                open.stream().map(GroupSummary::key).toList(),
-                CategorySnapshot.empty()));
+        return new Dispatch(SagaInstructions.classifyGroups(session, open));
     }
 
     /**
@@ -430,89 +400,23 @@ public final class IngestionSaga {
                 : new Finish(terminalPhaseOf(session));
     }
 
-    // ——————————————————————————————————————————————————— building the instructions
+    // ——————————————————————————————————————————————————— dispatching, via SagaInstructions
 
     /**
      * The next step's first attempt.
      *
-     * <p>The one place a forward step is dispatched, so the id derivation and the attempt number
-     * cannot drift apart between here and {@link #retry}.
+     * <p>The one place a forward step is dispatched, so the attempt number cannot drift apart between
+     * here and {@link #retry}. What the instruction <i>contains</i> is {@link SagaInstructions}'
+     * business - this file only decides that the step happens.
      */
     private static NextAction dispatchNext(IngestionSessionEntity session, IngestionStep step) {
-        return new Dispatch(instructionFor(session, step, 1));
+        return new Dispatch(SagaInstructions.forStep(session, step, 1));
     }
 
-    /**
-     * Every instruction that can be rebuilt from the session alone.
-     *
-     * <p><b>One place, used by both the forward path and the retry.</b> It used to be two: each instruction
-     * was constructed once in {@code afterSuccess} with attempt 1 and again in {@code retry} with the
-     * next attempt, differing in nothing else - and two places building one object is the shape of
-     * defect this codebase already has a rule about.
-     *
-     * @throws IllegalArgumentException for the two steps that carry data the session does not keep -
-     *                                 callers check {@link #rebuildableFromTheSession} first
-     */
-    private static SagaInstruction instructionFor(IngestionSessionEntity session, IngestionStep step,
-                                          int attempt) {
-        String instructionId = instructionId(session, step, occurrenceOf(session, step));
-        CashFlowId cashFlowId = CashFlowId.of(session.getCashFlowId());
-
-        return switch (step) {
-            case RESOLVE -> resolveCommand(session, instructionId, attempt, passOf(session), List.of());
-
-            case CLASSIFY -> new ClassifyGroups(session.getSessionId(), instructionId, attempt,
-                    cashFlowId, session.getDetectedLanguage(), unresolvedGroupKeysOf(session),
-                    CategorySnapshot.empty());
-
-            case APPLY_RESOLUTION -> new ApplyResolution(session.getSessionId(), instructionId,
-                    attempt, settledGroupsOf(session));
-
-            case PROVISION_CATEGORIES -> new ProvisionCategories(session.getSessionId(),
-                    instructionId, attempt, cashFlowId, null);
-
-            case IMPORT -> new ImportRows(session.getSessionId(), instructionId, attempt,
-                    cashFlowId, DEFAULT_BATCH_SIZE, DEFAULT_PROGRESS_EVERY);
-
-            // Retried empty on purpose: the pairs belong to the IMPORT reply, and marking a row that is
-            // already marked is a no-op, so a resumed step loses nothing.
-            case MARK_IMPORTED -> new MarkImported(session.getSessionId(), instructionId, attempt,
-                    List.of());
-
-            case CONFIRM_BALANCE -> new ConfirmBalance(session.getSessionId(), instructionId,
-                    attempt, cashFlowId, session.getStatementLastOperationDate(),
-                    session.getStatementBalance(), BalanceSource.FROM_STATEMENT,
-                    // Never without the owner's explicit consent: an adjustment is a real transaction
-                    // in their cash flow with no counterpart at the bank.
-                    false);
-
-            case UNIMPORT -> new CompensateImport(session.getSessionId(), instructionId, attempt,
-                    cashFlowId, importedCashChangeIdsOf(session), List.of());
-
-            case UNLEARN -> new ForgetLearned(session.getSessionId(), instructionId, attempt,
-                    cashFlowId, session.getCompensations().learnedPatternIds(), List.of());
-
-            case DISCARD_ROWS -> new DiscardRows(session.getSessionId(), instructionId, attempt);
-
-            // VALIDATE carries 402 rows and LEARN the owner's answers; neither is on the session, so
-            // only the caller that still holds them can build these.
-            case VALIDATE, LEARN, PARSE -> throw new IllegalArgumentException(
-                    step + " cannot be rebuilt from the session - see rebuildableFromTheSession");
-        };
-    }
-
-    /**
-     * Whether a step's instruction can be rebuilt without the data that produced it.
-     *
-     * <p>VALIDATE carries the 402 rows and LEARN the owner's answers. PARSE has no instruction at all -
-     * intake is a leaf the conductor calls in process.
-     */
-    private static boolean rebuildableFromTheSession(IngestionStep step) {
-        return switch (step) {
-            case VALIDATE, LEARN, PARSE -> false;
-            case RESOLVE, CLASSIFY, APPLY_RESOLUTION, PROVISION_CATEGORIES, IMPORT, MARK_IMPORTED,
-                 CONFIRM_BALANCE, UNIMPORT, UNLEARN, DISCARD_ROWS -> true;
-        };
+    /** One of RESOLVE's two occurrences - the pass number is part of the instruction id, not a retry. */
+    private static NextAction dispatchResolve(IngestionSessionEntity session, int pass,
+                                              List<Suggestion> suggestions) {
+        return new Dispatch(SagaInstructions.resolveCategories(session, pass, 1, suggestions));
     }
 
     // ——————————————————————————————————————————————————— reading what a reply carried
@@ -539,34 +443,6 @@ public final class IngestionSaga {
         return reply.outcome() instanceof RowsImported imported ? imported.pairs() : List.of();
     }
 
-    // ——————————————————————————————————————————————————— reading the session
-
-    /** The groups still waiting for a category - what the model is asked about. */
-    private static List<GroupKey> unresolvedGroupKeysOf(IngestionSessionEntity session) {
-        return session.getGroups().stream()
-                .filter(group -> !group.isResolved())
-                .map(group -> new GroupKey(group.groupKey()))
-                .toList();
-    }
-
-    /** The decisions to write onto the rows: 38 groups become 381 categorised rows. */
-    private static Map<GroupKey, Resolution> settledGroupsOf(IngestionSessionEntity session) {
-        Map<GroupKey, Resolution> settled = new LinkedHashMap<>();
-        for (GroupRecord group : session.getGroups()) {
-            if (group.isResolved()) {
-                settled.put(new GroupKey(group.groupKey()), group.resolution());
-            }
-        }
-        return settled;
-    }
-
-    /** What an undo would have to remove from the cash flow. */
-    private static List<CashChangeId> importedCashChangeIdsOf(IngestionSessionEntity session) {
-        return session.getCompensations().importedCashChangeIds().stream()
-                .map(CashChangeId::of)
-                .toList();
-    }
-
     // ——————————————————————————————————————————————————————————— helpers
 
     /**
@@ -580,38 +456,6 @@ public final class IngestionSaga {
         return session.getCounters() != null && session.getCounters().failedToImport() > 0
                 ? IngestionPhase.PARTIALLY_IMPORTED
                 : IngestionPhase.IMPORTED;
-    }
-
-    /** Which RESOLVE pass is running: one before CLASSIFY has been asked, two after. */
-    private static int passOf(IngestionSessionEntity session) {
-        boolean classifyWasDispatched = session.getSteps().stream()
-                .anyMatch(step -> step.step() == IngestionStep.CLASSIFY);
-        return classifyWasDispatched ? 2 : 1;
-    }
-
-    private static int occurrenceOf(IngestionSessionEntity session, IngestionStep step) {
-        return step == IngestionStep.RESOLVE ? passOf(session) : 1;
-    }
-
-    /** One of RESOLVE's two occurrences - the pass number is part of the instruction id, not a retry. */
-    private static NextAction dispatchResolve(IngestionSessionEntity session, int pass,
-                                              List<Suggestion> suggestions) {
-        return new Dispatch(resolveCommand(session, instructionId(session, IngestionStep.RESOLVE, pass),
-                1, pass, suggestions));
-    }
-
-    private static ResolveCategories resolveCommand(
-            IngestionSessionEntity session, String instructionId, int attempt, int pass,
-            List<Suggestion> suggestions) {
-        return new ResolveCategories(session.getSessionId(), instructionId, attempt,
-                CashFlowId.of(session.getCashFlowId()), pass,
-                session.getGroups().stream().map(IngestionSaga::summaryOf).toList(),
-                CategorySnapshot.empty(), pass == 1 ? List.of() : suggestions);
-    }
-
-    private static GroupSummary summaryOf(GroupRecord group) {
-        return new GroupSummary(new GroupKey(group.groupKey()), group.type(), group.rowCount(),
-                group.total(), group.samples(), null, null, null, false, group.valueShare());
     }
 
     /** The session's own record of the groups a resolve pass reported still open. */
@@ -633,15 +477,21 @@ public final class IngestionSaga {
                 .toList();
     }
 
-    /** Stable across retries, distinct per occurrence - see the class note. */
+    /**
+     * Stable across retries, distinct per occurrence - see the class note.
+     *
+     * <p>Derived in {@link SagaInstructions}, where an instruction is built; kept public here because
+     * three callers address the saga by name - the two command handlers writing a {@code StepRecord},
+     * and the tests.
+     */
     public static String instructionId(IngestionSessionEntity session, IngestionStep step, int occurrence) {
-        return session.getSessionId() + ":" + step + ":" + occurrence;
+        return SagaInstructions.instructionId(session, step, occurrence);
     }
 
     /** New for every attempt, so each one gets its own record. */
     public static String stepId(IngestionSessionEntity session, IngestionStep step, int occurrence,
                                 int attempt) {
-        return instructionId(session, step, occurrence) + "#" + attempt;
+        return SagaInstructions.stepId(session, step, occurrence, attempt);
     }
 
     /** When the recovery scheduler should consider a step lost. */

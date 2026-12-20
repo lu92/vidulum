@@ -14,12 +14,17 @@ import org.springframework.data.annotation.Version;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+import com.multi.vidulum.common.CashChangeId;
 import com.multi.vidulum.common.Money;
+import com.multi.vidulum.ingestion_canonical.GroupKey;
+import com.multi.vidulum.ingestion_conductor.api.value.Resolution;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -305,5 +310,55 @@ public class IngestionSessionEntity {
 
     public List<DecisionRecord> openDecisions() {
         return decisions.stream().filter(DecisionRecord::isOpen).toList();
+    }
+
+    /**
+     * The groups still waiting for a category - what the model is asked about.
+     *
+     * <p>These four read nothing but this session's own lists, and they used to be static helpers in
+     * {@code IngestionSaga} taking a session as their only argument. That is the shape of feature
+     * envy: a question about the groups answered somewhere other than where the groups live.
+     */
+    public List<GroupKey> unresolvedGroupKeys() {
+        return groups.stream()
+                .filter(group -> !group.isResolved())
+                .map(group -> new GroupKey(group.groupKey()))
+                .toList();
+    }
+
+    /** The decisions to write onto the rows: 38 groups become 381 categorised rows. */
+    public Map<GroupKey, Resolution> settledGroups() {
+        Map<GroupKey, Resolution> settled = new LinkedHashMap<>();
+        for (GroupRecord group : groups) {
+            if (group.isResolved()) {
+                settled.put(new GroupKey(group.groupKey()), group.resolution());
+            }
+        }
+        return settled;
+    }
+
+    /**
+     * What an undo would have to remove from the cash flow.
+     *
+     * <p>The typed view of {@link Compensations#importedCashChangeIds()}, which stores plain strings
+     * because a Mongo document may not depend on another module's value type.
+     */
+    public List<CashChangeId> importedCashChangeIds() {
+        return compensations.importedCashChangeIds().stream()
+                .map(CashChangeId::of)
+                .toList();
+    }
+
+    /**
+     * Which RESOLVE pass is running: one before CLASSIFY has been asked, two after.
+     *
+     * <p>Read by both sides of the process - the saga asks it to decide whether the model has had its
+     * turn, and {@code SagaInstructions} asks it because the pass number is part of the instruction
+     * id. Two callers reading the same list was the reason to put it here rather than on either.
+     */
+    public int resolvePass() {
+        boolean classifyWasDispatched = steps.stream()
+                .anyMatch(step -> step.step() == IngestionStep.CLASSIFY);
+        return classifyWasDispatched ? 2 : 1;
     }
 }

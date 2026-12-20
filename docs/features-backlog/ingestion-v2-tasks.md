@@ -2547,6 +2547,57 @@ i `RecordStepReplyCommand`, oraz **parametry handlerów CQRS** (`handle(StartIng
 Te ostatnie są istotą rozróżnienia — gdyby zostały jako `instruction`, refaktor skasowałby dokładnie
 tę granicę, dla której go zrobiono.
 
+### 2026-12-20 — saga oddaje budowanie poleceń i pytania o sesję (refaktor, bez nowego zadania)
+
+Rodzina zielona: **1054 testy, 16 s**. Conductor 825 → **842** (nowy `SagaInstructionsTest`). Żadne
+zadanie nie zmieniło statusu.
+
+`IngestionSaga` miała 656 linii, ale 47% z tego to dokumentacja, więc „plik jest duży" nie było
+argumentem. Pomiar, który nim był: **trzy wyczerpujące `switch` po `IngestionStep` w jednej klasie**,
+odpowiadające na trzy różne pytania — co dalej (`afterSuccess`), jak wygląda ładunek
+(`instructionFor`), czy da się odtworzyć z sesji (`rebuildableFromTheSession`). Trzy osie zmian.
+
+**`SagaInstructions` zabiera dwie z trzech** (209 linii, 109 kodu). Widoczna konsekwencja: saga nie
+importuje już **ani jednego z dwunastu rekordów poleceń** — tylko `SagaInstruction`. Importów 48 → 28,
+switchy po `IngestionStep` 3 → 1. Dodanie pola do polecenia dotyka teraz jednego pliku.
+
+**Cztery projekcje wróciły na `IngestionSessionEntity`** — `unresolvedGroupKeys()`, `settledGroups()`,
+`importedCashChangeIds()`, `resolvePass()`. Były statykami biorącymi sesję jako jedyny argument i nie
+czytającymi niczego poza jej własnymi listami: podręcznikowa *feature envy*, przy ośmiu takich
+metodach-pytaniach już na encji. `resolvePass()` musiał tam trafić niezależnie, bo **czytają go obie
+strony** — saga, żeby wiedzieć, czy model dostał swoją kolej, i fabryka, bo numer przebiegu wchodzi w
+id polecenia.
+
+**Czego nie zrobiono i dlaczego.** Podział na trzynaście klas „krok = klasa", do którego prowadzi
+naiwne czytanie OCP, został odrzucony pomiarem: `IngestionStep` to **enum**, są po nim cztery
+wyczerpujące switche w module, a `StepProtocolContractTest` iteruje `values()` — czternasty krok **ma**
+wysypać kompilację w czterech miejscach. Polimorfizm zamienia cztery błędy kompilacji na cztery po
+cichu niezarejestrowane klasy, czyli dokładnie w trzy równoległe maszyny stanów modułu, który to
+zastępuje. Dodatkowo `forStep` rzuca dla VALIDATE, LEARN i PARSE (niosą dane, których sesja nie
+trzyma) — pod hierarchią `StepHandler` to byłby *refused bequest*, naruszenie LSP. Jawny predykat
+sprawdzany w miejscu wywołania jest ściśle lepszy.
+
+**Nowy test pilnuje ryzyka, które wytworzył sam podział.** `forStep` i `rebuildableFromTheSession` to
+dwa switche po jednym enumie, które **muszą się zgadzać**; dopóki stały obok swojego jedynego
+wywołania, rozjechanie było mało prawdopodobne, teraz **rozjechanie się kompiluje** i wychodzi jako
+`IllegalArgumentException` przy ponowieniu, czyli na produkcji. `SagaInstructionsTest` przechodzi
+`IngestionStep.values()` i żąda zgodności w obie strony.
+
+**I ten test od razu coś znalazł.** Pierwsze uruchomienie padło na CONFIRM_BALANCE: predykat mówi
+„odtwarzalne", ale `ConfirmBalance` odrzuca puste `asOf`, więc krok jest odtwarzalny **tylko na sesji,
+która niesie saldo wyciągu** — bo tylko taka go w ogóle wysłała (`statementCarriesBalance()`). To jest
+druga połowa niezmiennika, której sam predykat nie mówi; fixture ją teraz ustawia i javadoc testu
+tłumaczy czemu.
+
+**Koszt nazwany, nie ukryty:** cztery metody doszły na klasę z `@Document` i `@Version`. Jeśli ktoś
+kiedyś zechce sagę wolną od adnotacji Mongo, ta migracja jest o cztery metody większa. Przy braku
+użytkowników produkcyjnych i braku migracji w tym repo to tania opcja do wykupienia później.
+
+**Co zostało z analizy na potem:** `StepFailurePolicy` (razem z K13, bo wtedy nastawy i tak wychodzą
+na zewnątrz), `phaseFor` z `RecordStepReplyCommandHandler` do sagi — **nie** na enum, bo
+`IngestionStep` siedzi w `conductor-api`, a `IngestionPhase` w `domain`, więc `step.phase()`
+otworzyłoby krawędź kontrakt → implementacja. Dalej `ReplyRelevance` i `StepIds`.
+
 ## Graf zależności
 
 ```mermaid

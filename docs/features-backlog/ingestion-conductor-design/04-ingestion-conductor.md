@@ -36,6 +36,7 @@ ingestion_conductor/
 ├── IngestionDto                            DTO wejścia i widoku sesji
 ├── saga/
 │   ├── IngestionSaga                       CZYSTA funkcja: (faza, StepReply, polityka) → NextAction
+│   ├── SagaInstructions                    co niesie polecenie kroku + skąd bierze się jego id
 │   ├── NextAction                          sealed: Dispatch | Ask | Finish | Compensate | Fail | Ignore
 │   ├── StepDispatcher                      interfejs; KafkaStepDispatcher | InProcessStepDispatcher
 │   ├── StepReplyListener                   implements StepReplyHandler, @KafkaListener
