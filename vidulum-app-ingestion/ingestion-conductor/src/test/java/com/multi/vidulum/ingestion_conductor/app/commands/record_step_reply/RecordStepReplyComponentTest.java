@@ -477,8 +477,9 @@ class RecordStepReplyComponentTest {
         }
 
         @Override
-        public Optional<IngestionSessionEntity> findActiveFor(CashFlowId cashFlowId) {
-            return sessions.values().stream().filter(session -> !session.isTerminal()).findFirst();
+        public Optional<SessionId> activeSessionIdFor(CashFlowId cashFlowId) {
+            return sessions.values().stream().filter(session -> !session.isTerminal())
+                    .findFirst().map(IngestionSessionEntity::id);
         }
 
         @Override

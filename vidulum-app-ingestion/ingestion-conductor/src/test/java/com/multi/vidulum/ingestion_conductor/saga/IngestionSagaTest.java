@@ -12,6 +12,7 @@ import com.multi.vidulum.ingestion_conductor.api.GroupsClassified;
 import com.multi.vidulum.ingestion_conductor.api.ImportMarked;
 import com.multi.vidulum.ingestion_conductor.api.ImportProgress;
 import com.multi.vidulum.ingestion_conductor.api.IngestionStep;
+import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
 import com.multi.vidulum.ingestion_conductor.api.ResolutionApplied;
 import com.multi.vidulum.ingestion_conductor.api.RowsImported;
 import com.multi.vidulum.ingestion_conductor.api.RowsValidated;
@@ -72,7 +73,7 @@ class IngestionSagaTest {
     void shouldDispatchValidateAfterParse() {
         IngestionSessionEntity session = session(IngestionPhase.PARSED);
 
-        NextAction action = saga.start(session, List.of(), List.of(), NOW);
+        NextAction action = saga.start(session, List.of(), OwnedAccounts.none(), NOW);
 
         assertThat(action).isInstanceOfSatisfying(NextAction.Dispatch.class, dispatch ->
                 assertThat(dispatch.command()).isInstanceOf(ValidateRowsCommand.class));
@@ -493,7 +494,7 @@ class IngestionSagaTest {
     void shouldRefuseToStartATerminalSession() {
         IngestionSessionEntity session = session(IngestionPhase.COMPENSATED);
 
-        assertThat(saga.start(session, List.of(), List.of(), NOW)).isInstanceOf(NextAction.Ignore.class);
+        assertThat(saga.start(session, List.of(), OwnedAccounts.none(), NOW)).isInstanceOf(NextAction.Ignore.class);
     }
 
     /**

@@ -17,8 +17,19 @@ public interface IngestionSessionMongoRepository extends MongoRepository<Ingesti
 
     List<IngestionSessionEntity> findByCashFlowIdOrderByCreatedAtDesc(String cashFlowId);
 
-    List<IngestionSessionEntity> findByCashFlowIdAndPhaseIn(String cashFlowId,
-                                                            Collection<IngestionPhase> phases);
+    /**
+     * Only the ids of a cash flow's sessions in those phases.
+     *
+     * <p>A projection, because the one caller asks whether a session is running and needs its id to
+     * link to - not the document, with its steps, groups and decisions.
+     */
+    List<SessionIdOnly> findIdByCashFlowIdAndPhaseIn(String cashFlowId,
+                                                     Collection<IngestionPhase> phases);
+
+    /** The projection above. Spring Data fills it from the one field it names. */
+    interface SessionIdOnly {
+        String getSessionId();
+    }
 
     Optional<IngestionSessionEntity> findByCashFlowIdAndCanonicalCsvSha256(String cashFlowId,
                                                                           String canonicalCsvSha256);

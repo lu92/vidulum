@@ -14,6 +14,7 @@ import com.multi.vidulum.ingestion_conductor.api.ResolutionApplied;
 import com.multi.vidulum.ingestion_conductor.api.RowsImported;
 import com.multi.vidulum.ingestion_conductor.api.RowsValidated;
 import com.multi.vidulum.ingestion_conductor.api.SessionId;
+import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
 import com.multi.vidulum.ingestion_conductor.api.StepCommand;
 import com.multi.vidulum.ingestion_conductor.api.StepOutcome;
 import com.multi.vidulum.ingestion_conductor.api.StepReply;
@@ -130,7 +131,7 @@ class SagaLoopClosesTest {
     }
 
     private void start(IngestionSessionEntity session) {
-        NextAction action = saga.start(session, List.of(), List.of(), NOW);
+        NextAction action = saga.start(session, List.of(), OwnedAccounts.none(), NOW);
         StepCommand first = ((NextAction.Dispatch) action).command();
         session.beginStep(IngestionSaga.stepId(session, first.step(), 1, 1), first.step(), 1,
                 first.commandId(), NOW, saga.deadlineFor(NOW));
@@ -296,7 +297,7 @@ class SagaLoopClosesTest {
         }
 
         @Override
-        public Optional<IngestionSessionEntity> findActiveFor(CashFlowId cashFlowId) {
+        public Optional<SessionId> activeSessionIdFor(CashFlowId cashFlowId) {
             return Optional.empty();
         }
 

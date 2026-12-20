@@ -12,6 +12,7 @@ import com.multi.vidulum.common.UserId;
 import com.multi.vidulum.ingestion_canonical.CanonicalColumns;
 import com.multi.vidulum.ingestion_conductor.api.IngestionStep;
 import com.multi.vidulum.ingestion_conductor.api.SessionId;
+import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
 import com.multi.vidulum.ingestion_conductor.api.command.ValidateRowsCommand;
 import com.multi.vidulum.ingestion_conductor.domain.AutonomyPolicy;
 import com.multi.vidulum.ingestion_conductor.domain.Fingerprint;
@@ -60,7 +61,7 @@ class StartIngestionComponentTest {
         repository = new InMemoryIngestionSessionRepository();
         dispatcher = new RecordingStepDispatcher();
         cashFlowApi = new StubCashFlowApi(CashFlowSkeletonView.LifecyclePhase.SETUP);
-        handler = new StartIngestionCommandHandler(cashFlowApi, owner -> OWNED_ACCOUNTS,
+        handler = new StartIngestionCommandHandler(cashFlowApi, owner -> OwnedAccounts.of(OWNED_ACCOUNTS),
                 new CanonicalCsvParser(), repository, new IngestionSaga(), dispatcher, () -> MINTED,
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
@@ -117,7 +118,7 @@ class StartIngestionComponentTest {
     @Test
     void shouldRefuseWhenCashFlowIsClosed() {
         cashFlowApi = new StubCashFlowApi(CashFlowSkeletonView.LifecyclePhase.CLOSED);
-        handler = new StartIngestionCommandHandler(cashFlowApi, owner -> OWNED_ACCOUNTS,
+        handler = new StartIngestionCommandHandler(cashFlowApi, owner -> OwnedAccounts.of(OWNED_ACCOUNTS),
                 new CanonicalCsvParser(), repository, new IngestionSaga(), dispatcher, () -> MINTED,
                 Clock.fixed(NOW, ZoneOffset.UTC));
 
@@ -174,7 +175,7 @@ class StartIngestionComponentTest {
     @Test
     void shouldNotGuardConcurrencyOnceTheCashFlowIsOpen() {
         cashFlowApi = new StubCashFlowApi(CashFlowSkeletonView.LifecyclePhase.OPEN);
-        handler = new StartIngestionCommandHandler(cashFlowApi, owner -> OWNED_ACCOUNTS,
+        handler = new StartIngestionCommandHandler(cashFlowApi, owner -> OwnedAccounts.of(OWNED_ACCOUNTS),
                 new CanonicalCsvParser(), repository, new IngestionSaga(), dispatcher, () -> MINTED,
                 Clock.fixed(NOW, ZoneOffset.UTC));
         handler.handle(command(csv(3)));
@@ -247,7 +248,7 @@ class StartIngestionComponentTest {
                         assertThat(validate.ownedAccounts())
                                 .withFailMessage("a Kafka listener holds no security context, so it "
                                         + "could not ask for these itself")
-                                .isEqualTo(OWNED_ACCOUNTS));
+                                .isEqualTo(OwnedAccounts.of(OWNED_ACCOUNTS)));
     }
 
     /** Two files differing by one byte are two sessions, which is what makes the fingerprint worth taking. */

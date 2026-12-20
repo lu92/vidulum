@@ -33,6 +33,7 @@ import com.multi.vidulum.ingestion_conductor.api.value.BalanceSource;
 import com.multi.vidulum.ingestion_conductor.api.value.CategoryPlan;
 import com.multi.vidulum.ingestion_conductor.api.value.CategorySnapshot;
 import com.multi.vidulum.ingestion_conductor.api.value.ImportedPair;
+import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
 import com.multi.vidulum.ingestion_conductor.api.value.MappingDirective;
 import com.multi.vidulum.ingestion_conductor.api.value.Resolution;
 import com.multi.vidulum.ingestion_conductor.api.value.ResolutionSource;
@@ -173,7 +174,7 @@ class ProtocolSerialisationTest {
         return Stream.of(
                 new ValidateRowsCommand("S1", "c1", 1, cashFlowId, UserId.of("U10000001"),
                         new BankAccountId("PL61109010140000071219812874"), Currency.of("PLN"),
-                        List.of("PL11OWN"), 0, 1, List.of(sampleRow())),
+                        OwnedAccounts.of(List.of("PL61109010140000071219812874")), 0, 1, List.of(sampleRow())),
                 new ResolveCategoriesCommand("S1", "c2", 1, cashFlowId, 1, List.of(), snapshot, List.of()),
                 new ClassifyGroupsCommand("S1", "c3", 1, cashFlowId, "pl", List.of(key), snapshot),
                 new LearnDecisionsCommand("S1", "c4", 1, cashFlowId,

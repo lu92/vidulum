@@ -24,6 +24,7 @@ import com.multi.vidulum.ingestion_conductor.api.StepReply;
 import com.multi.vidulum.ingestion_conductor.api.StepStatus;
 import com.multi.vidulum.ingestion_conductor.api.command.ValidateRowsCommand;
 import com.multi.vidulum.ingestion_conductor.api.value.GroupSummary;
+import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
 import com.multi.vidulum.ingestion_staging.api.ValidationStatus;
 import com.multi.vidulum.ingestion_staging.domain.DomainIngestionRowRepository;
 import com.multi.vidulum.ingestion_staging.domain.IngestionRowEntity;
@@ -224,7 +225,7 @@ class ValidateRowsComponentTest {
     void shouldCarryTheStepIdTheConductorExpects() {
         StepReply reply = service.validate(new ValidateRowsCommand(SESSION.value(),
                 SESSION.value() + ":VALIDATE:1", 2, CASH_FLOW, UserId.of("U10000001"),
-                null, null, List.of(), 0, 1, rows(3)));
+                null, null, OwnedAccounts.none(), 0, 1, rows(3)));
 
         assertThat(reply.stepId()).isEqualTo(SESSION.value() + ":VALIDATE:1#2");
     }
@@ -234,7 +235,7 @@ class ValidateRowsComponentTest {
     private static ValidateRowsCommand command(List<CanonicalRow> rows) {
         return new ValidateRowsCommand(SESSION.value(), SESSION.value() + ":VALIDATE:1", 1,
                 CASH_FLOW, UserId.of("U10000001"), null, null,
-                List.of("PL61109010140000071219812874"), 0, 1, rows);
+                OwnedAccounts.of(List.of("PL61109010140000071219812874")), 0, 1, rows);
     }
 
     private static List<CanonicalRow> rows(int count) {

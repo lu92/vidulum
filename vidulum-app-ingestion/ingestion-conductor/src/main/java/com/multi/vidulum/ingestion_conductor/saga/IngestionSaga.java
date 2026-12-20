@@ -25,6 +25,7 @@ import com.multi.vidulum.ingestion_conductor.api.command.ValidateRowsCommand;
 import com.multi.vidulum.ingestion_conductor.api.value.BalanceSource;
 import com.multi.vidulum.ingestion_conductor.api.value.CategorySnapshot;
 import com.multi.vidulum.ingestion_conductor.api.value.GroupSummary;
+import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
 import com.multi.vidulum.ingestion_conductor.api.value.Resolution;
 import com.multi.vidulum.ingestion_conductor.domain.GroupRecord;
 import com.multi.vidulum.ingestion_conductor.domain.IngestionPhase;
@@ -105,7 +106,7 @@ public final class IngestionSaga {
      * it in process rather than paying a broker round trip for a pure function.
      */
     public NextAction start(IngestionSessionEntity session, List<CanonicalRow> rows,
-                           List<String> ownedAccounts, Instant now) {
+                           OwnedAccounts ownedAccounts, Instant now) {
         if (session == null) {
             return new Ignore("no session to start");
         }
@@ -233,7 +234,7 @@ public final class IngestionSaga {
             case PARSE -> dispatch(session, IngestionStep.VALIDATE, 1,
                     commandId -> new ValidateRowsCommand(session.getSessionId(), commandId, 1,
                             CashFlowId.of(session.getCashFlowId()), UserId.of(session.getOwnerId()),
-                            null, null, List.of(), 0, 1, List.of()));
+                            null, null, OwnedAccounts.none(), 0, 1, List.of()));
 
             case VALIDATE -> dispatchResolve(session, 1, List.of());
 

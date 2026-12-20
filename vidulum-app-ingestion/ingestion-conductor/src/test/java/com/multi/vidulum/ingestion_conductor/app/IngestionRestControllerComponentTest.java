@@ -14,6 +14,7 @@ import com.multi.vidulum.common.auth.AuthenticatedUserProvider;
 import com.multi.vidulum.ingestion_canonical.CanonicalColumns;
 import com.multi.vidulum.ingestion_conductor.api.IngestionStep;
 import com.multi.vidulum.ingestion_conductor.api.SessionId;
+import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
 import com.multi.vidulum.ingestion_conductor.api.StepCommand;
 import com.multi.vidulum.ingestion_conductor.app.commands.start_ingestion.CashFlowClosedForImportException;
 import com.multi.vidulum.ingestion_conductor.app.commands.start_ingestion.IngestionAlreadyActiveException;
@@ -82,7 +83,7 @@ class IngestionRestControllerComponentTest {
 
         CommandGateway commandGateway = new CommandGateway();
         commandGateway.registerCommandHandler(new StartIngestionCommandHandler(cashFlowApi,
-                owner -> List.of("PL61109010140000071219812874"), new CanonicalCsvParser(),
+                owner -> OwnedAccounts.of(List.of("PL61109010140000071219812874")), new CanonicalCsvParser(),
                 repository, new IngestionSaga(), dispatcher, () -> MINTED,
                 Clock.fixed(NOW, ZoneOffset.UTC)));
 
@@ -354,11 +355,12 @@ class IngestionRestControllerComponentTest {
         }
 
         @Override
-        public Optional<IngestionSessionEntity> findActiveFor(CashFlowId cashFlowId) {
+        public Optional<SessionId> activeSessionIdFor(CashFlowId cashFlowId) {
             return sessions.values().stream()
                     .filter(session -> session.getCashFlowId().equals(cashFlowId.id()))
                     .filter(session -> !session.isTerminal())
-                    .findFirst();
+                    .findFirst()
+                    .map(IngestionSessionEntity::id);
         }
 
         @Override

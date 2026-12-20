@@ -42,8 +42,11 @@ public class MongoIngestionSessionRepository implements DomainIngestionSessionRe
     }
 
     @Override
-    public Optional<IngestionSessionEntity> findActiveFor(CashFlowId cashFlowId) {
-        return repository.findByCashFlowIdAndPhaseIn(cashFlowId.id(), RUNNING).stream().findFirst();
+    public Optional<SessionId> activeSessionIdFor(CashFlowId cashFlowId) {
+        return repository.findIdByCashFlowIdAndPhaseIn(cashFlowId.id(), RUNNING).stream()
+                .findFirst()
+                .map(IngestionSessionMongoRepository.SessionIdOnly::getSessionId)
+                .map(SessionId::of);
     }
 
     @Override

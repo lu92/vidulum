@@ -3,6 +3,7 @@ package com.multi.vidulum.ingestion_conductor.saga;
 import com.multi.vidulum.common.CashFlowId;
 import com.multi.vidulum.common.UserId;
 import com.multi.vidulum.ingestion_conductor.api.IngestionStep;
+import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
 import com.multi.vidulum.ingestion_conductor.api.StepCommand;
 import com.multi.vidulum.ingestion_conductor.api.command.ApplyResolutionCommand;
 import com.multi.vidulum.ingestion_conductor.api.command.ClassifyGroupsCommand;
@@ -103,7 +104,7 @@ class InProcessStepDispatcherTest {
     static java.util.stream.Stream<org.junit.jupiter.params.provider.Arguments> everyCommand() {
         return java.util.stream.Stream.of(
                 args(IngestionStep.VALIDATE, new ValidateRowsCommand(SESSION, "c", 1, CASH_FLOW,
-                        UserId.of("U10000001"), null, null, List.of(), 0, 1, List.of())),
+                        UserId.of("U10000001"), null, null, OwnedAccounts.none(), 0, 1, List.of())),
                 args(IngestionStep.RESOLVE, new ResolveCategoriesCommand(SESSION, "c", 1, CASH_FLOW,
                         1, List.of(), CategorySnapshot.empty(), List.of())),
                 args(IngestionStep.CLASSIFY, new ClassifyGroupsCommand(SESSION, "c", 1, CASH_FLOW,

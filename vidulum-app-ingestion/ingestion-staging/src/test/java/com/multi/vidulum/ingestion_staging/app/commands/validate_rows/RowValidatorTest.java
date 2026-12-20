@@ -14,6 +14,7 @@ import com.multi.vidulum.common.Money;
 import com.multi.vidulum.ingestion_canonical.CanonicalRow;
 import com.multi.vidulum.ingestion_canonical.PaymentMethod;
 import com.multi.vidulum.ingestion_canonical.TransactionClassification;
+import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
 import com.multi.vidulum.ingestion_staging.api.ValidationStatus;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -183,9 +184,10 @@ class RowValidatorTest {
     }
 
     /**
-     * One account written three ways across the two measured statements, and all three are it.
+     * The spellings themselves are pinned where the rule now lives, in {@code OwnedAccountsTest}.
      *
-     * <p>A 26-digit national number, the same quoted by a spreadsheet export, and a 28-character IBAN.
+     * <p>What this one keeps is that the validator asks the right question at all - with the real
+     * normalisation behind it, not a copy.
      */
     @Test
     void shouldRecogniseTheSameAccountHoweverItIsSpelled() {
@@ -194,8 +196,6 @@ class RowValidatorTest {
 
         assertThat(validator.judge(transfer("x", "61109010140000071219812874"), NOW).selfTransfer())
                 .isTrue();
-        assertThat(validator.judge(transfer("x", "'61 1090 1014 0000 0712 1981 2874"), NOW)
-                .selfTransfer()).isTrue();
     }
 
     @Test
@@ -238,7 +238,7 @@ class RowValidatorTest {
     private static RowValidator validator(ImportWindow window, MonthStatuses months,
                                           ImportedTransactions imported, List<String> owned,
                                           boolean cashFlowIsOpen) {
-        return new RowValidator(window, months, imported, owned, cashFlowIsOpen);
+        return new RowValidator(window, months, imported, OwnedAccounts.of(owned), cashFlowIsOpen);
     }
 
     private static ImportWindow openWindow() {

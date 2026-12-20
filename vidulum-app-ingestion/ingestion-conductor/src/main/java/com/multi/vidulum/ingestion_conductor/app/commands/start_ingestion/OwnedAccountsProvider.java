@@ -1,6 +1,7 @@
 package com.multi.vidulum.ingestion_conductor.app.commands.start_ingestion;
 
 import com.multi.vidulum.common.UserId;
+import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
 import com.multi.vidulum.user_financial_profile.api.OwnedAccountJson;
 import com.multi.vidulum.user_financial_profile.api.UserFinancialProfileApi;
 import lombok.RequiredArgsConstructor;
@@ -11,7 +12,7 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 /**
- * The owner's own account numbers, asked for once per upload.
+ * The owner's own accounts, asked for once per upload.
  *
  * <p><b>Here rather than in the worker that needs them, and the reason is the contract's shape.</b>
  * {@code UserFinancialProfileApi.list()} takes no owner: it answers for whoever is holding the JWT. The
@@ -28,7 +29,7 @@ import java.util.List;
 @FunctionalInterface
 public interface OwnedAccountsProvider {
 
-    List<String> of(UserId owner);
+    OwnedAccounts of(UserId owner);
 
     /**
      * What the application wires.
@@ -46,14 +47,15 @@ public interface OwnedAccountsProvider {
         private final ObjectProvider<UserFinancialProfileApi> profile;
 
         @Override
-        public List<String> of(UserId owner) {
+        public OwnedAccounts of(UserId owner) {
             UserFinancialProfileApi api = profile.getIfAvailable();
             if (api == null) {
                 log.debug("no user financial profile on the classpath - self-transfers will not be "
                         + "detected for {}", owner.getId());
-                return List.of();
+                return OwnedAccounts.none();
             }
-            return api.list().accounts().stream().map(OwnedAccountJson::iban).toList();
+            return OwnedAccounts.of(
+                    api.list().accounts().stream().map(OwnedAccountJson::iban).toList());
         }
     }
 }

@@ -4,6 +4,7 @@ import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
 import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
 import com.multi.vidulum.ingestion_canonical.CanonicalRow;
 import com.multi.vidulum.ingestion_conductor.api.SessionId;
+import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
 import com.multi.vidulum.ingestion_conductor.domain.AutonomyPolicy;
 import com.multi.vidulum.ingestion_conductor.domain.Fingerprint;
 import com.multi.vidulum.ingestion_conductor.domain.DomainIngestionSessionRepository;
@@ -92,8 +93,8 @@ public class StartIngestionCommandHandler implements CommandHandler<StartIngesti
         // Only while the cash flow is in SETUP: once it is OPEN, each upload adds to a history that
         // nobody is going to roll back wholesale, so overlapping sessions stop being dangerous.
         if (skeleton.isInSetup()) {
-            repository.findActiveFor(command.cashFlowId()).ifPresent(active -> {
-                throw new IngestionAlreadyActiveException(command.cashFlowId(), active.getSessionId());
+            repository.activeSessionIdFor(command.cashFlowId()).ifPresent(active -> {
+                throw new IngestionAlreadyActiveException(command.cashFlowId(), active.value());
             });
         }
 
@@ -101,7 +102,7 @@ public class StartIngestionCommandHandler implements CommandHandler<StartIngesti
         // Asked here and nowhere later: UserFinancialProfileApi answers for whoever holds the JWT, and
         // this is the only point in an ingestion where somebody does. The answer travels in the
         // command, so no worker has to ask a caller-scoped contract from a background thread.
-        List<String> owned = ownedAccounts.of(command.owner());
+        OwnedAccounts owned = ownedAccounts.of(command.owner());
         IngestionSessionEntity session = newSession(command, canonicalCsvFingerprint, parsed, now);
         repository.save(session);
 
@@ -137,7 +138,7 @@ public class StartIngestionCommandHandler implements CommandHandler<StartIngesti
      * the recovery scheduler can resume (task W3). The other order would lose the command entirely.
      */
     private void dispatchFirstStep(IngestionSessionEntity session, List<CanonicalRow> rows,
-                                   List<String> ownedAccounts, Instant now) {
+                                   OwnedAccounts ownedAccounts, Instant now) {
         NextAction action = saga.start(session, rows, ownedAccounts, now);
         if (!(action instanceof NextAction.Dispatch dispatch)) {
             log.warn("the saga declined to start session {}: {}", session.getSessionId(), action);

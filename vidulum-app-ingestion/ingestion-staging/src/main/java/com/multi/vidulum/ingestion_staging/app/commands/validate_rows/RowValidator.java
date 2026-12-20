@@ -7,15 +7,14 @@ import com.multi.vidulum.cashflow.api.view.ImportedTransactions;
 import com.multi.vidulum.common.error.BusinessException;
 import com.multi.vidulum.ingestion_canonical.CanonicalRow;
 import com.multi.vidulum.ingestion_canonical.GroupKey;
+import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
 import com.multi.vidulum.ingestion_staging.api.ValidationStatus;
 
 import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * What one row is, judged against everything the cash flow already knows.
@@ -49,18 +48,16 @@ public final class RowValidator {
     private final ImportWindow importWindow;
     private final MonthStatuses monthStatuses;
     private final ImportedTransactions alreadyImported;
-    private final Set<String> ownedAccounts;
+    private final OwnedAccounts ownedAccounts;
     private final boolean cashFlowIsOpen;
 
     public RowValidator(ImportWindow importWindow, MonthStatuses monthStatuses,
-                        ImportedTransactions alreadyImported, List<String> ownedAccounts,
+                        ImportedTransactions alreadyImported, OwnedAccounts ownedAccounts,
                         boolean cashFlowIsOpen) {
         this.importWindow = importWindow;
         this.monthStatuses = monthStatuses;
         this.alreadyImported = alreadyImported == null ? ImportedTransactions.none() : alreadyImported;
-        this.ownedAccounts = ownedAccounts == null ? Set.of()
-                : ownedAccounts.stream().map(RowValidator::comparable).collect(java.util.stream.Collectors
-                .toUnmodifiableSet());
+        this.ownedAccounts = ownedAccounts == null ? OwnedAccounts.none() : ownedAccounts;
         this.cashFlowIsOpen = cashFlowIsOpen;
     }
 
@@ -108,19 +105,12 @@ public final class RowValidator {
     /**
      * Whether the counterparty is one of the owner's own accounts.
      *
-     * <p>Compared on letters and digits only, because one account is written three ways across the two
-     * measured statements - a 26-digit national number, the same quoted by a spreadsheet export, and a
-     * 28-character IBAN. The country prefix is dropped when only one side carries it, which is the same
-     * normalisation {@code CashFlowSkeletonView.isSameAccount} performs for the statement's own account.
+     * <p>One line, because the rule about what counts as "the same account" now lives with the
+     * accounts - see {@link OwnedAccounts#contains}. It used to be fifteen lines of string handling
+     * here, in the class that only wants the answer.
      */
     private boolean isSelfTransfer(CanonicalRow row) {
-        String counterparty = row.counterpartyAccount();
-        if (counterparty == null || counterparty.isBlank() || ownedAccounts.isEmpty()) {
-            return false;
-        }
-        String candidate = comparable(counterparty);
-        return ownedAccounts.contains(candidate)
-                || ownedAccounts.stream().anyMatch(owned -> withoutCountry(owned).equals(withoutCountry(candidate)));
+        return ownedAccounts.contains(row.counterpartyAccount());
     }
 
     /**
@@ -134,17 +124,6 @@ public final class RowValidator {
      */
     private static ZonedDateTime paidDateOf(CanonicalRow row) {
         return row.operationDate().atStartOfDay(ZoneOffset.UTC);
-    }
-
-    private static String comparable(String account) {
-        return account == null ? "" : account.replaceAll("[^A-Za-z0-9]", "").toUpperCase(Locale.ROOT);
-    }
-
-    private static String withoutCountry(String account) {
-        return account.length() > 2 && Character.isLetter(account.charAt(0))
-                && Character.isLetter(account.charAt(1))
-                ? account.substring(2)
-                : account;
     }
 
     /**

@@ -9,6 +9,7 @@ import com.multi.vidulum.common.UserId;
 import com.multi.vidulum.ingestion_canonical.CanonicalRow;
 import com.multi.vidulum.ingestion_conductor.api.IngestionStep;
 import com.multi.vidulum.ingestion_conductor.api.StepCommand;
+import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
 
 import java.util.List;
 
@@ -40,15 +41,15 @@ public record ValidateRowsCommand(
         UserId owner,
         BankAccountId cashFlowAccount,
         Currency cashFlowCurrency,
-        /** The owner's own account numbers, so a transfer between them is not spending - see above. */
-        List<String> ownedAccounts,
+        /** The owner's own accounts, so a transfer between them is not spending - see above. */
+        OwnedAccounts ownedAccounts,
         int chunkIndex,
         int chunkCount,
         List<CanonicalRow> rows) implements StepCommand {
 
     public ValidateRowsCommand {
         rows = rows == null ? List.of() : List.copyOf(rows);
-        ownedAccounts = ownedAccounts == null ? List.of() : List.copyOf(ownedAccounts);
+        ownedAccounts = ownedAccounts == null ? OwnedAccounts.none() : ownedAccounts;
     }
 
     @Override

@@ -47,11 +47,12 @@ class InMemoryIngestionSessionRepository implements DomainIngestionSessionReposi
     }
 
     @Override
-    public Optional<IngestionSessionEntity> findActiveFor(CashFlowId cashFlowId) {
+    public Optional<SessionId> activeSessionIdFor(CashFlowId cashFlowId) {
         return sessions.values().stream()
                 .filter(session -> session.getCashFlowId().equals(cashFlowId.id()))
                 .filter(session -> !session.isTerminal())
-                .findFirst();
+                .findFirst()
+                .map(IngestionSessionEntity::id);
     }
 
     @Override
