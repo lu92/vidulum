@@ -95,7 +95,7 @@ public record OwnedAccounts(Set<BankAccountId> accounts) {
      * Derived, not data.
      *
      * <p>{@code @JsonIgnore} because Jackson reads an {@code isX()} method as a property: without it,
-     * this value is written into every ValidateRowsCommand as {@code empty} and then refused on the way
+     * this value is written into every ValidateRows as {@code empty} and then refused on the way
      * back, since the canonical constructor has no such parameter. The protocol's round-trip test
      * caught it, as it did for three other accessors before this one.
      */

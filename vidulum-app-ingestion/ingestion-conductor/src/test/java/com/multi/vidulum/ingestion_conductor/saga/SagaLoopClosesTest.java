@@ -15,7 +15,7 @@ import com.multi.vidulum.ingestion_conductor.api.RowsImported;
 import com.multi.vidulum.ingestion_conductor.api.RowsValidated;
 import com.multi.vidulum.ingestion_conductor.api.SessionId;
 import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
-import com.multi.vidulum.ingestion_conductor.api.StepCommand;
+import com.multi.vidulum.ingestion_conductor.api.saga.SagaInstruction;
 import com.multi.vidulum.ingestion_conductor.api.StepOutcome;
 import com.multi.vidulum.ingestion_conductor.api.StepReply;
 import com.multi.vidulum.ingestion_conductor.api.value.GroupSummary;
@@ -132,9 +132,9 @@ class SagaLoopClosesTest {
 
     private void start(IngestionSessionEntity session) {
         NextAction action = saga.start(session, List.of(), OwnedAccounts.none(), NOW);
-        StepCommand first = ((NextAction.Dispatch) action).command();
+        SagaInstruction first = ((NextAction.Dispatch) action).instruction();
         session.beginStep(IngestionSaga.stepId(session, first.step(), 1, 1), first.step(), 1,
-                first.commandId(), NOW, saga.deadlineFor(NOW));
+                first.instructionId(), NOW, saga.deadlineFor(NOW));
         repository.save(session);
         dispatcher.dispatch(first);
     }
@@ -176,15 +176,15 @@ class SagaLoopClosesTest {
         }
 
         @Override
-        public void dispatch(StepCommand command) {
+        public void dispatch(SagaInstruction command) {
             steps.add(command.step());
             if (bookings == null) {
                 return;
             }
             bookings.handle(new RecordStepReplyCommand(StepReply.succeeded(command.sessionId(),
                     IngestionSaga.stepId(sessionOf(command), command.step(),
-                            occurrenceIn(command.commandId()), command.attempt()),
-                    command.step(), command.commandId(), outcomeFor(command.step()), NOW)));
+                            occurrenceIn(command.instructionId()), command.attempt()),
+                    command.step(), command.instructionId(), outcomeFor(command.step()), NOW)));
         }
 
         @Override
@@ -266,13 +266,13 @@ class SagaLoopClosesTest {
             return rows;
         }
 
-        private static IngestionSessionEntity sessionOf(StepCommand command) {
+        private static IngestionSessionEntity sessionOf(SagaInstruction command) {
             return IngestionSessionEntity.builder().sessionId(command.sessionId()).build();
         }
 
-        private static int occurrenceIn(String commandId) {
-            int lastColon = commandId.lastIndexOf(':');
-            return lastColon < 0 ? 1 : Integer.parseInt(commandId.substring(lastColon + 1));
+        private static int occurrenceIn(String instructionId) {
+            int lastColon = instructionId.lastIndexOf(':');
+            return lastColon < 0 ? 1 : Integer.parseInt(instructionId.substring(lastColon + 1));
         }
     }
 

@@ -2,8 +2,8 @@ package com.multi.vidulum.ingestion_cashflow_writer.infrastructure;
 
 import com.multi.vidulum.ingestion_cashflow_writer.app.ImportRowsService;
 import com.multi.vidulum.ingestion_conductor.api.StepReplyPublisher;
-import com.multi.vidulum.ingestion_conductor.api.command.ImportRowsCommand;
-import com.multi.vidulum.ingestion_conductor.api.handler.ImportRowsHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.import_rows.ImportRows;
+import com.multi.vidulum.ingestion_conductor.api.saga.import_rows.ImportRowsHandler;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -21,7 +21,7 @@ public class ImportRowsListener implements ImportRowsHandler {
     @Override
     @KafkaListener(topics = TOPIC, containerFactory = CONTAINER_FACTORY,
             groupId = "ingestion-cashflow-writer")
-    public void onImportRows(ImportRowsCommand command) {
+    public void onImportRows(ImportRows command) {
         log.debug("importing rows of session {} into cash flow {}",
                 command.sessionId(), command.cashFlowId().id());
         replies.publish(service.importRows(command));

@@ -12,7 +12,7 @@ import com.multi.vidulum.ingestion_conductor.api.RowsImported;
 import com.multi.vidulum.ingestion_conductor.api.SessionId;
 import com.multi.vidulum.ingestion_conductor.api.StepReply;
 import com.multi.vidulum.ingestion_conductor.api.StepReplyPublisher;
-import com.multi.vidulum.ingestion_conductor.api.command.ImportRowsCommand;
+import com.multi.vidulum.ingestion_conductor.api.saga.import_rows.ImportRows;
 import com.multi.vidulum.ingestion_conductor.api.value.ImportedPair;
 import com.multi.vidulum.ingestion_conductor.api.value.RejectedRow;
 import com.multi.vidulum.ingestion_staging.api.IngestionRowsApi;
@@ -65,7 +65,7 @@ public class ImportRowsService {
      * @return the final reply; the PARTIAL ones are published as it goes, because progress is only
      *         worth anything while the step is still running
      */
-    public StepReply importRows(ImportRowsCommand command) {
+    public StepReply importRows(ImportRows command) {
         SessionId sessionId = SessionId.of(command.sessionId());
         int pageSize = command.batchSize() > 0 ? command.batchSize() : DEFAULT_PAGE;
         int progressEvery = command.progressEvery() > 0 ? command.progressEvery() : 50;
@@ -93,7 +93,7 @@ public class ImportRowsService {
                         log.warn("cash flow {} refuses the import outright: {}",
                                 command.cashFlowId().id(), refusal.getMessage());
                         return StepReply.rejected(command.sessionId(), stepIdOf(command),
-                                IngestionStep.IMPORT, command.commandId(),
+                                IngestionStep.IMPORT, command.instructionId(),
                                 new Failure(refusal.getErrorCode(), refusal.getMessage(), false,
                                         IngestionStep.IMPORT),
                                 clock.instant());
@@ -119,9 +119,9 @@ public class ImportRowsService {
         RowsImported outcome = new RowsImported(imported, failed);
         return outcome.isComplete()
                 ? StepReply.succeeded(command.sessionId(), stepIdOf(command), IngestionStep.IMPORT,
-                command.commandId(), outcome, now)
+                command.instructionId(), outcome, now)
                 : StepReply.partial(command.sessionId(), stepIdOf(command), IngestionStep.IMPORT,
-                command.commandId(), outcome, now);
+                command.instructionId(), outcome, now);
     }
 
     /**
@@ -180,12 +180,12 @@ public class ImportRowsService {
         return new RejectedRow(row.rowId(), row.lineNo(), code, message);
     }
 
-    private void publishProgress(ImportRowsCommand command, int imported, int failed, int total) {
+    private void publishProgress(ImportRows command, int imported, int failed, int total) {
         replies.publish(StepReply.partial(command.sessionId(), stepIdOf(command), IngestionStep.IMPORT,
-                command.commandId(), new ImportProgress(imported, failed, total), clock.instant()));
+                command.instructionId(), new ImportProgress(imported, failed, total), clock.instant()));
     }
 
-    private static String stepIdOf(ImportRowsCommand command) {
-        return command.commandId() + "#" + command.attempt();
+    private static String stepIdOf(ImportRows command) {
+        return command.instructionId() + "#" + command.attempt();
     }
 }

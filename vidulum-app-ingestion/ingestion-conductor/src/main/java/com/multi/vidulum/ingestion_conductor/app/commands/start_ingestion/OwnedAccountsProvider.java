@@ -18,7 +18,7 @@ import java.util.List;
  * {@code UserFinancialProfileApi.list()} takes no owner: it answers for whoever is holding the JWT. The
  * start of an ingestion is the one moment in the whole flow where somebody is - a Kafka listener holds
  * no security context, so asking there would answer for nobody, or for whatever the thread last
- * carried. The answer rides in {@code ValidateRowsCommand} instead.
+ * carried. The answer rides in {@code ValidateRows} instead.
  *
  * <p>The {@code owner} argument is therefore not used to query - it cannot be - but it is kept in the
  * signature deliberately: the day that contract gains a method taking a {@code UserId}, this is the one

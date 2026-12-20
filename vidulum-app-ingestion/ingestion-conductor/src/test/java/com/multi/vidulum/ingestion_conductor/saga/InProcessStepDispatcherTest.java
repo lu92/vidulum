@@ -4,31 +4,31 @@ import com.multi.vidulum.common.CashFlowId;
 import com.multi.vidulum.common.UserId;
 import com.multi.vidulum.ingestion_conductor.api.IngestionStep;
 import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
-import com.multi.vidulum.ingestion_conductor.api.StepCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ApplyResolutionCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ClassifyGroupsCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.CompensateImportCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ConfirmBalanceCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.DiscardRowsCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ForgetLearnedCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ImportRowsCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.LearnDecisionsCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.MarkImportedCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ProvisionCategoriesCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ResolveCategoriesCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ValidateRowsCommand;
-import com.multi.vidulum.ingestion_conductor.api.handler.ApplyResolutionHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ClassifyGroupsHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.CompensateImportHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ConfirmBalanceHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.DiscardRowsHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ForgetLearnedHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ImportRowsHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.LearnDecisionsHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.MarkImportedHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ProvisionCategoriesHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ResolveCategoriesHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ValidateRowsHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.SagaInstruction;
+import com.multi.vidulum.ingestion_conductor.api.saga.apply_resolution.ApplyResolution;
+import com.multi.vidulum.ingestion_conductor.api.saga.classify_groups.ClassifyGroups;
+import com.multi.vidulum.ingestion_conductor.api.saga.compensate_import.CompensateImport;
+import com.multi.vidulum.ingestion_conductor.api.saga.confirm_balance.ConfirmBalance;
+import com.multi.vidulum.ingestion_conductor.api.saga.discard_rows.DiscardRows;
+import com.multi.vidulum.ingestion_conductor.api.saga.forget_learned.ForgetLearned;
+import com.multi.vidulum.ingestion_conductor.api.saga.import_rows.ImportRows;
+import com.multi.vidulum.ingestion_conductor.api.saga.learn_decisions.LearnDecisions;
+import com.multi.vidulum.ingestion_conductor.api.saga.mark_imported.MarkImported;
+import com.multi.vidulum.ingestion_conductor.api.saga.provision_categories.ProvisionCategories;
+import com.multi.vidulum.ingestion_conductor.api.saga.resolve_categories.ResolveCategories;
+import com.multi.vidulum.ingestion_conductor.api.saga.validate_rows.ValidateRows;
+import com.multi.vidulum.ingestion_conductor.api.saga.apply_resolution.ApplyResolutionHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.classify_groups.ClassifyGroupsHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.compensate_import.CompensateImportHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.confirm_balance.ConfirmBalanceHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.discard_rows.DiscardRowsHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.forget_learned.ForgetLearnedHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.import_rows.ImportRowsHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.learn_decisions.LearnDecisionsHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.mark_imported.MarkImportedHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.provision_categories.ProvisionCategoriesHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.resolve_categories.ResolveCategoriesHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.validate_rows.ValidateRowsHandler;
 import com.multi.vidulum.ingestion_conductor.api.value.CategorySnapshot;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -59,7 +59,7 @@ class InProcessStepDispatcherTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("everyCommand")
-    void shouldRouteEveryCommandToItsHandler(IngestionStep step, StepCommand command) {
+    void shouldRouteEveryCommandToItsHandler(IngestionStep step, SagaInstruction command) {
         StepDispatcher dispatcher = dispatcherWithEveryHandler();
 
         dispatcher.dispatch(command);
@@ -79,7 +79,7 @@ class InProcessStepDispatcherTest {
                 none(), none(), none(), none(), none(), none(),
                 none(), none(), none(), none(), none(), none());
 
-        assertThatThrownBy(() -> dispatcher.dispatch(new DiscardRowsCommand(SESSION, "cmd", 1)))
+        assertThatThrownBy(() -> dispatcher.dispatch(new DiscardRows(SESSION, "cmd", 1)))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("DISCARD_ROWS")
                 .hasMessageContaining(SESSION);
@@ -103,31 +103,31 @@ class InProcessStepDispatcherTest {
 
     static java.util.stream.Stream<org.junit.jupiter.params.provider.Arguments> everyCommand() {
         return java.util.stream.Stream.of(
-                args(IngestionStep.VALIDATE, new ValidateRowsCommand(SESSION, "c", 1, CASH_FLOW,
+                args(IngestionStep.VALIDATE, new ValidateRows(SESSION, "c", 1, CASH_FLOW,
                         UserId.of("U10000001"), null, null, OwnedAccounts.none(), 0, 1, List.of())),
-                args(IngestionStep.RESOLVE, new ResolveCategoriesCommand(SESSION, "c", 1, CASH_FLOW,
+                args(IngestionStep.RESOLVE, new ResolveCategories(SESSION, "c", 1, CASH_FLOW,
                         1, List.of(), CategorySnapshot.empty(), List.of())),
-                args(IngestionStep.CLASSIFY, new ClassifyGroupsCommand(SESSION, "c", 1, CASH_FLOW,
+                args(IngestionStep.CLASSIFY, new ClassifyGroups(SESSION, "c", 1, CASH_FLOW,
                         "pl", List.of(), CategorySnapshot.empty())),
-                args(IngestionStep.LEARN, new LearnDecisionsCommand(SESSION, "c", 1, CASH_FLOW,
+                args(IngestionStep.LEARN, new LearnDecisions(SESSION, "c", 1, CASH_FLOW,
                         List.of())),
-                args(IngestionStep.APPLY_RESOLUTION, new ApplyResolutionCommand(SESSION, "c", 1,
+                args(IngestionStep.APPLY_RESOLUTION, new ApplyResolution(SESSION, "c", 1,
                         Map.of())),
-                args(IngestionStep.PROVISION_CATEGORIES, new ProvisionCategoriesCommand(SESSION, "c",
+                args(IngestionStep.PROVISION_CATEGORIES, new ProvisionCategories(SESSION, "c",
                         1, CASH_FLOW, null)),
-                args(IngestionStep.IMPORT, new ImportRowsCommand(SESSION, "c", 1, CASH_FLOW, 100, 50)),
-                args(IngestionStep.MARK_IMPORTED, new MarkImportedCommand(SESSION, "c", 1, List.of())),
-                args(IngestionStep.CONFIRM_BALANCE, new ConfirmBalanceCommand(SESSION, "c", 1,
+                args(IngestionStep.IMPORT, new ImportRows(SESSION, "c", 1, CASH_FLOW, 100, 50)),
+                args(IngestionStep.MARK_IMPORTED, new MarkImported(SESSION, "c", 1, List.of())),
+                args(IngestionStep.CONFIRM_BALANCE, new ConfirmBalance(SESSION, "c", 1,
                         CASH_FLOW, LocalDate.parse("2025-12-31"), null, null, false)),
-                args(IngestionStep.UNIMPORT, new CompensateImportCommand(SESSION, "c", 1, CASH_FLOW,
+                args(IngestionStep.UNIMPORT, new CompensateImport(SESSION, "c", 1, CASH_FLOW,
                         List.of(), List.of())),
-                args(IngestionStep.UNLEARN, new ForgetLearnedCommand(SESSION, "c", 1, CASH_FLOW,
+                args(IngestionStep.UNLEARN, new ForgetLearned(SESSION, "c", 1, CASH_FLOW,
                         List.of(), List.of())),
-                args(IngestionStep.DISCARD_ROWS, new DiscardRowsCommand(SESSION, "c", 1)));
+                args(IngestionStep.DISCARD_ROWS, new DiscardRows(SESSION, "c", 1)));
     }
 
     private static org.junit.jupiter.params.provider.Arguments args(IngestionStep step,
-                                                                    StepCommand command) {
+                                                                    SagaInstruction command) {
         return org.junit.jupiter.params.provider.Arguments.of(step, command);
     }
 

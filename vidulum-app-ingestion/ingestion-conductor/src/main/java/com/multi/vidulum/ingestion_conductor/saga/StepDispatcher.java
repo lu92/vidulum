@@ -1,6 +1,6 @@
 package com.multi.vidulum.ingestion_conductor.saga;
 
-import com.multi.vidulum.ingestion_conductor.api.StepCommand;
+import com.multi.vidulum.ingestion_conductor.api.saga.SagaInstruction;
 
 /**
  * How a step command reaches the worker that answers it.
@@ -27,7 +27,7 @@ import com.multi.vidulum.ingestion_conductor.api.StepCommand;
 public interface StepDispatcher {
 
     /** Hand the command to whoever answers that step. Returns once it is accepted, not once it is done. */
-    void dispatch(StepCommand command);
+    void dispatch(SagaInstruction command);
 
     /** Which transport this is, for the session view and for tests that need to know. */
     String transport();

@@ -1,8 +1,8 @@
 package com.multi.vidulum.ingestion_staging.app.commands.validate_rows;
 
 import com.multi.vidulum.ingestion_conductor.api.StepReplyPublisher;
-import com.multi.vidulum.ingestion_conductor.api.command.ValidateRowsCommand;
-import com.multi.vidulum.ingestion_conductor.api.handler.ValidateRowsHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.validate_rows.ValidateRows;
+import com.multi.vidulum.ingestion_conductor.api.saga.validate_rows.ValidateRowsHandler;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -22,7 +22,7 @@ public class ValidateRowsListener implements ValidateRowsHandler {
     @Override
     @KafkaListener(topics = TOPIC, containerFactory = CONTAINER_FACTORY,
             groupId = "ingestion-staging")
-    public void onValidateRows(ValidateRowsCommand command) {
+    public void onValidateRows(ValidateRows command) {
         log.debug("validating {} rows of session {}", command.rows().size(), command.sessionId());
         replies.publish(service.validate(command));
     }

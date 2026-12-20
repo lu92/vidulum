@@ -13,7 +13,7 @@ import java.time.Instant;
  * three of these, so the session can say it retried and why.
  *
  * @param stepId identifies the occurrence, because RESOLVE runs twice
- * @param commandId the same across retries of this attempt chain - a reply carrying a different one
+ * @param instructionId the same across retries of this attempt chain - a reply carrying a different one
  *                  belongs to a step that is no longer current and is ignored
  * @param deadline after which the recovery scheduler treats the step as lost. The module this
  *                 replaces has no such field, which is why a crashed import leaves a job in
@@ -24,7 +24,7 @@ public record StepRecord(
         IngestionStep step,
         StepStatus status,
         int attempt,
-        String commandId,
+        String instructionId,
         String replyId,
         Instant startedAt,
         Instant finishedAt,
@@ -33,14 +33,14 @@ public record StepRecord(
         Failure failure) {
 
     public static StepRecord started(String stepId, IngestionStep step, int attempt,
-                                     String commandId, Instant now, Instant deadline) {
-        return new StepRecord(stepId, step, StepStatus.PARTIAL, attempt, commandId, null, now, null,
+                                     String instructionId, Instant now, Instant deadline) {
+        return new StepRecord(stepId, step, StepStatus.PARTIAL, attempt, instructionId, null, now, null,
                 null, deadline, null);
     }
 
     public StepRecord finished(StepStatus status, String replyId, Failure failure, Instant now) {
         long elapsed = startedAt == null ? 0L : now.toEpochMilli() - startedAt.toEpochMilli();
-        return new StepRecord(stepId, step, status, attempt, commandId, replyId, startedAt, now,
+        return new StepRecord(stepId, step, status, attempt, instructionId, replyId, startedAt, now,
                 elapsed, deadline, failure);
     }
 

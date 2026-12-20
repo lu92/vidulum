@@ -248,7 +248,7 @@ class IngestionSessionEntity {
     Instant createdAt, lastModifiedAt, expiresAt;
 
     // ——— przebieg: po tym user czyta „co się dzieje"
-    List<StepRecord> steps;           // step, status, attempt, commandId, replyId,
+    List<StepRecord> steps;           // step, status, attempt, instructionId, replyId,
                                       // startedAt, finishedAt, durationMs, failure
     RowCounters counters;             // total, parsed, valid, duplicate, rejected,
                                       // resolved, unresolved, imported, failedToImport
@@ -287,8 +287,8 @@ Cztery rzeczy, które ta encja naprawia, każda wzięta z tabeli porażek:
 - `EXPIRED` jest **przypisywany** przez harmonogram, nie udawany przez TTL Mongo. TTL kasuje
   dopiero sesje w stanie końcowym, po oknie rollbacku; wygaśnięcie w trakcie decyzji nie jest
   zniknięciem, jest zastosowaniem polityki (patrz niżej).
-- `steps[].commandId/replyId` to jednocześnie idempotencja i baza odzysku: krok bez odpowiedzi po
-  deadline jest wznawialny, odpowiedź na nieaktualny `commandId` jest ignorowana.
+- `steps[].instructionId/replyId` to jednocześnie idempotencja i baza odzysku: krok bez odpowiedzi po
+  deadline jest wznawialny, odpowiedź na nieaktualny `instructionId` jest ignorowana.
 
 Wiersze **nie** siedzą w sesji: 402 wiersze × historia decyzji to dokument rosnący bez ograniczenia,
 a MongoDB nie da unikalności w tablicy wewnątrz dokumentu (lekcja `CashFlow.findImported` z
@@ -309,23 +309,23 @@ Trzy rodzaje wiadomości i to jest najważniejsze rozróżnienie całego projekt
 
 ```java
 // ingestion-conductor-api — komenda i gniazdo dla workera klasyfikacji
-public record ClassifyGroupsCommand(
-        String sessionId, String commandId, int attempt,
+public record ClassifyGroups(
+        String sessionId, String instructionId, int attempt,
         CashFlowId cashFlowId, String detectedLanguage,
         List<GroupKey> openGroups,        // KLUCZE grup, nie wiersze i nie podsumowania
         CategorySnapshot categories       // drzewo kategorii, raz na sesję
-) implements StepCommand {}
+) implements SagaInstruction {}
 
 public interface ClassifyGroupsHandler extends ModuleEventHandler {
     String TOPIC = "ingestion.cmd.classify";
     String CONTAINER_FACTORY = "ingestionClassifyContainerFactory";
-    void onClassifyGroups(ClassifyGroupsCommand command);
+    void onClassifyGroups(ClassifyGroups command);
 }
 
 // jedna koperta odpowiedzi dla wszystkich kroków
 public record StepReply(
         String sessionId, String stepId, IngestionStep step,
-        String commandId, StepStatus status,          // SUCCEEDED | PARTIAL | FAILED | REJECTED
+        String instructionId, StepStatus status,          // SUCCEEDED | PARTIAL | FAILED | REJECTED
         StepOutcome outcome,                          // sealed: per krok
         Failure failure,                              // code, message, retryable
         Instant occurredAt
@@ -336,22 +336,22 @@ Komendy (jeden topic na krok, bo inaczej każdy worker czyta wszystko i filtruje
 
 | krok | komenda | worker | odpowiedź (`StepOutcome`) |
 |---|---|---|---|
-| `VALIDATE` | `ValidateRowsCommand` | staging | `RowsValidated(valid, duplicate, rejected[], groups[])` |
-| `RESOLVE` ① | `ResolveCategoriesCommand(pass=1)` | category-resolution | `CategoriesResolved(resolved[], open[], plan)` |
-| `CLASSIFY` | `ClassifyGroupsCommand` (klucze grup) | classification | `GroupsClassified(suggestions[], cost)` |
-| `RESOLVE` ② | `ResolveCategoriesCommand(pass=2, suggestions)` | category-resolution | `CategoriesResolved(resolved[], open[], plan)` |
-| `LEARN` | `LearnDecisionsCommand` | category-resolution | `DecisionsLearned(mappingIds[], patternIds[])` |
-| `APPLY_RESOLUTION` | `ApplyResolutionCommand(groupMappings[])` | staging | `ResolutionApplied(rowsResolved)` |
-| `PROVISION_CATEGORIES` | `ProvisionCategoriesCommand` | cashflow-writer | `CategoriesProvisioned(created[], existed[])` |
-| `IMPORT` | `ImportRowsCommand` | cashflow-writer | `RowsImported(pairs[], failed[])` + `PARTIAL` co 50 wierszy |
-| `MARK_IMPORTED` | `MarkImportedCommand(pairs[])` | staging | `ImportMarked(count)` |
-| `CONFIRM_BALANCE` | `ConfirmBalanceCommand(asOf, declaredBalance, createAdjustment)` | cashflow-writer | `BalanceConfirmed(declared, calculated, difference, adjustmentId)` |
-| ↩ `UNIMPORT` | `CompensateImportCommand` | cashflow-writer | `ImportCompensated(deleted, categoriesDeleted)` |
-| ↩ `UNLEARN` | `ForgetLearnedCommand` | category-resolution | `LearnedForgotten(count)` |
-| ↩ `DISCARD_ROWS` | `DiscardRowsCommand` | staging | `RowsDiscarded(count)` |
+| `VALIDATE` | `ValidateRows` | staging | `RowsValidated(valid, duplicate, rejected[], groups[])` |
+| `RESOLVE` ① | `ResolveCategories(pass=1)` | category-resolution | `CategoriesResolved(resolved[], open[], plan)` |
+| `CLASSIFY` | `ClassifyGroups` (klucze grup) | classification | `GroupsClassified(suggestions[], cost)` |
+| `RESOLVE` ② | `ResolveCategories(pass=2, suggestions)` | category-resolution | `CategoriesResolved(resolved[], open[], plan)` |
+| `LEARN` | `LearnDecisions` | category-resolution | `DecisionsLearned(mappingIds[], patternIds[])` |
+| `APPLY_RESOLUTION` | `ApplyResolution(groupMappings[])` | staging | `ResolutionApplied(rowsResolved)` |
+| `PROVISION_CATEGORIES` | `ProvisionCategories` | cashflow-writer | `CategoriesProvisioned(created[], existed[])` |
+| `IMPORT` | `ImportRows` | cashflow-writer | `RowsImported(pairs[], failed[])` + `PARTIAL` co 50 wierszy |
+| `MARK_IMPORTED` | `MarkImported(pairs[])` | staging | `ImportMarked(count)` |
+| `CONFIRM_BALANCE` | `ConfirmBalance(asOf, declaredBalance, createAdjustment)` | cashflow-writer | `BalanceConfirmed(declared, calculated, difference, adjustmentId)` |
+| ↩ `UNIMPORT` | `CompensateImport` | cashflow-writer | `ImportCompensated(deleted, categoriesDeleted)` |
+| ↩ `UNLEARN` | `ForgetLearned` | category-resolution | `LearnedForgotten(count)` |
+| ↩ `DISCARD_ROWS` | `DiscardRows` | staging | `RowsDiscarded(count)` |
 
 **Jeden wyjątek od reguły „dane grupowe wartością" i jest zmierzony, nie przyjęty.**
-`ClassifyGroupsCommand` nosi **klucze** grup, a worker klasyfikacji czyta ich wiersze przez
+`ClassifyGroups` nosi **klucze** grup, a worker klasyfikacji czyta ich wiersze przez
 `ingestion-staging-api`. Powód leży w kontrakcie F66: `CategorizationRequest` bierze
 `List<TransactionToCategorize>` — **transakcje** — i silnik grupuje je sam po `effectiveMerchant()`.
 Wysłanie syntetycznych reprezentantów grup zrobiłoby z jego grupowania operację jałową i dałoby
@@ -529,7 +529,7 @@ samo sprawdza `ImportJob.canRollback` przez `isInSetup()`, i to działa dobrze).
 
 **Odzysk po awarii JVM** — dziś nie istnieje. `IngestionRecoveryScheduler` co minutę szuka sesji w
 stanie niekońcowym, których bieżący krok nie dostał odpowiedzi w `stepDeadline`, i: wznawia krok
-(idempotentnie, ten sam `commandId`, bo import jest idempotentny po `bankTransactionId`) albo
+(idempotentnie, ten sam `instructionId`, bo import jest idempotentny po `bankTransactionId`) albo
 oznacza `FAILED` + kompensacja po `maxAttempts`. To jest jedyne miejsce, gdzie harmonogram jest
 potrzebny, i jest dokładnie tą funkcją, której brak zostawia dziś job w `PROCESSING` na zawsze.
 
@@ -545,7 +545,7 @@ potrzebny, i jest dokładnie tą funkcją, której brak zostawia dziś job w `PR
 | kategoria się nie utworzy | `PROVISION_CATEGORIES` → `FAILED` | **import nie startuje**; kompensacja kategorii już utworzonych | jedna porażka z nazwą kategorii — nie N porażek wierszy |
 | część wierszy nie weszła | `RowsImported.failed[]` | `PARTIALLY_IMPORTED` + fakt | „387/402 weszło, 15 nie, oto one i dlaczego" |
 | konflikt `@Version` sesji | wyjątek optymistyczny | powtórzenie przetworzenia odpowiedzi | niewidoczne |
-| odpowiedź przyszła dwa razy | `commandId` już zamknięty | zignorowana | niewidoczne |
+| odpowiedź przyszła dwa razy | `instructionId` już zamknięty | zignorowana | niewidoczne |
 | odpowiedź spóźniona po kompensacji | `stepId` nieaktualny | zignorowana + log | niewidoczne |
 | crash JVM | `IngestionRecoveryScheduler` | wznowienie kroku albo `FAILED` + kompensacja | sesja żyje i mówi prawdę |
 | wiadomość trująca | `DefaultErrorHandler` → **DLQ** `<topic>.dlt` | `FAILED` + fakt, bez pętli | sesja `FAILED` z przyczyną |
@@ -669,7 +669,7 @@ parytet — nie ma użytkowników produkcyjnych, więc wyłączenie to usunięci
 3. **Progi** — `maxQuestions = 7` i `askOnlyTopShareOfValue = 0.90` to moje propozycje z rozkładu
    testowego pliku; warto je zmierzyć na drugim banku przed utrwaleniem.
 4. ~~Czy `ingestion-staging-api` ma istnieć~~ — **rozstrzygnięte przy rozpisaniu pipeline'u, §20**:
-   dane wierszowe podróżują **referencją** (jedna komenda `ValidateRowsCommand` je wnosi, dalej już
+   dane wierszowe podróżują **referencją** (jedna komenda `ValidateRows` je wnosi, dalej już
    tylko `sessionId`), dane grupowe **wartością** (bo grup jest ~38, nie 402). Czyli
    `ingestion-staging-api` istnieje od P1, ale tylko do czytania.
 5. ~~Prefiks nowych endpointów~~ — **potwierdzony pomiarem, §16**: `/api/v2`, bez zmian w
@@ -698,7 +698,7 @@ To jest odpowiedź na pytanie „czy `command` z propozycji to jest command rzuc
 | adresat | `CommandHandler` znaleziony refleksją | worker, przez `@KafkaListener` w klasie implementującej handler z `conductor-api` | `@RestController` |
 | synchroniczny | tak — zwraca wynik | **nie** — odpowiedź wraca osobną wiadomością `StepReply` | tak |
 | kto to wymyślił | istnieje od początku projektu | ta koncepcja | istnieje |
-| przykład | `StageTransactionsCommand`, `StartImportJobCommand` | `ValidateRowsCommand`, `ImportRowsCommand` | `POST /api/v2/ingestion` |
+| przykład | `StageTransactionsCommand`, `StartImportJobCommand` | `ValidateRows`, `ImportRows` | `POST /api/v2/ingestion` |
 
 Jak się składają — jeden przepływ przechodzi przez wszystkie trzy:
 
@@ -708,14 +708,14 @@ HTTP POST /api/v2/ingestion
         └─ commandGateway.send(new StartIngestionCommand(...))      ← CQRS, w procesie
              └─ StartIngestionCommandHandler
                   ├─ zapisuje IngestionSessionEntity
-                  └─ stepDispatcher.dispatch(new ValidateRowsCommand(...))   ← Step Command
+                  └─ stepDispatcher.dispatch(new ValidateRows(...))   ← Step Command
                         └─ [transport=kafka]  KafkaTemplate.send("ingestion.cmd.validate", sessionId, cmd)
                         └─ [transport=in-process]  wywołanie handlera wprost (testy komponentowe)
                               ▼
                         ValidateRowsListener implements ValidateRowsHandler   ← w ingestion-staging
                           @KafkaListener(groupId="ingestion-staging", topics=TOPIC, containerFactory=CONTAINER_FACTORY)
                           └─ commandGateway.send(new ValidateRowsCqrsCommand(...))   ← znowu CQRS, lokalnie
-                               └─ ValidateRowsCommandHandler  ← tu dzieje się praca
+                               └─ ValidateRowsListener  ← tu dzieje się praca
                                     └─ replyEmitter.emit(StepReply(...))  → topic "ingestion.reply"
                                           ▼
                                     StepReplyListener (w conductorze) → saga idzie dalej
@@ -739,7 +739,7 @@ Przykład wiadomości, dosłownie — `ingestion.cmd.validate`, klucz `ING-7f3a�
 ```json
 {
   "sessionId": "ING-7f3a9c21",
-  "commandId": "cmd-validate-1",
+  "instructionId": "cmd-validate-1",
   "attempt": 1,
   "cashFlowId": "CF10000001",
   "chunkIndex": 0, "chunkCount": 1,
@@ -821,7 +821,7 @@ class IngestionSessionEntity {
 }
 
 record StepRecord(IngestionStep step, StepStatus status, int attempt,
-                  String commandId, String replyId,             // idempotencja + odzysk
+                  String instructionId, String replyId,             // idempotencja + odzysk
                   Instant startedAt, Instant finishedAt, Long durationMs,
                   Instant deadline,                              // po nim wchodzi RecoveryScheduler
                   Failure failure) {}
@@ -951,7 +951,7 @@ Nest Bank, 402 wiersze, PLN, 2023-01-13 … 2025-12-31, `startPeriod = 2023-01`,
 | praca | `ingestion-intake` → `CanonicalCsvParser.parse(bytes)` → `List<CanonicalRow>` (402 OK, 0 błędów). SHA-256 pliku → jeśli istnieje sesja niekończowa z tym samym skrótem, zwraca **ją** (idempotencja startu) |
 | zapis | `ingestion_sessions`: 1 dokument. `phase: RECEIVED → PARSED`, `steps=[PARSE: SUCCEEDED, 38 ms]`, `counters.total=402, parsed=402`, `policy` (kopia), `expiresAt = now+24h`, `canonicalCsvSha256` |
 | gdzie są dane | **tylko w pamięci tego żądania** — zaraz pojadą w komendzie |
-| wysyła | `ValidateRowsCommand` → topic `ingestion.cmd.validate`, klucz `ING-7f3a9c21` (jedyna komenda z danymi wierszowymi) |
+| wysyła | `ValidateRows` → topic `ingestion.cmd.validate`, klucz `ING-7f3a9c21` (jedyna komenda z danymi wierszowymi) |
 | odpowiedź do usera | `202 { sessionId: "ING-7f3a9c21", phase: "PARSED" }` — **wątek HTTP jest wolny**, import nie jedzie w nim (dziś jedzie) |
 
 #### T3 · conductor → staging: VALIDATE
@@ -959,7 +959,7 @@ Nest Bank, 402 wiersze, PLN, 2023-01-13 … 2025-12-31, `startPeriod = 2023-01`,
 | | |
 |---|---|
 | odpala | **conductor** (komenda na topicu) |
-| kod | `ingestion-staging` → `ValidateRowsListener implements ValidateRowsHandler` → `ValidateRowsCommandHandler` |
+| kod | `ingestion-staging` → `ValidateRowsListener implements ValidateRowsHandler` → `ValidateRowsListener` |
 | woła | `cashFlowApi.skeletonOf` (okno importu + drzewo kategorii) · `cashFlowForecastApi.monthStatusesOf` · `cashFlowApi.alreadyImported` · `userFinancialProfileApi` (konta własne dla **ownera z komendy**, nie ze skeletonu — conductor zna go z JWT) — **4 pytania na 402 wiersze**, nie 1 608 |
 | praca per sesja | **0a)** rachunek z wiersza == `skeleton.bankAccount()` → inaczej cała sesja odrzucona przed zapisem wierszy (§25.2b) |
 | praca per wiersz | **0b)** waluta wiersza == waluta cash flow → `REJECTED` z `INGESTION_CURRENCY_MISMATCH` (§25.2a) · 1) duplikat? `alreadyImported.find(bankTransactionId)` → `DUPLICATE` + id kolidującego cash change · 2) `skeleton.importWindow().refusalFor(paidDate, now)` → `REJECTED` z `ErrorCode` cashflow · 3) **tylko jeśli przeszło** `monthStatuses.acceptsImportAt(period)` → `REJECTED` (np. miesiąc `ATTESTED`) · 4) IBAN kontrahenta ∈ konta własne → `selfTransfer=true` · 5) nadaje `groupKey` (datą rządzącą miesiącem wg reguły z §25.2c) |
@@ -984,7 +984,7 @@ Przykładowe grupy, jak wyglądają w sesji:
 |---|---|
 | odpala | **conductor** |
 | kod | `ingestion-category-resolution` → `ResolveCategoriesListener` → `CategoryLadder` |
-| wejście | `ResolveCategoriesCommand(sessionId, cashFlowId, groups[38], categorySnapshot, pass=1, suggestions=none)` — **dane grupowe, ~15 KB** |
+| wejście | `ResolveCategories(sessionId, cashFlowId, groups[38], categorySnapshot, pass=1, suggestions=none)` — **dane grupowe, ~15 KB** |
 | woła | `categorizationApi.matchLearned(cashFlowId, grupy→TransactionToMatch)` (darmowe, bez modelu) · własne `ingestion_category_mappings` · `categorySnapshot` z komendy (zero dodatkowych pytań do cashflow) |
 | drabina | `SELF_TRANSFER` → „Przelewy własne"/„Zarządzanie kontem" · `DIRECT` → `skeleton.findCategoryIgnoringCase(bankCategory, type)` · `PATTERN` → wzorzec wyuczony, jeśli cel istnieje · `MAPPING` → `ingestion_category_mappings` · `CLASSIFICATION` → słowo z CSV (`BANK_FEE` → „Opłaty bankowe" itd.) |
 | zapis | **żaden** — rozstrzygnięcie jest odpowiedzią, nie stanem tego modułu |
@@ -998,7 +998,7 @@ Przykładowe grupy, jak wyglądają w sesji:
 |---|---|
 | odpala | **conductor** |
 | kod | `ingestion-classification` → `ClassifyGroupsListener` → `TransactionCategorizationApi.suggestFor(...)` (kontrakt z F66, bez zmian) |
-| wejście | `ClassifyGroupsCommand(sessionId, cashFlowId, detectedLanguage="pl", openGroups[29 **kluczy**], categorySnapshot)` — ~2 KB |
+| wejście | `ClassifyGroups(sessionId, cashFlowId, detectedLanguage="pl", openGroups[29 **kluczy**], categorySnapshot)` — ~2 KB |
 | woła | `IngestionRowsApi.rowsOfGroup(...)` **29×** po wiersze tych grup (≈ 290 z 381 — kontrakt F66 bierze transakcje i grupuje je sam, §10) · potem **raz** `bank-data-ai-categorization` przez kontrakt; ten moduł sam konsultuje własną pamięć wzorców i dopiero potem model |
 | zapis | `ingestion_classifications`: 1 dokument (sugestie, statystyki, koszt) — cache, bo to odpowiedź za pieniądze; ponowienie kroku po awarii nie płaci drugi raz |
 | wynik | 29 sugestii: **18** z pewnością ≥ 90, **8** w 50–90, **3** < 50 |
@@ -1065,7 +1065,7 @@ składania z dwóch encji o dwóch różnych statusach.**
 | kod | `ingestion-conductor` → `AnswerDecisionsCommandHandler` |
 | wejście | `POST /api/v2/ingestion/ING-7f3a9c21/decisions` — 5 odpowiedzi; jedna tworzy **kategorię własną**: `{"decisionId":"d4","action":"CREATE_SUBCATEGORY","category":"Subskrypcje","parent":"Rozrywka","remember":true}` |
 | zapis | `ingestion_sessions`: `decisions[].answer/answeredBy/answeredAt`, `groups[].resolution` (`source: USER`), `phase: AWAITING_DECISION → RESOLVED` |
-| wysyła | `LearnDecisionsCommand` → `ingestion.cmd.learn` |
+| wysyła | `LearnDecisions` → `ingestion.cmd.learn` |
 | odpowiedź do usera | **nowy stan sesji w tej samej odpowiedzi HTTP** — ekran nie kłamie przez okno dolotu zdarzenia (to jest powód, dla którego decyzje nie idą przez kolejkę; §10) |
 
 #### T9 · conductor → category-resolution: LEARN
@@ -1084,7 +1084,7 @@ składania z dwóch encji o dwóch różnych statusach.**
 | | |
 |---|---|
 | kod | `ingestion-staging` → `ApplyResolutionListener` |
-| wejście | `ApplyResolutionCommand(sessionId, groupMappings[38])` — **38 wpisów, ~8 KB** |
+| wejście | `ApplyResolution(sessionId, groupMappings[38])` — **38 wpisów, ~8 KB** |
 | praca | dla każdego `groupKey` jedno zapytanie zbiorcze po `ingestion_rows.groupKey` → zapisuje `resolution` na wierszach |
 | zapis | `ingestion_rows`: 381 dokumentów dostaje `resolution` (kategoria, rodzic, `source`, `provisional`) |
 | odpowiedź | `ResolutionApplied(381)` |
@@ -1098,7 +1098,7 @@ grupowa staje się 381 zapisami.
 | | |
 |---|---|
 | kod | `ingestion-cashflow-writer` → `ProvisionCategoriesListener` |
-| wejście | `ProvisionCategoriesCommand(sessionId, cashFlowId, plan[11])` — **rodzice przed dziećmi**, bo `CashFlow.apply(CategoryCreatedEvent)` rzuca bez rodzica |
+| wejście | `ProvisionCategories(sessionId, cashFlowId, plan[11])` — **rodzice przed dziećmi**, bo `CashFlow.apply(CategoryCreatedEvent)` rzuca bez rodzica |
 | woła | `cashFlowApi.createCategory(name, parent, type, isImport=true)` × 11 |
 | zapis w cashflow | `CategoryCreatedEvent` → `CashFlowEntity.categories`; zdarzenie na topic `cash_flow` → `cashflow_forecast_processor` dokłada kategorie do `CashFlowForecastEntity` |
 | wynik | `created=9`, `existed=2` (`CategoryAlreadyExistsException` **nie jest błędem**) |
@@ -1111,13 +1111,13 @@ grupowa staje się 381 zapisami.
 | | |
 |---|---|
 | kod | `ingestion-cashflow-writer` → `ImportRowsListener` |
-| wejście | `ImportRowsCommand(sessionId, cashFlowId)` — **bez wierszy**; worker czyta je stronicowo przez `ingestion-staging-api`: `rowsOf(sessionId, VALID, page)` |
+| wejście | `ImportRows(sessionId, cashFlowId)` — **bez wierszy**; worker czyta je stronicowo przez `ingestion-staging-api`: `rowsOf(sessionId, VALID, page)` |
 | woła per wiersz | `cashFlowApi.importHistorical(cashFlowId, new HistoricalCashChange(category, name, description, Money, Type, paidDate, paidDate, selfTransfer, bankTransactionId))` → `CashChangeId` |
 | zapis w cashflow | `HistoricalCashChangeImportedEvent` → `CashChangeEntity` osadzony w `CashFlowEntity`; topic `cash_flow` → `HistoricalCashChangeImportedEventHandler` → `CashFlowForecastStatementEntity` właściwego miesiąca |
 | postęp | co 50 wierszy `StepReply(IMPORT, PARTIAL, ImportProgress(processed, total))` → conductor aktualizuje `counters.imported`. **To jest ta telemetria, która dziś leci w próżnię** — tu ma konsumenta: własną sagę |
 | idempotencja | `bankTransactionId` → `CashFlow.findImported`; ponowienie kroku po awarii oddaje te same id, nie dubluje |
 | odpowiedź | `RowsImported(pairs[381], failed[0])` |
-| conductor | `compensations.importedCashChangeIds[381]`, `rollbackDeadline = now+1h`, `phase: IMPORTED`; wysyła `MarkImportedCommand(pairs)` |
+| conductor | `compensations.importedCashChangeIds[381]`, `rollbackDeadline = now+1h`, `phase: IMPORTED`; wysyła `MarkImported(pairs)` |
 | T12b | `ingestion-staging` zapisuje `importResult.cashChangeId` na 381 wierszach → `ImportMarked(381)` |
 
 #### T12c · conductor → cashflow-writer: CONFIRM_BALANCE
@@ -1173,7 +1173,7 @@ Wiersz 1: `ŻABKA POLSKA 4521 WARSZAWA`, 23,45 PLN, OUTFLOW, 2023-01-13.
 |---|---|---|---|---|
 | 1 | linia CSV banku | tekst | plik usera | bank |
 | 2 | linia CSV kanonicznego, 17 kolumn | tekst | `AiCsvTransformationDocument.transformedCsvContent` | `bank-data-adapter` (AI) |
-| 3 | `CanonicalRow` | record, `ingestion-canonical` | pamięć + `ValidateRowsCommand` na topicu | `ingestion-intake` |
+| 3 | `CanonicalRow` | record, `ingestion-canonical` | pamięć + `ValidateRows` na topicu | `ingestion-intake` |
 | 4 | `+ validation` | `IngestionRowEntity.ValidationDocument` | **`ingestion_rows`** | `ingestion-staging` (VALIDATE) |
 | 5 | `+ groupKey` `MERCHANT\|ŻABKA\|Zakupy kartą` | pole indeksowane | `ingestion_rows` | `ingestion-staging` (VALIDATE) |
 | 6 | grupa z licznikiem 34 i sumą −1 240,55 | `GroupRecord` | **`ingestion_sessions.groups[]`** | conductor (z odpowiedzi VALIDATE) |
@@ -1209,10 +1209,10 @@ bo ktoś równolegle dopisał cash change), i powtórzenia nie pomagają.
 | chwila | co się dzieje | stan w encjach |
 |---|---|---|
 | wiersz 300 | `StepReply(IMPORT, FAILED, retryable=true)` | `steps[IMPORT].attempt=1, failure=CASHFLOW_CONFLICT` |
-| ponowienie | ten sam `commandId`; wiersze 1–299 są idempotentne po `bankTransactionId` → oddają te same id | `counters.imported` nie rośnie podwójnie |
+| ponowienie | ten sam `instructionId`; wiersze 1–299 są idempotentne po `bankTransactionId` → oddają te same id | `counters.imported` nie rośnie podwójnie |
 | po `maxAttempts` | `phase: PARTIALLY_IMPORTED`, `failure` **zapisane i nie czyszczone** | `compensations.importedCashChangeIds[299]` |
 | decyzja usera lub polityki | `POST /compensate` albo automat | — |
-| kompensacja | `CompensateImportCommand` → writer sprawdza `skeletonOf().isInSetup()` → `cashFlowApi.rollbackImport(cashFlowId, deleteCategories=true)`; potem `UNLEARN` (5 wzorców) i `DISCARD_ROWS` | `phase: COMPENSATED`, `compensations` wyzerowane **po** potwierdzeniu, `failure` zostaje |
+| kompensacja | `CompensateImport` → writer sprawdza `skeletonOf().isInSetup()` → `cashFlowApi.rollbackImport(cashFlowId, deleteCategories=true)`; potem `UNLEARN` (5 wzorców) i `DISCARD_ROWS` | `phase: COMPENSATED`, `compensations` wyzerowane **po** potwierdzeniu, `failure` zostaje |
 | crash JVM zamiast błędu | `IngestionRecoveryScheduler` widzi `steps[IMPORT]` bez odpowiedzi po `deadline` | wznawia krok (idempotentnie) albo `FAILED` + kompensacja |
 
 Porównanie z dziś, dla tego samego scenariusza: job zostaje `PROCESSING` **na zawsze**, sesja
@@ -1343,7 +1343,7 @@ sequenceDiagram
 
   rect rgb(235,255,240)
   Note over C,UP: T3 VALIDATE — jedyna komenda z danymi wierszowymi
-  C->>ST: ingestion.cmd.validate — ValidateRowsCommand(402 wiersze, 160 KB)
+  C->>ST: ingestion.cmd.validate — ValidateRows(402 wiersze, 160 KB)
   ST->>CF: skeletonOf + monthStatusesOf + alreadyImported
   CF-->>ST: okno importu, statusy miesiecy, 15 juz zaimportowanych
   ST->>UP: konta wlasne ownera
@@ -1355,7 +1355,7 @@ sequenceDiagram
 
   rect rgb(255,250,235)
   Note over C,AI: T4 RESOLVE pass 1 — darmowa drabina, bez modelu
-  C->>CR: ingestion.cmd.resolve — ResolveCategoriesCommand(groups=38, pass=1)
+  C->>CR: ingestion.cmd.resolve — ResolveCategories(groups=38, pass=1)
   CR->>AI: matchLearned(38 grup)
   AI-->>CR: 0 trafien (pierwszy upload tego cash flow)
   Note right of CR: zapisu brak — rozstrzygniecie jest odpowiedzia
@@ -1366,7 +1366,7 @@ sequenceDiagram
   alt open niepuste — tylko wtedy placimy modelowi
     rect rgb(255,240,245)
     Note over C,AI: T5 CLASSIFY — 29 kluczy grup w komendzie, wiersze dociagane
-    C->>CL: ingestion.cmd.classify — ClassifyGroupsCommand(openGroups=29 kluczy)
+    C->>CL: ingestion.cmd.classify — ClassifyGroups(openGroups=29 kluczy)
     CL->>ST: rowsOfGroup(sessionId, key) x29 — staging-api, tylko czytanie
     ST-->>CL: ~290 wierszy tych grup
     CL->>AI: suggestFor(CategorizationRequest) — transakcje, silnik grupuje sam
@@ -1377,7 +1377,7 @@ sequenceDiagram
     end
 
     Note over C,CR: T6 RESOLVE pass 2 — drabina + progi pewnosci
-    C->>CR: ingestion.cmd.resolve — ResolveCategoriesCommand(pass=2, suggestions=29)
+    C->>CR: ingestion.cmd.resolve — ResolveCategories(pass=2, suggestions=29)
     CR->>C: ingestion.reply — CategoriesResolved(resolved=21, open=8, plan)
     Note right of C: polityka autonomii w conductorze:<br/>8 kandydatow → 5 pytan + 3 IMMATERIAL<br/>phase=AWAITING_DECISION
   end
@@ -1389,7 +1389,7 @@ sequenceDiagram
     U->>C: POST .../decisions — 5 odpowiedzi, jedna tworzy kategorie wlasna
     Note right of C: sesja: decisions[].answer, groups[].resolution source=USER<br/>phase=RESOLVED
     C-->>U: nowy stan sesji w tej samej odpowiedzi HTTP
-    C->>CR: ingestion.cmd.learn — LearnDecisionsCommand(5)
+    C->>CR: ingestion.cmd.learn — LearnDecisions(5)
     CR->>AI: learn(5 wzorcow, PatternSource.USER)
     AI-->>CR: 5 zapamietanych
     Note right of CR: ingestion_category_mappings ← 5 dok.
@@ -1400,14 +1400,14 @@ sequenceDiagram
 
   rect rgb(235,255,240)
   Note over C,ST: T10 APPLY_RESOLUTION — grupa staje sie 381 zapisami
-  C->>ST: ingestion.cmd.apply-resolution — ApplyResolutionCommand(groupMappings=38, 8 KB)
+  C->>ST: ingestion.cmd.apply-resolution — ApplyResolution(groupMappings=38, 8 KB)
   Note right of ST: ingestion_rows: 381 dok. ← resolution
   ST->>C: ingestion.reply — ResolutionApplied(381)
   end
 
   rect rgb(255,245,235)
   Note over C,CF: T11 PROVISION_CATEGORIES — rodzice przed dziecmi
-  C->>WR: ingestion.cmd.provision — ProvisionCategoriesCommand(plan=11)
+  C->>WR: ingestion.cmd.provision — ProvisionCategories(plan=11)
   loop 11 kategorii
     WR->>CF: createCategory(name, parent, type, isImport=true)
   end
@@ -1418,7 +1418,7 @@ sequenceDiagram
 
   rect rgb(235,243,255)
   Note over C,CF: T12 IMPORT — poza watkiem HTTP usera
-  C->>WR: ingestion.cmd.import — ImportRowsCommand(sessionId, bez wierszy)
+  C->>WR: ingestion.cmd.import — ImportRows(sessionId, bez wierszy)
   WR->>ST: rowsOf(sessionId, VALID, strona) — staging-api, tylko czytanie
   ST-->>WR: 381 wierszy stronicowo
   loop 381 wierszy, postep co 50
@@ -1429,7 +1429,7 @@ sequenceDiagram
   Note right of CF: CashChangeEntity x381 w CashFlowEntity<br/>HistoricalCashChangeImportedEvent → prognoza
   WR->>C: ingestion.reply — RowsImported(pairs=381, failed=0)
   Note right of C: sesja: compensations.importedCashChangeIds<br/>rollbackDeadline=+1h, phase=IMPORTED
-  C->>ST: ingestion.cmd.mark-imported — MarkImportedCommand(381 par)
+  C->>ST: ingestion.cmd.mark-imported — MarkImported(381 par)
   Note right of ST: ingestion_rows: importResult.cashChangeId
   end
 
@@ -1448,7 +1448,7 @@ Co ten diagram pokazuje, a czego nie widać z tabel:
   a przy drugim uploadzie z tego samego banku ta gałąź się nie wykonuje.
 - **`opt` wokół decyzji** — w trybie `AUTOPILOT` cały ten blok nie istnieje i przebieg jest w pełni
   automatyczny.
-- **Wiersze przechodzą przez topic dokładnie raz** (`ValidateRowsCommand`); potem czytają je
+- **Wiersze przechodzą przez topic dokładnie raz** (`ValidateRows`); potem czytają je
   referencją przez `staging-api` trzy moduły — klasyfikacja (wiersze grup otwartych), import i
   conductor (podgląd dla REST).
   Komendy po pierwszym kroku są grupowe i małe: 2–15 KB.
@@ -1465,7 +1465,7 @@ sequenceDiagram
   participant K as topic ingestion.cmd.validate
   participant L as ValidateRowsListener<br/>implements ValidateRowsHandler
   participant G2 as CommandGateway<br/>(staging)
-  participant H2 as ValidateRowsCommandHandler
+  participant H2 as ValidateRowsListener
   participant RK as topic ingestion.reply
   participant SL as StepReplyListener<br/>(conductor)
 
@@ -1473,7 +1473,7 @@ sequenceDiagram
   R->>G1: send(StartIngestionCommand) — CQRS, w procesie
   G1->>H1: handle(...)
   H1->>H1: zapis IngestionSessionEntity
-  H1->>K: ValidateRowsCommand — IntegrationEvent, record
+  H1->>K: ValidateRows — IntegrationEvent, record
   H1-->>R: StartIngestionResult
   R-->>U: 202 sessionId
   K->>L: @KafkaListener(groupId=ingestion-staging, topics=TOPIC, containerFactory=CONTAINER_FACTORY)
@@ -1490,7 +1490,7 @@ Trzy rzeczy, które ten diagram ustala:
 1. **Odpowiedź HTTP wychodzi przed wykonaniem pracy** — `202` wraca po zapisie sesji i wysłaniu
    komendy, a nie po przetworzeniu 402 wierszy. Dziś cały import jedzie w wątku żądania.
 2. **Listener nie zawiera logiki** — tłumaczy wiadomość na komendę w procesie i oddaje sterowanie
-   gatewayowi. Dlatego `ValidateRowsCommandHandler` jest wywoływalny z testu komponentowego bez
+   gatewayowi. Dlatego `ValidateRowsListener` jest wywoływalny z testu komponentowego bez
    Kafki i bez Dockera (`vidulum.ingestion.step.transport=in-process`), a to ten sam kształt co
    dzisiejszy `TradeConfirmedToPortfolio`.
 3. **`groupId` per moduł** — `ingestion-staging`, `ingestion-conductor`, `ingestion-classification`.
@@ -1510,7 +1510,7 @@ sequenceDiagram
   participant AI as ai-categorization
   participant RS as RecoveryScheduler
 
-  C->>WR: ingestion.cmd.import — ImportRowsCommand(attempt=1)
+  C->>WR: ingestion.cmd.import — ImportRows(attempt=1)
   loop wiersze 1..299
     WR->>CF: importHistorical(...)
     CF-->>WR: CashChangeId
@@ -1520,28 +1520,28 @@ sequenceDiagram
   WR->>C: ingestion.reply — StepReply(IMPORT, FAILED, retryable=true)
   Note right of C: sesja: steps[IMPORT].attempt=1<br/>failure=CASHFLOW_CONFLICT — ZAPISANE, nie zerowane
 
-  C->>WR: ingestion.cmd.import — ImportRowsCommand(attempt=2, ten sam commandId)
+  C->>WR: ingestion.cmd.import — ImportRows(attempt=2, ten sam instructionId)
   Note right of WR: wiersze 1..299 idempotentne po bankTransactionId<br/>CashFlow.findImported oddaje te same id
   WR->>C: ingestion.reply — StepReply(IMPORT, FAILED, attempt=2)
   Note right of C: po maxAttempts: phase=PARTIALLY_IMPORTED<br/>compensations.importedCashChangeIds=299
 
   alt crash JVM zamiast odpowiedzi
     RS->>C: krok bez odpowiedzi po deadline
-    C->>WR: wznowienie tego samego commandId
+    C->>WR: wznowienie tego samego instructionId
   end
 
   U->>C: POST /api/v2/ingestion/ING-7f3a9c21/compensate
-  C->>WR: ingestion.cmd.unimport — CompensateImportCommand
+  C->>WR: ingestion.cmd.unimport — CompensateImport
   WR->>CF: skeletonOf — czy nadal SETUP?
   CF-->>WR: SETUP — wolno
   WR->>CF: rollbackImport(cashFlowId, deleteCategories=true)
   CF-->>WR: RollbackResult(299 cash changes, 9 kategorii)
   WR->>C: ingestion.reply — ImportCompensated(299, 9)
-  C->>CR: ingestion.cmd.unlearn — ForgetLearnedCommand
+  C->>CR: ingestion.cmd.unlearn — ForgetLearned
   CR->>AI: forget(cashFlowId)
   AI-->>CR: 5 wzorcow zapomnianych
   CR->>C: ingestion.reply — LearnedForgotten(5)
-  C->>ST: ingestion.cmd.discard-rows — DiscardRowsCommand
+  C->>ST: ingestion.cmd.discard-rows — DiscardRows
   ST->>C: ingestion.reply — RowsDiscarded(402)
   Note right of C: phase=COMPENSATED<br/>compensations wyzerowane PO potwierdzeniu<br/>failure zostaje — to jest slad przyczyny
   C-->>U: stan sesji: COMPENSATED, z przyczyna

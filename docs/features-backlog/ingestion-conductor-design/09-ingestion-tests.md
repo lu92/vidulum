@@ -146,7 +146,7 @@ class ForecastHttpActor {
 | `shouldNotImportAnythingWhenProvisioningFails` | atrapa cashflow odmawia utworzenia jednej kategorii → faza `FAILED`, cash flow ma **0** cash changes, `failure` nazywa kategorię |
 | `shouldCompensateAfterPartialImport` | wstrzyknięta porażka na wierszu 300 → `PARTIALLY_IMPORTED`; `POST /compensate` → cash flow **pusty**, wzorce zapomniane, wiersze usunięte, faza `COMPENSATED`, **`failure` nadal obecne** |
 | `shouldRefuseCompensationAfterAttestation` | import → atestacja → `POST /compensate` → odmowa z powodem `ATTESTED`, cash flow **nietknięty** |
-| `shouldResumeStepAfterReplyIsLost` | przełącznik testowy gubi `StepReply` z `IMPORT` → `IngestionRecoveryScheduler` wznawia ten sam `commandId` → dokładnie **381** cash changes, nie 762; idempotencja dowiedziona end-to-end |
+| `shouldResumeStepAfterReplyIsLost` | przełącznik testowy gubi `StepReply` z `IMPORT` → `IngestionRecoveryScheduler` wznawia ten sam `instructionId` → dokładnie **381** cash changes, nie 762; idempotencja dowiedziona end-to-end |
 | `shouldAutoResolveDecisionAfterTtl` | `REVIEW_MATERIAL`, zegar przesunięty za `autoResolveAt` → `recommended` zastosowane, `decisions[].autoResolved == TTL`, import przeszedł; **upload nie przepadł** (dziś TTL kasuje sesję) |
 | `shouldSendPoisonMessageToDeadLetterTopic` | wiadomość nieparsowalna na `ingestion.cmd.validate` → ląduje na `ingestion.cmd.validate.dlt`, konsument **nie** wpada w pętlę, faza `FAILED` |
 | `shouldFailNotRetryableOnRejectedReply` | `REJECTED` z workera → zero ponowień w `steps[]`, faza `FAILED` |
@@ -213,7 +213,7 @@ nie ma długu do zmierzenia.
 | `onlyStagingWritesRows` | `save`/`delete` na repozytorium wierszy wyłącznie w `ingestion_staging`; `staging-api` nie wystawia metody zapisującej |
 | `nothingDependsOnClassification` | klasyfikator jest liściem — warunek jego wymienialności |
 | `everyKafkaListenerImplementsAModuleEventHandler` | żadnego topicu jako goły string |
-| `everyStepCommandAndReplyIsARecordImplementingIntegrationEvent` | zero klas-kopert z `Map<String,String>` |
+| `everySagaInstructionAndReplyIsARecordImplementingIntegrationEvent` | zero klas-kopert z `Map<String,String>` |
 | `everyWorkerIsSealed` | `assertSealed` dla każdego modułu: `app`, `domain`, `infrastructure` nieosiągalne z zewnątrz |
 | `theFamilyIsFreeOfCycles` | `slices().matching("..vidulum.ingestion_(*)..").should().beFreeOfCycles()` |
 | `onlyOneModuleWritesEachCollection` | `save`/`remove` na danym repozytorium występuje wyłącznie w module-właścicielu |

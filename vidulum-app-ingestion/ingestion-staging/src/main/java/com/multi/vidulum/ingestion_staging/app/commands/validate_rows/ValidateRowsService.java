@@ -12,7 +12,7 @@ import com.multi.vidulum.ingestion_conductor.api.IngestionStep;
 import com.multi.vidulum.ingestion_conductor.api.RowsValidated;
 import com.multi.vidulum.ingestion_conductor.api.SessionId;
 import com.multi.vidulum.ingestion_conductor.api.StepReply;
-import com.multi.vidulum.ingestion_conductor.api.command.ValidateRowsCommand;
+import com.multi.vidulum.ingestion_conductor.api.saga.validate_rows.ValidateRows;
 import com.multi.vidulum.ingestion_conductor.api.value.DuplicateRow;
 import com.multi.vidulum.ingestion_conductor.api.value.GroupSummary;
 import com.multi.vidulum.ingestion_conductor.api.value.RejectedRow;
@@ -46,7 +46,7 @@ import java.util.Map;
  * <b>once for the whole batch</b> and handed to a pure {@link RowValidator}. Asking per row would be
  * the same answers fetched 402 times; the measurement that makes this family worth building is
  * precisely that the number of questions does not grow with the number of rows. The owner's own
- * accounts make a fourth, and they are already in the command - see {@code ValidateRowsCommand} for why
+ * accounts make a fourth, and they are already in the command - see {@code ValidateRows} for why
  * they could not be asked from here at all.
  *
  * <p>The owner comes from the command, never from the skeleton: the conductor has it from the JWT, and
@@ -69,7 +69,7 @@ public class ValidateRowsService {
     @Value("${vidulum.ingestion.rows.ttl:PT24H}")
     private Duration rowsTtl = Duration.ofHours(24);
 
-    public StepReply validate(ValidateRowsCommand command) {
+    public StepReply validate(ValidateRows command) {
         Instant now = clock.instant();
         ZonedDateTime nowAt = now.atZone(ZoneOffset.UTC);
 
@@ -121,7 +121,7 @@ public class ValidateRowsService {
             repository.saveAll(stored);
 
             return StepReply.succeeded(command.sessionId(), stepIdOf(command), IngestionStep.VALIDATE,
-                    command.commandId(),
+                    command.instructionId(),
                     new RowsValidated(stored.size(), valid, duplicates.size(), rejected.size(),
                             groupsOf(stored), rejected, duplicates),
                     now);
@@ -129,7 +129,7 @@ public class ValidateRowsService {
             // Nothing swallowed: a failure here is the saga's to act on, not a line in a log.
             log.warn("validating session {} broke: {}", command.sessionId(), broke.getMessage());
             return StepReply.failed(command.sessionId(), stepIdOf(command), IngestionStep.VALIDATE,
-                    command.commandId(),
+                    command.instructionId(),
                     new Failure(ErrorCode.INGESTION_STEP_FAILED, broke.getMessage(), true,
                             IngestionStep.VALIDATE),
                     now);
@@ -179,17 +179,17 @@ public class ValidateRowsService {
      * adding 402 more - the import is idempotent by {@code bankTransactionId} and this step has to be
      * idempotent too, or a redelivered command doubles the statement in the row store.
      */
-    private static String rowIdOf(ValidateRowsCommand command, CanonicalRow row) {
+    private static String rowIdOf(ValidateRows command, CanonicalRow row) {
         return command.sessionId() + ":" + row.bankTransactionId();
     }
 
     /** Line 1 is the header, so the first data row of the first chunk is line 2. */
-    private static int firstLineOf(ValidateRowsCommand command) {
+    private static int firstLineOf(ValidateRows command) {
         return 2 + command.chunkIndex() * Math.max(1, command.rows().size());
     }
 
-    private static String stepIdOf(ValidateRowsCommand command) {
-        return command.commandId() + "#" + command.attempt();
+    private static String stepIdOf(ValidateRows command) {
+        return command.instructionId() + "#" + command.attempt();
     }
 
     /** One group being accumulated. */

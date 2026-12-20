@@ -19,7 +19,7 @@ import com.multi.vidulum.ingestion_conductor.api.SessionId;
 import com.multi.vidulum.ingestion_conductor.api.StepReply;
 import com.multi.vidulum.ingestion_conductor.api.StepReplyPublisher;
 import com.multi.vidulum.ingestion_conductor.api.StepStatus;
-import com.multi.vidulum.ingestion_conductor.api.command.ImportRowsCommand;
+import com.multi.vidulum.ingestion_conductor.api.saga.import_rows.ImportRows;
 import com.multi.vidulum.ingestion_conductor.api.value.ImportedPair;
 import com.multi.vidulum.ingestion_conductor.api.value.Resolution;
 import com.multi.vidulum.ingestion_conductor.api.value.ResolutionSource;
@@ -243,7 +243,7 @@ class ImportRowsComponentTest {
     void shouldCarryTheStepIdTheConductorExpects() {
         rows.give(1);
 
-        StepReply reply = service.importRows(new ImportRowsCommand(SESSION.value(),
+        StepReply reply = service.importRows(new ImportRows(SESSION.value(),
                 SESSION.value() + ":IMPORT:1", 2, CASH_FLOW, 100, 50));
 
         assertThat(reply.stepId()).isEqualTo(SESSION.value() + ":IMPORT:1#2");
@@ -256,8 +256,8 @@ class ImportRowsComponentTest {
                 .map(pair -> pair.cashChangeId().id()).toList();
     }
 
-    private static ImportRowsCommand command(int batchSize, int progressEvery) {
-        return new ImportRowsCommand(SESSION.value(), SESSION.value() + ":IMPORT:1", 1, CASH_FLOW,
+    private static ImportRows command(int batchSize, int progressEvery) {
+        return new ImportRows(SESSION.value(), SESSION.value() + ":IMPORT:1", 1, CASH_FLOW,
                 batchSize, progressEvery);
     }
 

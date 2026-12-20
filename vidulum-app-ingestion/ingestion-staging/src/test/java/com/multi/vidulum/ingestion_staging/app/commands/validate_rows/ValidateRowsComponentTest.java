@@ -22,7 +22,7 @@ import com.multi.vidulum.ingestion_conductor.api.RowsValidated;
 import com.multi.vidulum.ingestion_conductor.api.SessionId;
 import com.multi.vidulum.ingestion_conductor.api.StepReply;
 import com.multi.vidulum.ingestion_conductor.api.StepStatus;
-import com.multi.vidulum.ingestion_conductor.api.command.ValidateRowsCommand;
+import com.multi.vidulum.ingestion_conductor.api.saga.validate_rows.ValidateRows;
 import com.multi.vidulum.ingestion_conductor.api.value.GroupSummary;
 import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
 import com.multi.vidulum.ingestion_staging.api.ValidationStatus;
@@ -223,7 +223,7 @@ class ValidateRowsComponentTest {
 
     @Test
     void shouldCarryTheStepIdTheConductorExpects() {
-        StepReply reply = service.validate(new ValidateRowsCommand(SESSION.value(),
+        StepReply reply = service.validate(new ValidateRows(SESSION.value(),
                 SESSION.value() + ":VALIDATE:1", 2, CASH_FLOW, UserId.of("U10000001"),
                 null, null, OwnedAccounts.none(), 0, 1, rows(3)));
 
@@ -232,8 +232,8 @@ class ValidateRowsComponentTest {
 
     // ————————————————————————————————————————————————————— fixtures
 
-    private static ValidateRowsCommand command(List<CanonicalRow> rows) {
-        return new ValidateRowsCommand(SESSION.value(), SESSION.value() + ":VALIDATE:1", 1,
+    private static ValidateRows command(List<CanonicalRow> rows) {
+        return new ValidateRows(SESSION.value(), SESSION.value() + ":VALIDATE:1", 1,
                 CASH_FLOW, UserId.of("U10000001"), null, null,
                 OwnedAccounts.of(List.of("PL61109010140000071219812874")), 0, 1, rows);
     }

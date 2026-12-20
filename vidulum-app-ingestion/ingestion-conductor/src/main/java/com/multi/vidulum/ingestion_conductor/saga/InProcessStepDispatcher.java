@@ -1,30 +1,30 @@
 package com.multi.vidulum.ingestion_conductor.saga;
 
-import com.multi.vidulum.ingestion_conductor.api.StepCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ApplyResolutionCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ClassifyGroupsCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.CompensateImportCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ConfirmBalanceCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.DiscardRowsCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ForgetLearnedCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ImportRowsCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.LearnDecisionsCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.MarkImportedCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ProvisionCategoriesCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ResolveCategoriesCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ValidateRowsCommand;
-import com.multi.vidulum.ingestion_conductor.api.handler.ApplyResolutionHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ClassifyGroupsHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.CompensateImportHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ConfirmBalanceHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.DiscardRowsHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ForgetLearnedHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ImportRowsHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.LearnDecisionsHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.MarkImportedHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ProvisionCategoriesHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ResolveCategoriesHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ValidateRowsHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.SagaInstruction;
+import com.multi.vidulum.ingestion_conductor.api.saga.apply_resolution.ApplyResolution;
+import com.multi.vidulum.ingestion_conductor.api.saga.classify_groups.ClassifyGroups;
+import com.multi.vidulum.ingestion_conductor.api.saga.compensate_import.CompensateImport;
+import com.multi.vidulum.ingestion_conductor.api.saga.confirm_balance.ConfirmBalance;
+import com.multi.vidulum.ingestion_conductor.api.saga.discard_rows.DiscardRows;
+import com.multi.vidulum.ingestion_conductor.api.saga.forget_learned.ForgetLearned;
+import com.multi.vidulum.ingestion_conductor.api.saga.import_rows.ImportRows;
+import com.multi.vidulum.ingestion_conductor.api.saga.learn_decisions.LearnDecisions;
+import com.multi.vidulum.ingestion_conductor.api.saga.mark_imported.MarkImported;
+import com.multi.vidulum.ingestion_conductor.api.saga.provision_categories.ProvisionCategories;
+import com.multi.vidulum.ingestion_conductor.api.saga.resolve_categories.ResolveCategories;
+import com.multi.vidulum.ingestion_conductor.api.saga.validate_rows.ValidateRows;
+import com.multi.vidulum.ingestion_conductor.api.saga.apply_resolution.ApplyResolutionHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.classify_groups.ClassifyGroupsHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.compensate_import.CompensateImportHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.confirm_balance.ConfirmBalanceHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.discard_rows.DiscardRowsHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.forget_learned.ForgetLearnedHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.import_rows.ImportRowsHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.learn_decisions.LearnDecisionsHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.mark_imported.MarkImportedHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.provision_categories.ProvisionCategoriesHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.resolve_categories.ResolveCategoriesHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.validate_rows.ValidateRowsHandler;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 
@@ -91,32 +91,32 @@ public class InProcessStepDispatcher implements StepDispatcher {
      * the compiler asking where it goes.
      */
     @Override
-    public void dispatch(StepCommand command) {
+    public void dispatch(SagaInstruction command) {
         log.debug("dispatching {} for session {} (attempt {})",
                 command.step(), command.sessionId(), command.attempt());
         switch (command) {
-            case ValidateRowsCommand validateRows -> handlerOf(validate, command)
+            case ValidateRows validateRows -> handlerOf(validate, command)
                     .onValidateRows(validateRows);
-            case ResolveCategoriesCommand resolveCategories -> handlerOf(resolve, command)
+            case ResolveCategories resolveCategories -> handlerOf(resolve, command)
                     .onResolveCategories(resolveCategories);
-            case ClassifyGroupsCommand classifyGroups -> handlerOf(classify, command)
+            case ClassifyGroups classifyGroups -> handlerOf(classify, command)
                     .onClassifyGroups(classifyGroups);
-            case LearnDecisionsCommand learnDecisions -> handlerOf(learn, command)
+            case LearnDecisions learnDecisions -> handlerOf(learn, command)
                     .onLearnDecisions(learnDecisions);
-            case ApplyResolutionCommand apply -> handlerOf(applyResolution, command)
+            case ApplyResolution apply -> handlerOf(applyResolution, command)
                     .onApplyResolution(apply);
-            case ProvisionCategoriesCommand provisionCategories -> handlerOf(provision, command)
+            case ProvisionCategories provisionCategories -> handlerOf(provision, command)
                     .onProvisionCategories(provisionCategories);
-            case ImportRowsCommand importCommand -> handlerOf(importRows, command)
+            case ImportRows importCommand -> handlerOf(importRows, command)
                     .onImportRows(importCommand);
-            case MarkImportedCommand mark -> handlerOf(markImported, command).onMarkImported(mark);
-            case ConfirmBalanceCommand confirm -> handlerOf(confirmBalance, command)
+            case MarkImported mark -> handlerOf(markImported, command).onMarkImported(mark);
+            case ConfirmBalance confirm -> handlerOf(confirmBalance, command)
                     .onConfirmBalance(confirm);
-            case CompensateImportCommand compensate -> handlerOf(compensateImport, command)
+            case CompensateImport compensate -> handlerOf(compensateImport, command)
                     .onCompensateImport(compensate);
-            case ForgetLearnedCommand forget -> handlerOf(forgetLearned, command)
+            case ForgetLearned forget -> handlerOf(forgetLearned, command)
                     .onForgetLearned(forget);
-            case DiscardRowsCommand discard -> handlerOf(discardRows, command).onDiscardRows(discard);
+            case DiscardRows discard -> handlerOf(discardRows, command).onDiscardRows(discard);
             default -> throw new IllegalStateException(
                     "no in-process route for " + command.getClass().getSimpleName()
                             + " - every step command needs one");
@@ -128,12 +128,12 @@ public class InProcessStepDispatcher implements StepDispatcher {
         return TRANSPORT;
     }
 
-    private static <H> H handlerOf(ObjectProvider<H> provider, StepCommand command) {
+    private static <H> H handlerOf(ObjectProvider<H> provider, SagaInstruction command) {
         H handler = provider.getIfAvailable();
         if (handler == null) {
             throw new IllegalStateException("nothing answers " + command.step()
                     + " in this process - the worker is not on the classpath. Session "
-                    + command.sessionId() + ", command " + command.commandId());
+                    + command.sessionId() + ", command " + command.instructionId());
         }
         return handler;
     }

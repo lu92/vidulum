@@ -4,6 +4,7 @@ import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
 import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
 import com.multi.vidulum.ingestion_canonical.CanonicalRow;
 import com.multi.vidulum.ingestion_conductor.api.SessionId;
+import com.multi.vidulum.ingestion_conductor.api.saga.SagaInstruction;
 import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
 import com.multi.vidulum.ingestion_conductor.domain.AutonomyPolicy;
 import com.multi.vidulum.ingestion_conductor.domain.Fingerprint;
@@ -144,11 +145,11 @@ public class StartIngestionCommandHandler implements CommandHandler<StartIngesti
             log.warn("the saga declined to start session {}: {}", session.getSessionId(), action);
             return;
         }
+        SagaInstruction instruction = dispatch.instruction();
         session.beginStep(
-                IngestionSaga.stepId(session, dispatch.command().step(), 1, 1),
-                dispatch.command().step(), 1, dispatch.command().commandId(),
-                now, saga.deadlineFor(now));
+                IngestionSaga.stepId(session, instruction.step(), 1, 1),
+                instruction.step(), 1, instruction.instructionId(), now, saga.deadlineFor(now));
         repository.save(session);
-        dispatcher.dispatch(dispatch.command());
+        dispatcher.dispatch(instruction);
     }
 }

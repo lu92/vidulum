@@ -36,9 +36,9 @@ import com.multi.vidulum.ingestion_conductor.domain.IngestionSessionEntity;
 import com.multi.vidulum.ingestion_conductor.domain.RowCounters;
 import com.multi.vidulum.ingestion_conductor.saga.IngestionSaga;
 import com.multi.vidulum.ingestion_conductor.saga.StepDispatcher;
-import com.multi.vidulum.ingestion_conductor.api.StepCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ImportRowsCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ResolveCategoriesCommand;
+import com.multi.vidulum.ingestion_conductor.api.saga.SagaInstruction;
+import com.multi.vidulum.ingestion_conductor.api.saga.import_rows.ImportRows;
+import com.multi.vidulum.ingestion_conductor.api.saga.resolve_categories.ResolveCategories;
 import com.multi.vidulum.ingestion_conductor.domain.DomainIngestionSessionRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -100,7 +100,7 @@ class RecordStepReplyComponentTest {
     void shouldIgnoreADuplicateReply() {
         IngestionSessionEntity session = running(IngestionStep.VALIDATE, 1, 1);
         StepReply reply = succeeded(IngestionStep.VALIDATE, stepId(session, IngestionStep.VALIDATE, 1, 1),
-                commandId(session, IngestionStep.VALIDATE, 1), validated(), SESSION);
+                instructionId(session, IngestionStep.VALIDATE, 1), validated(), SESSION);
 
         handler.handle(new RecordStepReplyCommand(reply));
         int afterFirst = dispatcher.commands().size();
@@ -118,7 +118,7 @@ class RecordStepReplyComponentTest {
         IngestionSessionEntity session = running(IngestionStep.IMPORT, 1, 2);
         StepReply fromAttemptOne = succeeded(IngestionStep.IMPORT,
                 stepId(session, IngestionStep.IMPORT, 1, 1),
-                commandId(session, IngestionStep.IMPORT, 1), new RowsImported(List.of(), List.of()),
+                instructionId(session, IngestionStep.IMPORT, 1), new RowsImported(List.of(), List.of()),
                 SESSION);
 
         handler.handle(new RecordStepReplyCommand(fromAttemptOne));
@@ -136,13 +136,13 @@ class RecordStepReplyComponentTest {
 
         handler.handle(new RecordStepReplyCommand(succeeded(IngestionStep.VALIDATE,
                 stepId(session, IngestionStep.VALIDATE, 1, 1),
-                commandId(session, IngestionStep.VALIDATE, 1), validated(), SESSION)));
+                instructionId(session, IngestionStep.VALIDATE, 1), validated(), SESSION)));
 
         assertThat(session.getSteps()).hasSize(2);
         assertThat(session.getSteps().getFirst().status()).isEqualTo(StepStatus.SUCCEEDED);
         assertThat(session.getSteps().getFirst().finishedAt()).isEqualTo(NOW);
         assertThat(dispatcher.commands()).singleElement()
-                .isInstanceOfSatisfying(ResolveCategoriesCommand.class, resolve ->
+                .isInstanceOfSatisfying(ResolveCategories.class, resolve ->
                         assertThat(resolve.pass()).isEqualTo(1));
     }
 
@@ -152,7 +152,7 @@ class RecordStepReplyComponentTest {
 
         handler.handle(new RecordStepReplyCommand(succeeded(IngestionStep.VALIDATE,
                 stepId(session, IngestionStep.VALIDATE, 1, 1),
-                commandId(session, IngestionStep.VALIDATE, 1), validated(), SESSION)));
+                instructionId(session, IngestionStep.VALIDATE, 1), validated(), SESSION)));
 
         assertThat(session.getCounters().total()).isEqualTo(402);
         assertThat(session.getCounters().valid()).isEqualTo(381);
@@ -174,7 +174,7 @@ class RecordStepReplyComponentTest {
 
         handler.handle(new RecordStepReplyCommand(StepReply.partial(SESSION,
                 stepId(session, IngestionStep.IMPORT, 1, 1), IngestionStep.IMPORT,
-                commandId(session, IngestionStep.IMPORT, 1), new ImportProgress(200, 0, 402), NOW)));
+                instructionId(session, IngestionStep.IMPORT, 1), new ImportProgress(200, 0, 402), NOW)));
 
         assertThat(session.getCounters().imported()).isEqualTo(200);
         assertThat(session.getSteps()).hasSize(1);
@@ -190,14 +190,14 @@ class RecordStepReplyComponentTest {
 
         handler.handle(new RecordStepReplyCommand(succeeded(IngestionStep.PROVISION_CATEGORIES,
                 stepId(session, IngestionStep.PROVISION_CATEGORIES, 1, 1),
-                commandId(session, IngestionStep.PROVISION_CATEGORIES, 1),
+                instructionId(session, IngestionStep.PROVISION_CATEGORIES, 1),
                 new CategoriesProvisioned(
                         List.of(new TypedCategory(new CategoryName("Rozrywka"), Type.OUTFLOW)),
                         List.of()),
                 SESSION)));
 
         assertThat(session.getCompensations().createdCategoryNames()).containsExactly("Rozrywka");
-        assertThat(dispatcher.commands()).singleElement().isInstanceOf(ImportRowsCommand.class);
+        assertThat(dispatcher.commands()).singleElement().isInstanceOf(ImportRows.class);
     }
 
     @Test
@@ -206,7 +206,7 @@ class RecordStepReplyComponentTest {
 
         handler.handle(new RecordStepReplyCommand(succeeded(IngestionStep.IMPORT,
                 stepId(session, IngestionStep.IMPORT, 1, 1),
-                commandId(session, IngestionStep.IMPORT, 1),
+                instructionId(session, IngestionStep.IMPORT, 1),
                 new RowsImported(List.of(new ImportedPair("r1", "TXN1", CashChangeId.of("CC1000000001"))),
                         List.of()),
                 SESSION)));
@@ -223,7 +223,7 @@ class RecordStepReplyComponentTest {
 
         handler.handle(new RecordStepReplyCommand(succeeded(IngestionStep.CONFIRM_BALANCE,
                 stepId(session, IngestionStep.CONFIRM_BALANCE, 1, 1),
-                commandId(session, IngestionStep.CONFIRM_BALANCE, 1),
+                instructionId(session, IngestionStep.CONFIRM_BALANCE, 1),
                 new BalanceConfirmed(BalanceSource.FROM_STATEMENT, LocalDate.parse("2025-12-31"),
                         Money.of(new BigDecimal("76047.25"), "PLN"),
                         Money.of(new BigDecimal("76040.00"), "PLN"),
@@ -246,7 +246,7 @@ class RecordStepReplyComponentTest {
 
         handler.handle(new RecordStepReplyCommand(succeeded(IngestionStep.RESOLVE,
                 stepId(session, IngestionStep.RESOLVE, 1, 1),
-                commandId(session, IngestionStep.RESOLVE, 1),
+                instructionId(session, IngestionStep.RESOLVE, 1),
                 new CategoriesResolved(Map.of(new GroupKey("CLASS|BANK_FEE"), resolution()),
                         List.of(), null),
                 SESSION)));
@@ -267,7 +267,7 @@ class RecordStepReplyComponentTest {
 
         handler.handle(new RecordStepReplyCommand(succeeded(IngestionStep.LEARN,
                 stepId(session, IngestionStep.LEARN, 1, 1),
-                commandId(session, IngestionStep.LEARN, 1),
+                instructionId(session, IngestionStep.LEARN, 1),
                 new DecisionsLearned(List.of("m1"), List.of("p1", "p2")), SESSION)));
 
         assertThat(session.getCompensations().learnedPatternIds()).containsExactly("p1", "p2");
@@ -288,7 +288,7 @@ class RecordStepReplyComponentTest {
         handler.handle(new RecordStepReplyCommand(StepReply.failed(SESSION,
                 stepId(session, IngestionStep.PROVISION_CATEGORIES, 1, IngestionSaga.DEFAULT_MAX_ATTEMPTS),
                 IngestionStep.PROVISION_CATEGORIES,
-                commandId(session, IngestionStep.PROVISION_CATEGORIES, 1), cause, NOW)));
+                instructionId(session, IngestionStep.PROVISION_CATEGORIES, 1), cause, NOW)));
 
         assertThat(session.getFailure()).isEqualTo(cause);
         assertThat(session.getPhase()).isEqualTo(IngestionPhase.FAILED);
@@ -305,7 +305,7 @@ class RecordStepReplyComponentTest {
 
         handler.handle(new RecordStepReplyCommand(StepReply.rejected(SESSION,
                 stepId(session, IngestionStep.IMPORT, 1, 1), IngestionStep.IMPORT,
-                commandId(session, IngestionStep.IMPORT, 1), refusal, NOW)));
+                instructionId(session, IngestionStep.IMPORT, 1), refusal, NOW)));
 
         assertThat(session.getPhase()).isEqualTo(IngestionPhase.FAILED);
         assertThat(session.getFailure().retryable()).isFalse();
@@ -325,7 +325,7 @@ class RecordStepReplyComponentTest {
         for (int attempt = 1; attempt < IngestionSaga.DEFAULT_MAX_ATTEMPTS; attempt++) {
             handler.handle(new RecordStepReplyCommand(StepReply.failed(SESSION,
                     stepId(session, IngestionStep.IMPORT, 1, attempt), IngestionStep.IMPORT,
-                    commandId(session, IngestionStep.IMPORT, 1), timeout, NOW)));
+                    instructionId(session, IngestionStep.IMPORT, 1), timeout, NOW)));
         }
 
         assertThat(session.getSteps())
@@ -333,9 +333,9 @@ class RecordStepReplyComponentTest {
                 .extracting(step -> step.attempt())
                 .containsExactly(1, 2, 3);
         assertThat(session.getSteps()).allSatisfy(step ->
-                assertThat(step.commandId())
+                assertThat(step.instructionId())
                         .withFailMessage("a retry reuses the command id - that is what makes it one")
-                        .isEqualTo(commandId(session, IngestionStep.IMPORT, 1)));
+                        .isEqualTo(instructionId(session, IngestionStep.IMPORT, 1)));
         assertThat(dispatcher.commands()).hasSize(IngestionSaga.DEFAULT_MAX_ATTEMPTS - 1);
     }
 
@@ -347,7 +347,7 @@ class RecordStepReplyComponentTest {
 
         handler.handle(new RecordStepReplyCommand(succeeded(IngestionStep.RESOLVE,
                 stepId(session, IngestionStep.RESOLVE, 2, 1),
-                commandId(session, IngestionStep.RESOLVE, 2),
+                instructionId(session, IngestionStep.RESOLVE, 2),
                 new CategoriesResolved(Map.of(), openSummaries(), null), SESSION)));
 
         assertThat(session.getPhase()).isEqualTo(IngestionPhase.AWAITING_DECISION);
@@ -405,13 +405,13 @@ class RecordStepReplyComponentTest {
         return summaries;
     }
 
-    private static StepReply succeeded(IngestionStep step, String stepId, String commandId,
+    private static StepReply succeeded(IngestionStep step, String stepId, String instructionId,
                                        StepOutcome outcome, String sessionId) {
-        return StepReply.succeeded(sessionId, stepId, step, commandId, outcome, NOW);
+        return StepReply.succeeded(sessionId, stepId, step, instructionId, outcome, NOW);
     }
 
-    private static String commandId(IngestionSessionEntity session, IngestionStep step, int occurrence) {
-        return IngestionSaga.commandId(session, step, occurrence);
+    private static String instructionId(IngestionSessionEntity session, IngestionStep step, int occurrence) {
+        return IngestionSaga.instructionId(session, step, occurrence);
     }
 
     private static String stepId(IngestionSessionEntity session, IngestionStep step, int occurrence,
@@ -434,7 +434,7 @@ class RecordStepReplyComponentTest {
     private IngestionSessionEntity running(IngestionStep step, int occurrence, int attempt) {
         IngestionSessionEntity session = session();
         session.beginStep(stepId(session, step, occurrence, attempt), step, attempt,
-                commandId(session, step, occurrence), NOW, NOW.plusSeconds(300));
+                instructionId(session, step, occurrence), NOW, NOW.plusSeconds(300));
         return session;
     }
 
@@ -449,7 +449,7 @@ class RecordStepReplyComponentTest {
         }
         session.recordGroups(groups, NOW);
         session.beginStep(stepId(session, IngestionStep.RESOLVE, 2, 1), IngestionStep.RESOLVE, 1,
-                commandId(session, IngestionStep.RESOLVE, 2), NOW, NOW.plusSeconds(300));
+                instructionId(session, IngestionStep.RESOLVE, 2), NOW, NOW.plusSeconds(300));
         return session;
     }
 
@@ -501,10 +501,10 @@ class RecordStepReplyComponentTest {
     /** Keeps the commands instead of sending them. */
     private static final class Dispatched implements StepDispatcher {
 
-        private final List<StepCommand> commands = new ArrayList<>();
+        private final List<SagaInstruction> commands = new ArrayList<>();
 
         @Override
-        public void dispatch(StepCommand command) {
+        public void dispatch(SagaInstruction command) {
             commands.add(command);
         }
 
@@ -513,7 +513,7 @@ class RecordStepReplyComponentTest {
             return "recording";
         }
 
-        List<StepCommand> commands() {
+        List<SagaInstruction> commands() {
             return List.copyOf(commands);
         }
     }

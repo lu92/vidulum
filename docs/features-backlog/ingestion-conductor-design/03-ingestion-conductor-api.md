@@ -37,9 +37,9 @@ modułowy. Więc:
 
 ```java
 /** Każda komenda kroku. Trzy pola są mechanizmem idempotencji i odzysku, nie metadanymi. */
-public interface StepCommand extends IntegrationEvent {
+public interface SagaInstruction extends IntegrationEvent {
     String sessionId();      // klucz partycji - kolejność per sesja
-    String commandId();      // ponowienie używa TEGO SAMEGO id
+    String instructionId();      // ponowienie używa TEGO SAMEGO id
     int attempt();
     IngestionStep step();
 }
@@ -55,7 +55,7 @@ public record StepReply(
         String sessionId,
         String stepId,            // identyfikuje WYSTĄPIENIE kroku - RESOLVE jest dwa razy
         IngestionStep step,
-        String commandId,         // po tym conductor odrzuca duplikat
+        String instructionId,         // po tym conductor odrzuca duplikat
         StepStatus status,        // SUCCEEDED | PARTIAL | FAILED | REJECTED
         StepOutcome outcome,      // null dla FAILED/REJECTED
         Failure failure,          // null dla SUCCEEDED/PARTIAL
@@ -93,7 +93,7 @@ public enum BalanceSource { FROM_STATEMENT, DECLARED_BY_OWNER }
 
 ## Kontrakt — komendy i gniazda, krok po kroku
 
-Każdy krok ma ten sam kształt: `record ...Command implements StepCommand` + `interface ...Handler
+Każdy krok ma ten sam kształt: `record ...Command implements SagaInstruction` + `interface ...Handler
 extends ModuleEventHandler` ze stałymi `TOPIC` i `CONTAINER_FACTORY`. Wzorzec jest dokładnie ten z
 `TradeConfirmedHandler` w `vidulum-trading-api`.
 
@@ -101,14 +101,14 @@ extends ModuleEventHandler` ze stałymi `TOPIC` i `CONTAINER_FACTORY`. Wzorzec j
 public interface ValidateRowsHandler extends ModuleEventHandler {
     String TOPIC = "ingestion.cmd.validate";
     String CONTAINER_FACTORY = "ingestionValidateContainerFactory";
-    void onValidateRows(ValidateRowsCommand command);
+    void onValidateRows(ValidateRows command);
 }
 
-public record ValidateRowsCommand(
-        String sessionId, String commandId, int attempt,
+public record ValidateRows(
+        String sessionId, String instructionId, int attempt,
         CashFlowId cashFlowId, UserId owner,
         int chunkIndex, int chunkCount,          // jedyna komenda dzielona na części
-        List<CanonicalRow> rows) implements StepCommand { }
+        List<CanonicalRow> rows) implements SagaInstruction { }
 
 public record RowsValidated(
         int total, int valid, int duplicate, int rejected,
@@ -190,7 +190,7 @@ Wzorzec istnieje: `TransactionCategorizationApiContractTest` i `CashFlowSkeleton
 
 | test | given → then |
 |---|---|
-| `everyStepCommandIsARecordImplementingStepCommand` | refleksja po pakiecie komend → każda klasa jest `record`, implementuje `StepCommand` i `IntegrationEvent` |
+| `everySagaInstructionIsARecordImplementingSagaInstruction` | refleksja po pakiecie komend → każda klasa jest `record`, implementuje `SagaInstruction` i `IntegrationEvent` |
 | `everyStepHasExactlyOneHandlerInterface` | dla każdej stałej `IngestionStep` istnieje dokładnie jeden interfejs `*Handler extends ModuleEventHandler` |
 | `everyHandlerDeclaresTopicAndContainerFactory` | refleksja → obie stałe istnieją, są `String`, niepuste |
 | `topicsAreUniqueAcrossHandlers` | zbiór wszystkich `TOPIC` → brak duplikatów (dwa kroki na jednym topicu = worker czyta cudze komendy) |

@@ -7,6 +7,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.reflections.Reflections;
 import org.reflections.scanners.Scanners;
 
+import com.multi.vidulum.ingestion_conductor.api.saga.SagaInstruction;
 import com.multi.vidulum.shared.ddd.event.IntegrationEvent;
 import com.multi.vidulum.shared.module.ModuleEventHandler;
 
@@ -39,8 +40,8 @@ class StepProtocolContractTest {
     private static final Reflections REFLECTIONS =
             new Reflections(PACKAGE, Scanners.SubTypes, Scanners.TypesAnnotated);
 
-    private static Set<Class<? extends StepCommand>> commands() {
-        return REFLECTIONS.getSubTypesOf(StepCommand.class);
+    private static Set<Class<? extends SagaInstruction>> commands() {
+        return REFLECTIONS.getSubTypesOf(SagaInstruction.class);
     }
 
     private static Set<Class<? extends ModuleEventHandler>> handlers() {
@@ -48,7 +49,7 @@ class StepProtocolContractTest {
     }
 
     @Test
-    void everyStepCommandIsARecordImplementingStepCommand() {
+    void everySagaInstructionIsARecordImplementingSagaInstruction() {
         assertThat(commands()).isNotEmpty();
         assertThat(commands()).allSatisfy(command -> {
             assertThat(command.isRecord())
@@ -132,7 +133,7 @@ class StepProtocolContractTest {
             assertThat(components)
                     .withFailMessage("%s is missing one of the idempotency fields: %s",
                             command.getSimpleName(), components)
-                    .contains("sessionId", "commandId", "attempt");
+                    .contains("sessionId", "instructionId", "attempt");
         });
     }
 
@@ -156,10 +157,10 @@ class StepProtocolContractTest {
     private static IngestionStep declaredStepOf(Class<?> handler) {
         for (Method method : handler.getDeclaredMethods()) {
             if (method.getParameterCount() == 1
-                    && StepCommand.class.isAssignableFrom(method.getParameterTypes()[0])) {
+                    && SagaInstruction.class.isAssignableFrom(method.getParameterTypes()[0])) {
                 @SuppressWarnings("unchecked")
-                Class<? extends StepCommand> commandType =
-                        (Class<? extends StepCommand>) method.getParameterTypes()[0];
+                Class<? extends SagaInstruction> commandType =
+                        (Class<? extends SagaInstruction>) method.getParameterTypes()[0];
                 return stepOf(commandType);
             }
         }
@@ -167,7 +168,7 @@ class StepProtocolContractTest {
     }
 
     /** Reads {@code step()} off a throwaway instance - the only way a record can declare it. */
-    private static IngestionStep stepOf(Class<? extends StepCommand> commandType) {
+    private static IngestionStep stepOf(Class<? extends SagaInstruction> commandType) {
         try {
             var constructor = commandType.getDeclaredConstructors()[0];
             Object[] args = new Object[constructor.getParameterCount()];
@@ -176,7 +177,7 @@ class StepProtocolContractTest {
                 args[i] = defaultFor(types[i]);
             }
             constructor.setAccessible(true);
-            return ((StepCommand) constructor.newInstance(args)).step();
+            return ((SagaInstruction) constructor.newInstance(args)).step();
         } catch (ReflectiveOperationException e) {
             throw new AssertionError("cannot read step() off " + commandType.getSimpleName(), e);
         }

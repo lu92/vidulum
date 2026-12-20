@@ -13,7 +13,7 @@ import com.multi.vidulum.ingestion_canonical.CanonicalColumns;
 import com.multi.vidulum.ingestion_conductor.api.IngestionStep;
 import com.multi.vidulum.ingestion_conductor.api.SessionId;
 import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
-import com.multi.vidulum.ingestion_conductor.api.command.ValidateRowsCommand;
+import com.multi.vidulum.ingestion_conductor.api.saga.validate_rows.ValidateRows;
 import com.multi.vidulum.ingestion_conductor.domain.AutonomyPolicy;
 import com.multi.vidulum.ingestion_conductor.domain.Fingerprint;
 import com.multi.vidulum.ingestion_conductor.domain.IngestionPhase;
@@ -80,7 +80,7 @@ class StartIngestionComponentTest {
         assertThat(session.getPolicy()).isEqualTo(AutonomyPolicy.recommended());
 
         assertThat(dispatcher.dispatched()).singleElement()
-                .isInstanceOfSatisfying(ValidateRowsCommand.class, validate -> {
+                .isInstanceOfSatisfying(ValidateRows.class, validate -> {
                     assertThat(validate.rows()).hasSize(3);
                     assertThat(validate.cashFlowId()).isEqualTo(CASH_FLOW);
                     assertThat(validate.owner()).isEqualTo(OWNER);
@@ -99,7 +99,7 @@ class StartIngestionComponentTest {
             assertThat(step.finishedAt()).isNull();
             assertThat(step.deadline()).isEqualTo(NOW.plus(IngestionSaga.DEFAULT_STEP_TIMEOUT));
         });
-        assertThat(session.isCurrentCommand(dispatcher.dispatched().getFirst().commandId())).isTrue();
+        assertThat(session.isCurrentInstruction(dispatcher.dispatched().getFirst().instructionId())).isTrue();
     }
 
     @Test
@@ -212,7 +212,7 @@ class StartIngestionComponentTest {
         IngestionSessionEntity session = repository.findById(sessionId).orElseThrow();
         assertThat(session.getCounters().total()).isZero();
         assertThat(dispatcher.dispatched()).singleElement()
-                .isInstanceOfSatisfying(ValidateRowsCommand.class, validate ->
+                .isInstanceOfSatisfying(ValidateRows.class, validate ->
                         assertThat(validate.rows()).isEmpty());
     }
 
@@ -244,7 +244,7 @@ class StartIngestionComponentTest {
         handler.handle(command(csv(3)));
 
         assertThat(dispatcher.dispatched()).singleElement()
-                .isInstanceOfSatisfying(ValidateRowsCommand.class, validate ->
+                .isInstanceOfSatisfying(ValidateRows.class, validate ->
                         assertThat(validate.ownedAccounts())
                                 .withFailMessage("a Kafka listener holds no security context, so it "
                                         + "could not ask for these itself")

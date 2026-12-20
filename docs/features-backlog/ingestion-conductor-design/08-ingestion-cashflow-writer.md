@@ -24,25 +24,25 @@ Brak `-data-mongodb` w tym pomie jest zdaniem o module: **ten moduł niczego nie
 
 ```java
 // 1. implements ProvisionCategoriesHandler
-void onProvisionCategories(ProvisionCategoriesCommand command);
+void onProvisionCategories(ProvisionCategories command);
 //    plan.validated() → createCategory(name, parent, type, isImport=true) po kolei
 //    CategoryAlreadyExistsException → existed[], NIE błąd
 //    jakikolwiek inny wyjątek → StepReply(FAILED) i import się NIE ZACZYNA
 
 // 2. implements ImportRowsHandler
-void onImportRows(ImportRowsCommand command);
+void onImportRows(ImportRows command);
 //    rowsOf(sessionId, VALID, strona) → importHistorical(...) per wiersz
 //    co `progressEvery` wierszy: StepReply(PARTIAL, ImportProgress)
 //    finalnie: RowsImported(pairs, failed) — SUCCEEDED gdy failed puste, inaczej PARTIAL
 
 // 3. implements ConfirmBalanceHandler
-void onConfirmBalance(ConfirmBalanceCommand command);
+void onConfirmBalance(ConfirmBalance command);
 //    cashFlowApi.confirmBalance(cashFlowId, asOf, declaredBalance, createAdjustment)
 //    porównanie robi CASHFLOW (CashFlow.calculateCurrentBalance), nie ten moduł
 //    wyrównanie powstaje TYLKO gdy createAdjustment == true
 
 // 4. implements CompensateImportHandler
-void onCompensateImport(CompensateImportCommand command);
+void onCompensateImport(CompensateImport command);
 //    skeletonOf().isInSetup() ? rollbackImport(cashFlowId, deleteCategories) : REJECTED(ATTESTED)
 ```
 
@@ -97,7 +97,7 @@ jak mówi komentarz w obecnym handlerze.
 | `shouldContinueAfterSingleRowFailure` | atrapa rzuca na wierszu 100 → pozostałe 380 zaimportowane, `failed.size()==1` z `bankTransactionId` i powodem |
 | `shouldReplyPartialWhenAnyRowFailed` | `failed` niepuste → status `PARTIAL`, nie `SUCCEEDED` |
 | `shouldReplyRejectedWhenCashFlowRefusesWholeImport` | atrapa rzuca `ImportNotAllowedInClosedModeException` → `REJECTED(retryable=false)`, zero dalszych prób |
-| `shouldReturnTheSameIdsOnRetry` | ponowienie z tym samym `commandId`, atrapa idempotentna po `bankTransactionId` → te same `pairs`, `failed` puste |
+| `shouldReturnTheSameIdsOnRetry` | ponowienie z tym samym `instructionId`, atrapa idempotentna po `bankTransactionId` → te same `pairs`, `failed` puste |
 | `shouldPageWithoutLosingOrDuplicatingRows` | 381 wierszy, strona 100 → 381 unikalnych `rowId` w `pairs` |
 
 ### C. `CONFIRM_BALANCE` — component

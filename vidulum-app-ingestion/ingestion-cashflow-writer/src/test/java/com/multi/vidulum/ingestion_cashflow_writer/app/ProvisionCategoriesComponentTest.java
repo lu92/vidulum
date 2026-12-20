@@ -12,7 +12,7 @@ import com.multi.vidulum.ingestion_conductor.api.CategoriesProvisioned;
 import com.multi.vidulum.ingestion_conductor.api.IngestionStep;
 import com.multi.vidulum.ingestion_conductor.api.StepReply;
 import com.multi.vidulum.ingestion_conductor.api.StepStatus;
-import com.multi.vidulum.ingestion_conductor.api.command.ProvisionCategoriesCommand;
+import com.multi.vidulum.ingestion_conductor.api.saga.provision_categories.ProvisionCategories;
 import com.multi.vidulum.ingestion_conductor.api.value.CategoryPlan;
 import com.multi.vidulum.ingestion_conductor.api.value.TypedCategory;
 import java.time.Clock;
@@ -180,10 +180,10 @@ class ProvisionCategoriesComponentTest {
     /** The reply has to be recognisable as this attempt's, or the conductor ignores it as stale. */
     @Test
     void shouldCarryTheStepIdTheConductorExpects() {
-        StepReply reply = service.provision(new ProvisionCategoriesCommand("ING-7f3a9c21",
+        StepReply reply = service.provision(new ProvisionCategories("ING-7f3a9c21",
                 "ING-7f3a9c21:PROVISION_CATEGORIES:1", 2, CASH_FLOW, CategoryPlan.empty()));
 
-        assertThat(reply.commandId()).isEqualTo("ING-7f3a9c21:PROVISION_CATEGORIES:1");
+        assertThat(reply.instructionId()).isEqualTo("ING-7f3a9c21:PROVISION_CATEGORIES:1");
         assertThat(reply.stepId()).isEqualTo("ING-7f3a9c21:PROVISION_CATEGORIES:1#2");
         assertThat(reply.step()).isEqualTo(IngestionStep.PROVISION_CATEGORIES);
         assertThat(reply.occurredAt()).isEqualTo(NOW);
@@ -204,8 +204,8 @@ class ProvisionCategoriesComponentTest {
                         new TypedCategory(transfer, Type.OUTFLOW)));
     }
 
-    private static ProvisionCategoriesCommand command(CategoryPlan plan) {
-        return new ProvisionCategoriesCommand("ING-7f3a9c21",
+    private static ProvisionCategories command(CategoryPlan plan) {
+        return new ProvisionCategories("ING-7f3a9c21",
                 "ING-7f3a9c21:PROVISION_CATEGORIES:1", 1, CASH_FLOW, plan);
     }
 

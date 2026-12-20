@@ -1,7 +1,7 @@
 package com.multi.vidulum.ingestion_conductor.infrastructure;
 
 import com.multi.vidulum.ingestion_conductor.api.StepReply;
-import com.multi.vidulum.ingestion_conductor.api.handler.StepReplyHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.StepReplyHandler;
 import com.multi.vidulum.ingestion_conductor.app.commands.record_step_reply.RecordStepReplyCommand;
 import com.multi.vidulum.ingestion_conductor.app.commands.record_step_reply.RecordStepReplyCommandHandler;
 import lombok.RequiredArgsConstructor;

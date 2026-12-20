@@ -80,7 +80,7 @@ jak w `vidulum-risk` i `vidulum-quotation`.
 ## 4. Granica, która NIE trzyma: klasyfikacja a dane grupowe
 
 **To jest główny wynik badania.** W dokumencie nadrzędnym (§20, §21) napisałem: „dane wierszowe
-podróżują referencją, dane grupowe wartością", i że `ClassifyGroupsCommand` nosi **29 grup, nie 402
+podróżują referencją, dane grupowe wartością", i że `ClassifyGroups` nosi **29 grup, nie 402
 wiersze**. Przyłożenie tego do istniejącego kontraktu F66 pokazuje, że tak nie można:
 
 ```java
@@ -164,7 +164,7 @@ Rozkład po nowych granicach:
   forecast range (start: %s)"). Okno importu to reguła cashflow i **nie wolno jej kopiować do
   protokołu ingestion**.
 - **`skeleton.owner()` w stagingu jest zbędne.** Conductor zna ownera z JWT i tak, i wysyła go w
-  `ValidateRowsCommand`. Dwa wywołania znikają, a `OwnedAccountRegistry` przestaje zależeć od
+  `ValidateRows`. Dwa wywołania znikają, a `OwnedAccountRegistry` przestaje zależeć od
   skeletonu.
 - **`cashflow-writer` potrzebuje `isInSetup`/`isClosed`** — jedno pytanie przed kompensacją. To jest
   powód, dla którego nie nasłuchuje `HistoricalImportAttestedEvent`: jedno synchroniczne pytanie do

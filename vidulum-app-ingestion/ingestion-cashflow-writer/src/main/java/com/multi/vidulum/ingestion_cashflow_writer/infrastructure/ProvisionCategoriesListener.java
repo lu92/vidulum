@@ -2,8 +2,8 @@ package com.multi.vidulum.ingestion_cashflow_writer.infrastructure;
 
 import com.multi.vidulum.ingestion_cashflow_writer.app.ProvisionCategoriesService;
 import com.multi.vidulum.ingestion_conductor.api.StepReplyPublisher;
-import com.multi.vidulum.ingestion_conductor.api.command.ProvisionCategoriesCommand;
-import com.multi.vidulum.ingestion_conductor.api.handler.ProvisionCategoriesHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.provision_categories.ProvisionCategories;
+import com.multi.vidulum.ingestion_conductor.api.saga.provision_categories.ProvisionCategoriesHandler;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -31,7 +31,7 @@ public class ProvisionCategoriesListener implements ProvisionCategoriesHandler {
     @Override
     @KafkaListener(topics = TOPIC, containerFactory = CONTAINER_FACTORY,
             groupId = "ingestion-cashflow-writer")
-    public void onProvisionCategories(ProvisionCategoriesCommand command) {
+    public void onProvisionCategories(ProvisionCategories command) {
         log.debug("provisioning {} categories for session {}",
                 command.plan() == null ? 0 : command.plan().size(), command.sessionId());
         replies.publish(service.provision(command));

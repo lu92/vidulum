@@ -44,8 +44,8 @@ import java.util.Optional;
  *   <li><b>{@code EXPIRED} is assigned</b> by {@link #expire}, not faked by Mongo deleting the
  *       document. The TTL only removes sessions already in a terminal phase, after the rollback
  *       window - an expiry in the middle of a decision is a policy being applied, not a disappearance.
- *   <li>{@code steps[].commandId} and {@code replyId} are at once the idempotency and the basis of
- *       recovery: a step with no reply past its deadline is resumable, and a reply for a commandId
+ *   <li>{@code steps[].instructionId} and {@code replyId} are at once the idempotency and the basis of
+ *       recovery: a step with no reply past its deadline is resumable, and a reply for a instructionId
  *       that is no longer current is ignored.
  * </ul>
  *
@@ -170,9 +170,9 @@ public class IngestionSessionEntity {
     }
 
     /** Records a step as started. A retry is a new record, not an overwrite of the old attempt. */
-    public StepRecord beginStep(String stepId, IngestionStep step, int attempt, String commandId,
+    public StepRecord beginStep(String stepId, IngestionStep step, int attempt, String instructionId,
                                 Instant now, Instant deadline) {
-        StepRecord record = StepRecord.started(stepId, step, attempt, commandId, now, deadline);
+        StepRecord record = StepRecord.started(stepId, step, attempt, instructionId, now, deadline);
         steps.add(record);
         this.lastModifiedAt = now;
         return record;
@@ -199,8 +199,8 @@ public class IngestionSessionEntity {
     }
 
     /** Whether a reply belongs to the step that is actually running. */
-    public boolean isCurrentCommand(String commandId) {
-        return currentStep().map(step -> step.commandId().equals(commandId)).orElse(false);
+    public boolean isCurrentInstruction(String instructionId) {
+        return currentStep().map(step -> step.instructionId().equals(instructionId)).orElse(false);
     }
 
     /**
@@ -210,9 +210,9 @@ public class IngestionSessionEntity {
      * alone cannot tell attempt two's answer from attempt three's. A late answer to a superseded
      * attempt has to be harmless.
      */
-    public boolean isCurrentReply(String stepId, String commandId) {
+    public boolean isCurrentReply(String stepId, String instructionId) {
         return currentStep()
-                .map(step -> step.stepId().equals(stepId) && step.commandId().equals(commandId))
+                .map(step -> step.stepId().equals(stepId) && step.instructionId().equals(instructionId))
                 .orElse(false);
     }
 

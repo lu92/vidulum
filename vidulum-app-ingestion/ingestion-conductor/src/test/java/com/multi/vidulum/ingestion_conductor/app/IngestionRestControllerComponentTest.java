@@ -15,7 +15,7 @@ import com.multi.vidulum.ingestion_canonical.CanonicalColumns;
 import com.multi.vidulum.ingestion_conductor.api.IngestionStep;
 import com.multi.vidulum.ingestion_conductor.api.SessionId;
 import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
-import com.multi.vidulum.ingestion_conductor.api.StepCommand;
+import com.multi.vidulum.ingestion_conductor.api.saga.SagaInstruction;
 import com.multi.vidulum.ingestion_conductor.app.commands.start_ingestion.CashFlowClosedForImportException;
 import com.multi.vidulum.ingestion_conductor.app.commands.start_ingestion.IngestionAlreadyActiveException;
 import com.multi.vidulum.ingestion_conductor.app.commands.start_ingestion.StartIngestionCommandHandler;
@@ -318,10 +318,10 @@ class IngestionRestControllerComponentTest {
 
     private static final class RecordingDispatcher implements StepDispatcher {
 
-        private final List<StepCommand> commands = new ArrayList<>();
+        private final List<SagaInstruction> commands = new ArrayList<>();
 
         @Override
-        public void dispatch(StepCommand command) {
+        public void dispatch(SagaInstruction command) {
             commands.add(command);
         }
 
