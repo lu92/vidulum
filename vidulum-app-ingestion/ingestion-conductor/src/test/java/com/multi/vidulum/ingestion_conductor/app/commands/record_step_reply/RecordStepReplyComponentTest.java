@@ -27,6 +27,7 @@ import com.multi.vidulum.ingestion_conductor.api.value.ImportedPair;
 import com.multi.vidulum.ingestion_conductor.api.value.Resolution;
 import com.multi.vidulum.ingestion_conductor.api.value.ResolutionSource;
 import com.multi.vidulum.ingestion_conductor.api.value.TypedCategory;
+import com.multi.vidulum.ingestion_conductor.domain.Fingerprint;
 import com.multi.vidulum.ingestion_conductor.domain.AutonomyPolicy;
 import com.multi.vidulum.ingestion_conductor.domain.Compensations;
 import com.multi.vidulum.ingestion_conductor.domain.GroupRecord;
@@ -481,7 +482,8 @@ class RecordStepReplyComponentTest {
         }
 
         @Override
-        public Optional<IngestionSessionEntity> findBySha256(CashFlowId cashFlowId, String sha256) {
+        public Optional<IngestionSessionEntity> findBySha256(CashFlowId cashFlowId,
+                                                            Fingerprint canonicalCsvFingerprint) {
             return Optional.empty();
         }
 

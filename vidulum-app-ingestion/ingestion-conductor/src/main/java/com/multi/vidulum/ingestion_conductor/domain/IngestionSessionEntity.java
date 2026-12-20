@@ -145,6 +145,11 @@ public class IngestionSessionEntity {
         return SessionId.of(sessionId);
     }
 
+    /** The file this session was started from, typed - the text stays at the storage layer. */
+    public Fingerprint canonicalCsvFingerprint() {
+        return Fingerprint.fromStored(canonicalCsvSha256);
+    }
+
     public boolean isTerminal() {
         return phase != null && phase.isTerminal();
     }

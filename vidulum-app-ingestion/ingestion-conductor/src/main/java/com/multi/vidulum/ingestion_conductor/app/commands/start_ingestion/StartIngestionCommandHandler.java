@@ -1,11 +1,11 @@
 package com.multi.vidulum.ingestion_conductor.app.commands.start_ingestion;
 
 import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
-import com.multi.vidulum.cashflow.api.error.CashFlowNotFoundException;
 import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
 import com.multi.vidulum.ingestion_canonical.CanonicalRow;
 import com.multi.vidulum.ingestion_conductor.api.SessionId;
 import com.multi.vidulum.ingestion_conductor.domain.AutonomyPolicy;
+import com.multi.vidulum.ingestion_conductor.domain.Fingerprint;
 import com.multi.vidulum.ingestion_conductor.domain.DomainIngestionSessionRepository;
 import com.multi.vidulum.ingestion_conductor.domain.IngestionPhase;
 import com.multi.vidulum.ingestion_conductor.domain.IngestionSessionEntity;
@@ -21,11 +21,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 
@@ -72,22 +69,23 @@ public class StartIngestionCommandHandler implements CommandHandler<StartIngesti
     public SessionId handle(StartIngestionCommand command) {
         Instant now = clock.instant();
 
-        if (!cashFlowApi.exists(command.cashFlowId())) {
-            throw new CashFlowNotFoundException(command.cashFlowId());
-        }
+        // One call answers both questions: the contract documents that skeletonOf throws
+        // CashFlowNotFoundException when there is no such cash flow, and both of its transports do.
+        // Asking exists() first would be a second call - over HTTP, a second request - for data this
+        // one already brings back.
         CashFlowSkeletonView skeleton = cashFlowApi.skeletonOf(command.cashFlowId());
         if (skeleton.isClosed()) {
             throw new CashFlowClosedForImportException(command.cashFlowId());
         }
 
-        String sha256 = sha256Of(command.csv());
+        Fingerprint canonicalCsvFingerprint = Fingerprint.of(command.csv());
 
         Optional<IngestionSessionEntity> sameFile =
-                repository.findBySha256(command.cashFlowId(), sha256);
+                repository.findBySha256(command.cashFlowId(), canonicalCsvFingerprint);
         if (sameFile.isPresent()) {
             IngestionSessionEntity existing = sameFile.get();
-            log.debug("the same file was already uploaded for {} - returning session {}",
-                    command.cashFlowId().id(), existing.getSessionId());
+            log.debug("file {} was already uploaded for {} - returning session {}",
+                    canonicalCsvFingerprint.shortened(), command.cashFlowId().id(), existing.getSessionId());
             return existing.id();
         }
 
@@ -104,14 +102,15 @@ public class StartIngestionCommandHandler implements CommandHandler<StartIngesti
         // this is the only point in an ingestion where somebody does. The answer travels in the
         // command, so no worker has to ask a caller-scoped contract from a background thread.
         List<String> owned = ownedAccounts.of(command.owner());
-        IngestionSessionEntity session = newSession(command, sha256, parsed, now);
+        IngestionSessionEntity session = newSession(command, canonicalCsvFingerprint, parsed, now);
         repository.save(session);
 
         dispatchFirstStep(session, parsed.rows(), owned, now);
         return session.id();
     }
 
-    private IngestionSessionEntity newSession(StartIngestionCommand command, String sha256,
+    private IngestionSessionEntity newSession(StartIngestionCommand command,
+                                              Fingerprint canonicalCsvFingerprint,
                                               ParseResult parsed, Instant now) {
         return IngestionSessionEntity.builder()
                 .sessionId(sessionIds.next().value())
@@ -119,7 +118,7 @@ public class StartIngestionCommandHandler implements CommandHandler<StartIngesti
                 .ownerId(command.owner().getId())
                 .transformationId(command.transformationId())
                 .originalFileName(command.fileName())
-                .canonicalCsvSha256(sha256)
+                .canonicalCsvSha256(canonicalCsvFingerprint.value())
                 .phase(IngestionPhase.PARSED)
                 .policy(command.policy() == null ? AutonomyPolicy.recommended() : command.policy())
                 .createdAt(now)
@@ -150,14 +149,5 @@ public class StartIngestionCommandHandler implements CommandHandler<StartIngesti
                 now, saga.deadlineFor(now));
         repository.save(session);
         dispatcher.dispatch(dispatch.command());
-    }
-
-    /** The content key the idempotent start rests on. */
-    static String sha256Of(byte[] content) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is required by every JVM", e);
-        }
     }
 }

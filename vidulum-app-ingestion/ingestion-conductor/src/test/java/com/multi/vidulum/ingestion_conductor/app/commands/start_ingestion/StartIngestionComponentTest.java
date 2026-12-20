@@ -14,6 +14,7 @@ import com.multi.vidulum.ingestion_conductor.api.IngestionStep;
 import com.multi.vidulum.ingestion_conductor.api.SessionId;
 import com.multi.vidulum.ingestion_conductor.api.command.ValidateRowsCommand;
 import com.multi.vidulum.ingestion_conductor.domain.AutonomyPolicy;
+import com.multi.vidulum.ingestion_conductor.domain.Fingerprint;
 import com.multi.vidulum.ingestion_conductor.domain.IngestionPhase;
 import com.multi.vidulum.ingestion_conductor.domain.IngestionSessionEntity;
 import com.multi.vidulum.ingestion_conductor.saga.IngestionSaga;
@@ -249,11 +250,14 @@ class StartIngestionComponentTest {
                                 .isEqualTo(OWNED_ACCOUNTS));
     }
 
-    /** Two files differing by one byte are two sessions, which is what makes the hash worth taking. */
+    /** Two files differing by one byte are two sessions, which is what makes the fingerprint worth taking. */
     @Test
     void shouldTreatADifferentFileAsADifferentSession() {
-        assertThat(StartIngestionCommandHandler.sha256Of(csv(3)))
-                .isNotEqualTo(StartIngestionCommandHandler.sha256Of(csv(4)));
+        assertThat(Fingerprint.of(csv(3)))
+                .isNotEqualTo(Fingerprint.of(csv(4)));
+        assertThat(Fingerprint.of(csv(3)).value())
+                .withFailMessage("a SHA-256 digest is 64 hex characters")
+                .hasSize(64);
     }
 
     // ————————————————————————————————————————————————————— fixtures
@@ -288,16 +292,28 @@ class StartIngestionComponentTest {
             this.phase = phase;
         }
 
+        /** Throws when the cash flow is absent, exactly as both real transports do. */
         @Override
         public CashFlowSkeletonView skeletonOf(CashFlowId cashFlowId) {
+            if (!exists) {
+                throw new CashFlowNotFoundException(cashFlowId);
+            }
             return new CashFlowSkeletonView(cashFlowId, OWNER, phase, YearMonth.of(2026, 1),
                     YearMonth.of(2023, 1), new BankAccountId("PL61109010140000071219812874"),
                     Currency.of("PLN"), List.of(), List.of());
         }
 
+        /**
+         * Refused rather than answered.
+         *
+         * <p>The conductor stopped calling this: {@code skeletonOf} already throws for an absent cash
+         * flow, so asking first was a second call for data the first one brings back. A double that
+         * throws here is what keeps that from creeping back.
+         */
         @Override
         public boolean exists(CashFlowId cashFlowId) {
-            return exists;
+            throw new UnsupportedOperationException(
+                    "skeletonOf answers this too - see StartIngestionCommandHandler");
         }
 
         /**

@@ -23,6 +23,7 @@ import com.multi.vidulum.ingestion_conductor.api.value.Resolution;
 import com.multi.vidulum.ingestion_conductor.api.value.ResolutionSource;
 import com.multi.vidulum.ingestion_conductor.app.commands.record_step_reply.RecordStepReplyCommand;
 import com.multi.vidulum.ingestion_conductor.app.commands.record_step_reply.RecordStepReplyCommandHandler;
+import com.multi.vidulum.ingestion_conductor.domain.Fingerprint;
 import com.multi.vidulum.ingestion_conductor.domain.AutonomyPolicy;
 import com.multi.vidulum.ingestion_conductor.domain.DomainIngestionSessionRepository;
 import com.multi.vidulum.ingestion_conductor.domain.IngestionPhase;
@@ -300,7 +301,8 @@ class SagaLoopClosesTest {
         }
 
         @Override
-        public Optional<IngestionSessionEntity> findBySha256(CashFlowId cashFlowId, String sha256) {
+        public Optional<IngestionSessionEntity> findBySha256(CashFlowId cashFlowId,
+                                                            Fingerprint canonicalCsvFingerprint) {
             return Optional.empty();
         }
 

@@ -20,6 +20,7 @@ import com.multi.vidulum.ingestion_conductor.app.commands.start_ingestion.Ingest
 import com.multi.vidulum.ingestion_conductor.app.commands.start_ingestion.StartIngestionCommandHandler;
 import com.multi.vidulum.ingestion_conductor.app.queries.GetIngestionSessionQueryHandler;
 import com.multi.vidulum.ingestion_conductor.app.queries.ListIngestionSessionsQueryHandler;
+import com.multi.vidulum.ingestion_conductor.domain.Fingerprint;
 import com.multi.vidulum.ingestion_conductor.domain.AutonomyPolicy;
 import com.multi.vidulum.ingestion_conductor.domain.DomainIngestionSessionRepository;
 import com.multi.vidulum.ingestion_conductor.domain.IngestionPhase;
@@ -361,9 +362,10 @@ class IngestionRestControllerComponentTest {
         }
 
         @Override
-        public Optional<IngestionSessionEntity> findBySha256(CashFlowId cashFlowId, String sha256) {
+        public Optional<IngestionSessionEntity> findBySha256(CashFlowId cashFlowId,
+                                                            Fingerprint canonicalCsvFingerprint) {
             return sessions.values().stream()
-                    .filter(session -> sha256.equals(session.getCanonicalCsvSha256()))
+                    .filter(session -> canonicalCsvFingerprint.value().equals(session.getCanonicalCsvSha256()))
                     .findFirst();
         }
 
@@ -383,16 +385,28 @@ class IngestionRestControllerComponentTest {
             this.phase = phase;
         }
 
+        /** Throws when the cash flow is absent, exactly as both real transports do. */
         @Override
         public CashFlowSkeletonView skeletonOf(CashFlowId cashFlowId) {
+            if (!exists) {
+                throw new CashFlowNotFoundException(cashFlowId);
+            }
             return new CashFlowSkeletonView(cashFlowId, ALICE, phase, YearMonth.of(2026, 1),
                     YearMonth.of(2023, 1), new BankAccountId("PL61109010140000071219812874"),
                     Currency.of("PLN"), List.of(), List.of());
         }
 
+        /**
+         * Refused rather than answered.
+         *
+         * <p>The conductor stopped calling this: {@code skeletonOf} already throws for an absent cash
+         * flow, so asking first was a second call for data the first one brings back. A double that
+         * throws here is what keeps that from creeping back.
+         */
         @Override
         public boolean exists(CashFlowId cashFlowId) {
-            return exists;
+            throw new UnsupportedOperationException(
+                    "skeletonOf answers this too - see StartIngestionCommandHandler");
         }
 
         @Override

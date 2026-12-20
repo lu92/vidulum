@@ -35,7 +35,8 @@ public interface DomainIngestionSessionRepository {
     Optional<IngestionSessionEntity> findActiveFor(CashFlowId cashFlowId);
 
     /** The session already started from these exact bytes, if any - idempotent start. */
-    Optional<IngestionSessionEntity> findBySha256(CashFlowId cashFlowId, String canonicalCsvSha256);
+    Optional<IngestionSessionEntity> findBySha256(CashFlowId cashFlowId,
+                                                 Fingerprint canonicalCsvFingerprint);
 
     /**
      * Sessions in a non-terminal phase whose current step has gone past its deadline.
