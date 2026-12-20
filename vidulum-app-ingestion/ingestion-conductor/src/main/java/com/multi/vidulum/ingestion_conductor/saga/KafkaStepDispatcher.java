@@ -20,9 +20,9 @@ import org.springframework.kafka.core.KafkaTemplate;
 import java.util.Map;
 
 /**
- * Publishes the command to the step's topic.
+ * Publishes the instruction to the step's topic.
  *
- * <p><b>Keyed by {@code sessionId}</b>, which is what keeps one session's commands in order: a
+ * <p><b>Keyed by {@code sessionId}</b>, which is what keeps one session's instructions in order: a
  * partition preserves order within itself, and two sessions have no ordering between them to preserve.
  *
  * <p>The topic comes from the handler interface's {@code TOPIC} constant, so there is <b>no topic
@@ -62,14 +62,14 @@ public class KafkaStepDispatcher implements StepDispatcher {
     }
 
     @Override
-    public void dispatch(SagaInstruction command) {
-        String topic = TOPICS.get(command.step());
+    public void dispatch(SagaInstruction instruction) {
+        String topic = TOPICS.get(instruction.step());
         if (topic == null) {
-            throw new IllegalStateException("no topic for " + command.step()
+            throw new IllegalStateException("no topic for " + instruction.step()
                     + " - PARSE runs in process and the other twelve are mapped above");
         }
-        log.debug("publishing {} to {} for session {}", command.step(), topic, command.sessionId());
-        kafkaTemplate.send(topic, command.sessionId(), command);
+        log.debug("publishing {} to {} for session {}", instruction.step(), topic, instruction.sessionId());
+        kafkaTemplate.send(topic, instruction.sessionId(), instruction);
     }
 
     @Override

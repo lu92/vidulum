@@ -53,7 +53,7 @@ class ProvisionCategoriesComponentTest {
 
     @Test
     void shouldCreateParentsBeforeChildren() {
-        StepReply reply = service.provision(command(CategoryPlan.empty()
+        StepReply reply = service.provision(instruction(CategoryPlan.empty()
                 .plus(ROZRYWKA, null, Type.OUTFLOW)
                 .plus(SUBSKRYPCJE, ROZRYWKA, Type.OUTFLOW)));
 
@@ -67,7 +67,7 @@ class ProvisionCategoriesComponentTest {
     /** Nothing is created at all - a plan that cannot be carried out should cost nothing. */
     @Test
     void shouldRefusePlanWithChildBeforeParent() {
-        StepReply reply = service.provision(command(CategoryPlan.empty()
+        StepReply reply = service.provision(instruction(CategoryPlan.empty()
                 .plus(SUBSKRYPCJE, ROZRYWKA, Type.OUTFLOW)
                 .plus(ROZRYWKA, null, Type.OUTFLOW)));
 
@@ -83,7 +83,7 @@ class ProvisionCategoriesComponentTest {
 
     @Test
     void shouldPassIsImportTrue() {
-        service.provision(command(CategoryPlan.empty().plus(ROZRYWKA, null, Type.OUTFLOW)));
+        service.provision(instruction(CategoryPlan.empty().plus(ROZRYWKA, null, Type.OUTFLOW)));
 
         assertThat(cashFlowApi.importFlags)
                 .withFailMessage("the flag is an argument, not something baked into a URL")
@@ -96,7 +96,7 @@ class ProvisionCategoriesComponentTest {
         cashFlowApi.alreadyExisting.add("Subskrypcje");
         cashFlowApi.alreadyExisting.add("Transport");
 
-        StepReply reply = service.provision(command(CategoryPlan.empty()
+        StepReply reply = service.provision(instruction(CategoryPlan.empty()
                 .plus(ROZRYWKA, null, Type.OUTFLOW)
                 .plus(SUBSKRYPCJE, ROZRYWKA, Type.OUTFLOW)
                 .plus(new CategoryName("Transport"), null, Type.OUTFLOW)));
@@ -114,7 +114,7 @@ class ProvisionCategoriesComponentTest {
     void shouldFailWhenCategoryCreationBreaksForAnyOtherReason() {
         cashFlowApi.breakOn = "Subskrypcje";
 
-        StepReply reply = service.provision(command(CategoryPlan.empty()
+        StepReply reply = service.provision(instruction(CategoryPlan.empty()
                 .plus(ROZRYWKA, null, Type.OUTFLOW)
                 .plus(SUBSKRYPCJE, ROZRYWKA, Type.OUTFLOW)));
 
@@ -132,7 +132,7 @@ class ProvisionCategoriesComponentTest {
     void shouldNotSwallowFailureAndContinue() {
         cashFlowApi.breakOn = "Rozrywka";
 
-        service.provision(command(CategoryPlan.empty()
+        service.provision(instruction(CategoryPlan.empty()
                 .plus(ROZRYWKA, null, Type.OUTFLOW)
                 .plus(new CategoryName("Transport"), null, Type.OUTFLOW)
                 .plus(new CategoryName("Jedzenie"), null, Type.OUTFLOW)));
@@ -147,7 +147,7 @@ class ProvisionCategoriesComponentTest {
     void shouldReportCreatedNamesForCompensation() {
         cashFlowApi.breakOn = "Jedzenie";
 
-        StepReply reply = service.provision(command(CategoryPlan.empty()
+        StepReply reply = service.provision(instruction(CategoryPlan.empty()
                 .plus(ROZRYWKA, null, Type.OUTFLOW)
                 .plus(new CategoryName("Transport"), null, Type.OUTFLOW)
                 .plus(new CategoryName("Jedzenie"), null, Type.OUTFLOW)));
@@ -162,7 +162,7 @@ class ProvisionCategoriesComponentTest {
 
     @Test
     void shouldSucceedOnEmptyPlan() {
-        StepReply reply = service.provision(command(CategoryPlan.empty()));
+        StepReply reply = service.provision(instruction(CategoryPlan.empty()));
 
         assertThat(reply.status()).isEqualTo(StepStatus.SUCCEEDED);
         assertThat(cashFlowApi.attempted).isEmpty();
@@ -174,7 +174,7 @@ class ProvisionCategoriesComponentTest {
 
     @Test
     void shouldSucceedOnANullPlan() {
-        assertThat(service.provision(command(null)).status()).isEqualTo(StepStatus.SUCCEEDED);
+        assertThat(service.provision(instruction(null)).status()).isEqualTo(StepStatus.SUCCEEDED);
     }
 
     /** The reply has to be recognisable as this attempt's, or the conductor ignores it as stale. */
@@ -193,7 +193,7 @@ class ProvisionCategoriesComponentTest {
     void shouldKeepBothDirectionsOfOneName() {
         CategoryName transfer = new CategoryName("Transfer");
 
-        StepReply reply = service.provision(command(CategoryPlan.empty()
+        StepReply reply = service.provision(instruction(CategoryPlan.empty()
                 .plus(transfer, null, Type.INFLOW)
                 .plus(transfer, null, Type.OUTFLOW)));
 
@@ -204,7 +204,7 @@ class ProvisionCategoriesComponentTest {
                         new TypedCategory(transfer, Type.OUTFLOW)));
     }
 
-    private static ProvisionCategories command(CategoryPlan plan) {
+    private static ProvisionCategories instruction(CategoryPlan plan) {
         return new ProvisionCategories("ING-7f3a9c21",
                 "ING-7f3a9c21:PROVISION_CATEGORIES:1", 1, CASH_FLOW, plan);
     }

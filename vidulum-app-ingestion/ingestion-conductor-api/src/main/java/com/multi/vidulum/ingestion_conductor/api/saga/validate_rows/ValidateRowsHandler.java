@@ -1,6 +1,6 @@
 package com.multi.vidulum.ingestion_conductor.api.saga.validate_rows;
 
-import com.multi.vidulum.shared.module.ModuleEventHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.SagaInstructionHandler;
 
 /**
  * The socket staging plugs into.
@@ -9,10 +9,10 @@ import com.multi.vidulum.shared.module.ModuleEventHandler;
  * rather than strings repeated in a worker. The consumer group is deliberately absent: each worker
  * names its own after itself, which is what makes consumer lag readable per module.
  */
-public interface ValidateRowsHandler extends ModuleEventHandler {
+public interface ValidateRowsHandler extends SagaInstructionHandler {
 
     String TOPIC = "ingestion.cmd.validate";
     String CONTAINER_FACTORY = "ingestionValidateContainerFactory";
 
-    void onValidateRows(ValidateRows command);
+    void onValidateRows(ValidateRows instruction);
 }

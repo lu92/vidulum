@@ -65,7 +65,7 @@ import java.util.Optional;
  *   <dt><b>worker</b></dt>
  *   <dd>One of the four modules that do the actual work - {@code ingestion-staging},
  *       {@code -classification}, {@code -category-resolution}, {@code -cashflow-writer}. The saga never
- *       names one: it produces a {@link SagaInstruction}, and whichever module implements that command's
+ *       names one: it produces a {@link SagaInstruction}, and whichever module implements that instruction's
  *       socket answers it. That is what makes a worker replaceable.</dd>
  *
  *   <dt><b>step</b></dt>
@@ -73,17 +73,17 @@ import java.util.Optional;
  *       deciding which step comes next.</dd>
  *
  *   <dt><b>step reply</b></dt>
- *   <dd>A worker's answer to one command - {@link StepReply}. One envelope for all thirteen steps,
+ *   <dd>A worker's answer to one instruction - {@link StepReply}. One envelope for all thirteen steps,
  *       because what the conductor does with an answer is the same whichever step produced it.</dd>
  *
  *   <dt><b>occurrence</b></dt>
  *   <dd>Which <i>time</i> a step is being run on purpose. Only RESOLVE has two: the free ladder, then
- *       the ladder again with the model's suggestions. Two occurrences are two different commands, not
+ *       the ladder again with the model's suggestions. Two occurrences are two different instructions, not
  *       a retry of one.</dd>
  *
  *   <dt><b>attempt</b></dt>
- *   <dd>Which <i>try</i> of one occurrence. A timeout gives attempt two of the same command - same
- *       command id, new step id.</dd>
+ *   <dd>Which <i>try</i> of one occurrence. A timeout gives attempt two of the same instruction - same
+ *       instruction id, new step id.</dd>
  *
  *   <dt><b>stale reply</b></dt>
  *   <dd>An answer that arrives after the attempt it belongs to has been superseded, or a second copy of
@@ -109,7 +109,7 @@ import java.util.Optional;
  * stepId    = {sessionId}:{step}:{occurrence}#{attempt} new for each attempt
  * </pre>
  *
- * A retry reuses the command id, which is what lets a worker recognise a repeat; each attempt still
+ * A retry reuses the instruction id, which is what lets a worker recognise a repeat; each attempt still
  * gets its own record, which is what lets a stale reply be told apart from a current one.
  */
 public final class IngestionSaga {
@@ -141,8 +141,8 @@ public final class IngestionSaga {
      * The first step, once the bytes have become rows.
      *
      * <p><b>Takes the rows, unlike the two-argument signature in the design.</b> VALIDATE is the one
-     * command that carries row data - everything after it travels by reference - so a {@code start}
-     * that could not see the rows could not build the only command it exists to build. Parsing itself
+     * instruction that carries row data - everything after it travels by reference - so a {@code start}
+     * that could not see the rows could not build the only instruction it exists to build. Parsing itself
      * happens in the caller: {@code ingestion-intake} is a leaf with no Spring, so the conductor calls
      * it in process rather than paying a broker round trip for a pure function.
      */
@@ -222,16 +222,16 @@ public final class IngestionSaga {
         return new Ignore("no step is running; reply for " + reply.step() + " is late");
     }
 
-    /** A duplicate, or an answer to a command from earlier in the process. */
+    /** A duplicate, or an answer to a instruction from earlier in the process. */
     private static Ignore aReplyToSomeOtherCommand(StepRecord running, StepReply reply) {
         return new Ignore("reply carries instructionId " + reply.instructionId()
                 + " but " + running.instructionId() + " is running - duplicate or stale");
     }
 
     /**
-     * The same command, an earlier try.
+     * The same instruction, an earlier try.
      *
-     * <p>The command id is identical across retries by design, so <b>only the step id</b> can tell
+     * <p>The instruction id is identical across retries by design, so <b>only the step id</b> can tell
      * attempt two's answer from attempt three's.
      */
     private static Ignore aSupersededAttempt(StepRecord running, StepReply reply) {
@@ -295,9 +295,9 @@ public final class IngestionSaga {
     }
 
     /**
-     * The same command again, one attempt later.
+     * The same instruction again, one attempt later.
      *
-     * <p><b>The same command id</b>, which is what lets the worker recognise a repeat - only the
+     * <p><b>The same instruction id</b>, which is what lets the worker recognise a repeat - only the
      * attempt and the step id change. Two steps cannot be rebuilt from the session alone, and
      * {@link #rebuildableFromTheSession} says which.
      */
@@ -430,7 +430,7 @@ public final class IngestionSaga {
                 : new Finish(terminalPhaseOf(session));
     }
 
-    // ——————————————————————————————————————————————————— building the commands
+    // ——————————————————————————————————————————————————— building the instructions
 
     /**
      * The next step's first attempt.
@@ -443,9 +443,9 @@ public final class IngestionSaga {
     }
 
     /**
-     * Every command that can be rebuilt from the session alone.
+     * Every instruction that can be rebuilt from the session alone.
      *
-     * <p><b>One place, used by both the forward path and the retry.</b> It used to be two: each command
+     * <p><b>One place, used by both the forward path and the retry.</b> It used to be two: each instruction
      * was constructed once in {@code afterSuccess} with attempt 1 and again in {@code retry} with the
      * next attempt, differing in nothing else - and two places building one object is the shape of
      * defect this codebase already has a rule about.
@@ -502,9 +502,9 @@ public final class IngestionSaga {
     }
 
     /**
-     * Whether a step's command can be rebuilt without the data that produced it.
+     * Whether a step's instruction can be rebuilt without the data that produced it.
      *
-     * <p>VALIDATE carries the 402 rows and LEARN the owner's answers. PARSE has no command at all -
+     * <p>VALIDATE carries the 402 rows and LEARN the owner's answers. PARSE has no instruction at all -
      * intake is a leaf the conductor calls in process.
      */
     private static boolean rebuildableFromTheSession(IngestionStep step) {
@@ -593,7 +593,7 @@ public final class IngestionSaga {
         return step == IngestionStep.RESOLVE ? passOf(session) : 1;
     }
 
-    /** One of RESOLVE's two occurrences - the pass number is part of the command id, not a retry. */
+    /** One of RESOLVE's two occurrences - the pass number is part of the instruction id, not a retry. */
     private static NextAction dispatchResolve(IngestionSessionEntity session, int pass,
                                               List<Suggestion> suggestions) {
         return new Dispatch(resolveCommand(session, instructionId(session, IngestionStep.RESOLVE, pass),

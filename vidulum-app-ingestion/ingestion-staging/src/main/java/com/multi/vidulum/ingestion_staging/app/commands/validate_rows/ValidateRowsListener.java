@@ -22,8 +22,8 @@ public class ValidateRowsListener implements ValidateRowsHandler {
     @Override
     @KafkaListener(topics = TOPIC, containerFactory = CONTAINER_FACTORY,
             groupId = "ingestion-staging")
-    public void onValidateRows(ValidateRows command) {
-        log.debug("validating {} rows of session {}", command.rows().size(), command.sessionId());
-        replies.publish(service.validate(command));
+    public void onValidateRows(ValidateRows instruction) {
+        log.debug("validating {} rows of session {}", instruction.rows().size(), instruction.sessionId());
+        replies.publish(service.validate(instruction));
     }
 }

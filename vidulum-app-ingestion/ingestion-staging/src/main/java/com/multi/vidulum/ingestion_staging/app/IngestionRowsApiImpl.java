@@ -21,7 +21,7 @@ import java.util.List;
  * <p>Reading only, because there is no writing method to implement: the contract has none, and that
  * absence is what keeps the one allowed edge between workers from growing into writing somebody else's
  * collection. Writing happens through {@code DomainIngestionRowRepository}, which only this module has,
- * and only in answer to a saga command.
+ * and only in answer to a saga instruction.
  */
 @Component
 @RequiredArgsConstructor

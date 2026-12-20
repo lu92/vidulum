@@ -53,15 +53,15 @@ public class ProvisionCategoriesService {
      * @return the reply to send - succeeded with what was created, or failed naming the category that
      *         would not be created
      */
-    public StepReply provision(ProvisionCategories command) {
-        CategoryPlan plan = command.plan() == null ? CategoryPlan.empty() : command.plan();
+    public StepReply provision(ProvisionCategories instruction) {
+        CategoryPlan plan = instruction.plan() == null ? CategoryPlan.empty() : instruction.plan();
 
         try {
             plan.validated();
         } catch (BusinessException invalidOrder) {
             // Before anything is created, which is the point: a plan that cannot be carried out should
             // cost nothing rather than half a category tree.
-            return failed(command, invalidOrder.getErrorCode(), invalidOrder.getMessage());
+            return failed(instruction, invalidOrder.getErrorCode(), invalidOrder.getMessage());
         }
 
         List<TypedCategory> created = new ArrayList<>();
@@ -69,20 +69,20 @@ public class ProvisionCategoriesService {
 
         for (CategoryPlanEntry entry : plan.entries()) {
             try {
-                cashFlowApi.createCategory(command.cashFlowId(), entry.name(), entry.parent(),
+                cashFlowApi.createCategory(instruction.cashFlowId(), entry.name(), entry.parent(),
                         entry.type(), true);
                 created.add(new TypedCategory(entry.name(), entry.type()));
             } catch (CategoryAlreadyExistsException alreadyThere) {
                 log.debug("category '{}' was already in cash flow {} - using it",
-                        entry.name().name(), command.cashFlowId().id());
+                        entry.name().name(), instruction.cashFlowId().id());
                 existed.add(new TypedCategory(entry.name(), entry.type()));
             } catch (RuntimeException broke) {
                 // Stop here. Carrying on is what turns one failure into N, and what makes the import
                 // start against a category tree it cannot use.
                 log.warn("category '{}' could not be created for cash flow {}: {}",
-                        entry.name().name(), command.cashFlowId().id(), broke.getMessage());
-                return new StepReply(command.sessionId(),
-                        stepIdOf(command), IngestionStep.PROVISION_CATEGORIES, command.instructionId(),
+                        entry.name().name(), instruction.cashFlowId().id(), broke.getMessage());
+                return new StepReply(instruction.sessionId(),
+                        stepIdOf(instruction), IngestionStep.PROVISION_CATEGORIES, instruction.instructionId(),
                         com.multi.vidulum.ingestion_conductor.api.StepStatus.FAILED, null,
                         new Failure(errorCodeOf(broke),
                                 "category '" + entry.name().name() + "' could not be created: "
@@ -92,8 +92,8 @@ public class ProvisionCategoriesService {
             }
         }
 
-        return StepReply.succeeded(command.sessionId(), stepIdOf(command),
-                IngestionStep.PROVISION_CATEGORIES, command.instructionId(),
+        return StepReply.succeeded(instruction.sessionId(), stepIdOf(instruction),
+                IngestionStep.PROVISION_CATEGORIES, instruction.instructionId(),
                 new CategoriesProvisioned(created, existed), clock.instant());
     }
 
@@ -115,9 +115,9 @@ public class ProvisionCategoriesService {
                 : ErrorCode.INGESTION_STEP_FAILED;
     }
 
-    private StepReply failed(ProvisionCategories command, ErrorCode code, String message) {
-        return StepReply.failed(command.sessionId(), stepIdOf(command),
-                IngestionStep.PROVISION_CATEGORIES, command.instructionId(),
+    private StepReply failed(ProvisionCategories instruction, ErrorCode code, String message) {
+        return StepReply.failed(instruction.sessionId(), stepIdOf(instruction),
+                IngestionStep.PROVISION_CATEGORIES, instruction.instructionId(),
                 new Failure(code, message, false, IngestionStep.PROVISION_CATEGORIES),
                 clock.instant());
     }
@@ -125,10 +125,10 @@ public class ProvisionCategoriesService {
     /**
      * The step id a reply has to carry.
      *
-     * <p>Derived the same way the conductor derives it, from the command id and the attempt - a worker
+     * <p>Derived the same way the conductor derives it, from the instruction id and the attempt - a worker
      * that invented one would have its reply ignored as belonging to no current step.
      */
-    private static String stepIdOf(ProvisionCategories command) {
-        return command.instructionId() + "#" + command.attempt();
+    private static String stepIdOf(ProvisionCategories instruction) {
+        return instruction.instructionId() + "#" + instruction.attempt();
     }
 }

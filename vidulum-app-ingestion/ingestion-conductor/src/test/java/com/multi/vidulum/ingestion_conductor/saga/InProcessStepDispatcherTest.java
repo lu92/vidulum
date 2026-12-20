@@ -44,12 +44,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Every command reaches its own socket, and an absent worker fails loudly.
+ * Every instruction reaches its own socket, and an absent worker fails loudly.
  *
  * <p>A dispatch that silently does nothing is the exact shape of defect this design exists to remove -
  * the module it replaces emits six events to a topic with no consumer at all and nobody notices.
  */
-@DisplayName("The local dispatcher routes every command and never swallows one")
+@DisplayName("The local dispatcher routes every instruction and never swallows one")
 class InProcessStepDispatcherTest {
 
     private static final String SESSION = "ING-7f3a9c21";
@@ -59,10 +59,10 @@ class InProcessStepDispatcherTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("everyCommand")
-    void shouldRouteEveryCommandToItsHandler(IngestionStep step, SagaInstruction command) {
+    void shouldRouteEveryCommandToItsHandler(IngestionStep step, SagaInstruction instruction) {
         StepDispatcher dispatcher = dispatcherWithEveryHandler();
 
-        dispatcher.dispatch(command);
+        dispatcher.dispatch(instruction);
 
         assertThat(received)
                 .withFailMessage("%s reached %s", step, received)
@@ -71,7 +71,7 @@ class InProcessStepDispatcherTest {
 
     /**
      * The family is built one module at a time, so a worker that is not on the classpath yet is a
-     * legitimate state - but a command for it must not disappear.
+     * legitimate state - but a instruction for it must not disappear.
      */
     @Test
     void shouldFailLoudlyWhenNoWorkerAnswersTheStep() {
@@ -90,7 +90,7 @@ class InProcessStepDispatcherTest {
         assertThat(dispatcherWithEveryHandler().transport()).isEqualTo("in-process");
     }
 
-    /** Twelve commands, twelve routes - PARSE has neither, because the conductor does it itself. */
+    /** Twelve instructions, twelve routes - PARSE has neither, because the conductor does it itself. */
     @Test
     void shouldCoverEveryDispatchedStep() {
         List<IngestionStep> dispatched = java.util.Arrays.stream(IngestionStep.values())
@@ -127,23 +127,23 @@ class InProcessStepDispatcherTest {
     }
 
     private static org.junit.jupiter.params.provider.Arguments args(IngestionStep step,
-                                                                    SagaInstruction command) {
-        return org.junit.jupiter.params.provider.Arguments.of(step, command);
+                                                                    SagaInstruction instruction) {
+        return org.junit.jupiter.params.provider.Arguments.of(step, instruction);
     }
 
     private StepDispatcher dispatcherWithEveryHandler() {
-        ValidateRowsHandler validate = command -> received.add(IngestionStep.VALIDATE);
-        ResolveCategoriesHandler resolve = command -> received.add(IngestionStep.RESOLVE);
-        ClassifyGroupsHandler classify = command -> received.add(IngestionStep.CLASSIFY);
-        LearnDecisionsHandler learn = command -> received.add(IngestionStep.LEARN);
-        ApplyResolutionHandler apply = command -> received.add(IngestionStep.APPLY_RESOLUTION);
-        ProvisionCategoriesHandler provision = command -> received.add(IngestionStep.PROVISION_CATEGORIES);
-        ImportRowsHandler importRows = command -> received.add(IngestionStep.IMPORT);
-        MarkImportedHandler mark = command -> received.add(IngestionStep.MARK_IMPORTED);
-        ConfirmBalanceHandler confirm = command -> received.add(IngestionStep.CONFIRM_BALANCE);
-        CompensateImportHandler unimport = command -> received.add(IngestionStep.UNIMPORT);
-        ForgetLearnedHandler unlearn = command -> received.add(IngestionStep.UNLEARN);
-        DiscardRowsHandler discard = command -> received.add(IngestionStep.DISCARD_ROWS);
+        ValidateRowsHandler validate = instruction -> received.add(IngestionStep.VALIDATE);
+        ResolveCategoriesHandler resolve = instruction -> received.add(IngestionStep.RESOLVE);
+        ClassifyGroupsHandler classify = instruction -> received.add(IngestionStep.CLASSIFY);
+        LearnDecisionsHandler learn = instruction -> received.add(IngestionStep.LEARN);
+        ApplyResolutionHandler apply = instruction -> received.add(IngestionStep.APPLY_RESOLUTION);
+        ProvisionCategoriesHandler provision = instruction -> received.add(IngestionStep.PROVISION_CATEGORIES);
+        ImportRowsHandler importRows = instruction -> received.add(IngestionStep.IMPORT);
+        MarkImportedHandler mark = instruction -> received.add(IngestionStep.MARK_IMPORTED);
+        ConfirmBalanceHandler confirm = instruction -> received.add(IngestionStep.CONFIRM_BALANCE);
+        CompensateImportHandler unimport = instruction -> received.add(IngestionStep.UNIMPORT);
+        ForgetLearnedHandler unlearn = instruction -> received.add(IngestionStep.UNLEARN);
+        DiscardRowsHandler discard = instruction -> received.add(IngestionStep.DISCARD_ROWS);
 
         return new InProcessStepDispatcher(provider(validate), provider(resolve), provider(classify),
                 provider(learn), provider(apply), provider(provision), provider(importRows),

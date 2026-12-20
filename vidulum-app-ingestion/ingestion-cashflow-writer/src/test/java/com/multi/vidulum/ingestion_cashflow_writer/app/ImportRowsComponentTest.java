@@ -73,7 +73,7 @@ class ImportRowsComponentTest {
     void shouldImportEveryValidRow() {
         rows.give(381);
 
-        StepReply reply = service.importRows(command(100, 50));
+        StepReply reply = service.importRows(instruction(100, 50));
 
         assertThat(cashFlowApi.imported).hasSize(381);
         assertThat(reply.status()).isEqualTo(StepStatus.SUCCEEDED);
@@ -89,7 +89,7 @@ class ImportRowsComponentTest {
     void shouldReadOnlyValidRows() {
         rows.give(381);
 
-        service.importRows(command(100, 50));
+        service.importRows(instruction(100, 50));
 
         assertThat(rows.filtersAsked)
                 .withFailMessage("asking for everything and filtering here would import duplicates")
@@ -102,7 +102,7 @@ class ImportRowsComponentTest {
     void shouldPreserveMoneyScale() {
         rows.giveOne(row("r1", "TXN1", new BigDecimal("1234.50"), "2023-01-13"));
 
-        service.importRows(command(100, 50));
+        service.importRows(instruction(100, 50));
 
         assertThat(cashFlowApi.imported).singleElement().satisfies(change -> {
             assertThat(change.money().getAmount()).isEqualTo(new BigDecimal("1234.50"));
@@ -115,7 +115,7 @@ class ImportRowsComponentTest {
     void shouldSetDueDateToPaidDate() {
         rows.giveOne(row("r1", "TXN1", new BigDecimal("21.99"), "2023-01-13"));
 
-        service.importRows(command(100, 50));
+        service.importRows(instruction(100, 50));
 
         assertThat(cashFlowApi.imported).singleElement().satisfies(change -> {
             assertThat(change.dueDate()).isEqualTo(change.paidDate());
@@ -129,7 +129,7 @@ class ImportRowsComponentTest {
     void shouldPassBankTransactionId() {
         rows.giveOne(row("r1", "FBC0750C18A28987", new BigDecimal("21.99"), "2023-01-13"));
 
-        service.importRows(command(100, 50));
+        service.importRows(instruction(100, 50));
 
         assertThat(cashFlowApi.imported).singleElement()
                 .satisfies(change -> assertThat(change.bankTransactionId())
@@ -140,7 +140,7 @@ class ImportRowsComponentTest {
     void shouldPassSelfTransferFlagAndCategory() {
         rows.giveOne(row("r1", "TXN1", new BigDecimal("500.00"), "2023-01-13").toSelfTransfer());
 
-        service.importRows(command(100, 50));
+        service.importRows(instruction(100, 50));
 
         assertThat(cashFlowApi.imported).singleElement().satisfies(change -> {
             assertThat(change.selfTransfer()).isTrue();
@@ -153,7 +153,7 @@ class ImportRowsComponentTest {
     void shouldReportProgressEveryFiftyRows() {
         rows.give(381);
 
-        service.importRows(command(100, 50));
+        service.importRows(instruction(100, 50));
 
         assertThat(replies.partials).hasSize(7);
         assertThat(replies.partials).allSatisfy(reply ->
@@ -170,7 +170,7 @@ class ImportRowsComponentTest {
         rows.give(381);
         cashFlowApi.breakOnBankTransactionId = "TXN100";
 
-        StepReply reply = service.importRows(command(100, 50));
+        StepReply reply = service.importRows(instruction(100, 50));
 
         assertThat(cashFlowApi.imported).hasSize(380);
         assertThat(reply.outcome()).isInstanceOfSatisfying(RowsImported.class, imported -> {
@@ -187,7 +187,7 @@ class ImportRowsComponentTest {
         rows.give(10);
         cashFlowApi.breakOnBankTransactionId = "TXN3";
 
-        assertThat(service.importRows(command(100, 50)).status()).isEqualTo(StepStatus.PARTIAL);
+        assertThat(service.importRows(instruction(100, 50)).status()).isEqualTo(StepStatus.PARTIAL);
     }
 
     /** A closed cash flow refuses everything, and will refuse again - so nothing is retried. */
@@ -196,7 +196,7 @@ class ImportRowsComponentTest {
         rows.give(381);
         cashFlowApi.refuseEverything = true;
 
-        StepReply reply = service.importRows(command(100, 50));
+        StepReply reply = service.importRows(instruction(100, 50));
 
         assertThat(reply.status()).isEqualTo(StepStatus.REJECTED);
         assertThat(reply.failure().retryable()).isFalse();
@@ -210,9 +210,9 @@ class ImportRowsComponentTest {
     void shouldReturnTheSameIdsOnRetry() {
         rows.give(50);
 
-        StepReply first = service.importRows(command(100, 50));
+        StepReply first = service.importRows(instruction(100, 50));
         cashFlowApi.imported.clear();
-        StepReply second = service.importRows(command(100, 50));
+        StepReply second = service.importRows(instruction(100, 50));
 
         assertThat(idsOf(second)).isEqualTo(idsOf(first));
         assertThat(idsOf(second)).doesNotHaveDuplicates();
@@ -222,7 +222,7 @@ class ImportRowsComponentTest {
     void shouldPageWithoutLosingOrDuplicatingRows() {
         rows.give(381);
 
-        StepReply reply = service.importRows(command(100, 1000));
+        StepReply reply = service.importRows(instruction(100, 1000));
 
         assertThat(rows.pagesAsked)
                 .withFailMessage("381 rows at 100 a page is four full pages and a short one")
@@ -232,7 +232,7 @@ class ImportRowsComponentTest {
 
     @Test
     void shouldSucceedOnAnEmptySession() {
-        StepReply reply = service.importRows(command(100, 50));
+        StepReply reply = service.importRows(instruction(100, 50));
 
         assertThat(reply.status()).isEqualTo(StepStatus.SUCCEEDED);
         assertThat(cashFlowApi.imported).isEmpty();
@@ -256,7 +256,7 @@ class ImportRowsComponentTest {
                 .map(pair -> pair.cashChangeId().id()).toList();
     }
 
-    private static ImportRows command(int batchSize, int progressEvery) {
+    private static ImportRows instruction(int batchSize, int progressEvery) {
         return new ImportRows(SESSION.value(), SESSION.value() + ":IMPORT:1", 1, CASH_FLOW,
                 batchSize, progressEvery);
     }

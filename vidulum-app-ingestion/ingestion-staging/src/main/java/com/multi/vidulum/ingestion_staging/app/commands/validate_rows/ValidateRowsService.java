@@ -46,10 +46,10 @@ import java.util.Map;
  * <b>once for the whole batch</b> and handed to a pure {@link RowValidator}. Asking per row would be
  * the same answers fetched 402 times; the measurement that makes this family worth building is
  * precisely that the number of questions does not grow with the number of rows. The owner's own
- * accounts make a fourth, and they are already in the command - see {@code ValidateRows} for why
+ * accounts make a fourth, and they are already in the instruction - see {@code ValidateRows} for why
  * they could not be asked from here at all.
  *
- * <p>The owner comes from the command, never from the skeleton: the conductor has it from the JWT, and
+ * <p>The owner comes from the instruction, never from the skeleton: the conductor has it from the JWT, and
  * reading it back off the aggregate would be asking cashflow a question we already know the answer to.
  */
 @Slf4j
@@ -69,17 +69,17 @@ public class ValidateRowsService {
     @Value("${vidulum.ingestion.rows.ttl:PT24H}")
     private Duration rowsTtl = Duration.ofHours(24);
 
-    public StepReply validate(ValidateRows command) {
+    public StepReply validate(ValidateRows instruction) {
         Instant now = clock.instant();
         ZonedDateTime nowAt = now.atZone(ZoneOffset.UTC);
 
         try {
-            CashFlowSkeletonView skeleton = cashFlowApi.skeletonOf(command.cashFlowId());
+            CashFlowSkeletonView skeleton = cashFlowApi.skeletonOf(instruction.cashFlowId());
             RowValidator validator = new RowValidator(
                     skeleton.importWindow(),
-                    forecastApi.monthStatusesOf(command.cashFlowId()),
-                    cashFlowApi.alreadyImported(command.cashFlowId()),
-                    command.ownedAccounts(),
+                    forecastApi.monthStatusesOf(instruction.cashFlowId()),
+                    cashFlowApi.alreadyImported(instruction.cashFlowId()),
+                    instruction.ownedAccounts(),
                     skeleton.isOpen());
 
             List<IngestionRowEntity> stored = new ArrayList<>();
@@ -87,15 +87,15 @@ public class ValidateRowsService {
             List<DuplicateRow> duplicates = new ArrayList<>();
             int valid = 0;
 
-            int lineNo = firstLineOf(command);
-            for (CanonicalRow row : command.rows()) {
+            int lineNo = firstLineOf(instruction);
+            for (CanonicalRow row : instruction.rows()) {
                 RowValidator.Verdict verdict = validator.judge(row, nowAt);
-                String rowId = rowIdOf(command, row);
+                String rowId = rowIdOf(instruction, row);
 
                 stored.add(IngestionRowEntity.builder()
                         .rowId(rowId)
-                        .sessionId(command.sessionId())
-                        .cashFlowId(command.cashFlowId().id())
+                        .sessionId(instruction.sessionId())
+                        .cashFlowId(instruction.cashFlowId().id())
                         .lineNo(lineNo)
                         .original(row)
                         .status(verdict.status())
@@ -120,16 +120,16 @@ public class ValidateRowsService {
 
             repository.saveAll(stored);
 
-            return StepReply.succeeded(command.sessionId(), stepIdOf(command), IngestionStep.VALIDATE,
-                    command.instructionId(),
+            return StepReply.succeeded(instruction.sessionId(), stepIdOf(instruction), IngestionStep.VALIDATE,
+                    instruction.instructionId(),
                     new RowsValidated(stored.size(), valid, duplicates.size(), rejected.size(),
                             groupsOf(stored), rejected, duplicates),
                     now);
         } catch (RuntimeException broke) {
             // Nothing swallowed: a failure here is the saga's to act on, not a line in a log.
-            log.warn("validating session {} broke: {}", command.sessionId(), broke.getMessage());
-            return StepReply.failed(command.sessionId(), stepIdOf(command), IngestionStep.VALIDATE,
-                    command.instructionId(),
+            log.warn("validating session {} broke: {}", instruction.sessionId(), broke.getMessage());
+            return StepReply.failed(instruction.sessionId(), stepIdOf(instruction), IngestionStep.VALIDATE,
+                    instruction.instructionId(),
                     new Failure(ErrorCode.INGESTION_STEP_FAILED, broke.getMessage(), true,
                             IngestionStep.VALIDATE),
                     now);
@@ -175,21 +175,21 @@ public class ValidateRowsService {
     /**
      * A stable row id, derived rather than generated.
      *
-     * <p>So that retrying VALIDATE with the same command writes over the same 402 documents instead of
+     * <p>So that retrying VALIDATE with the same instruction writes over the same 402 documents instead of
      * adding 402 more - the import is idempotent by {@code bankTransactionId} and this step has to be
-     * idempotent too, or a redelivered command doubles the statement in the row store.
+     * idempotent too, or a redelivered instruction doubles the statement in the row store.
      */
-    private static String rowIdOf(ValidateRows command, CanonicalRow row) {
-        return command.sessionId() + ":" + row.bankTransactionId();
+    private static String rowIdOf(ValidateRows instruction, CanonicalRow row) {
+        return instruction.sessionId() + ":" + row.bankTransactionId();
     }
 
     /** Line 1 is the header, so the first data row of the first chunk is line 2. */
-    private static int firstLineOf(ValidateRows command) {
-        return 2 + command.chunkIndex() * Math.max(1, command.rows().size());
+    private static int firstLineOf(ValidateRows instruction) {
+        return 2 + instruction.chunkIndex() * Math.max(1, instruction.rows().size());
     }
 
-    private static String stepIdOf(ValidateRows command) {
-        return command.instructionId() + "#" + command.attempt();
+    private static String stepIdOf(ValidateRows instruction) {
+        return instruction.instructionId() + "#" + instruction.attempt();
     }
 
     /** One group being accumulated. */

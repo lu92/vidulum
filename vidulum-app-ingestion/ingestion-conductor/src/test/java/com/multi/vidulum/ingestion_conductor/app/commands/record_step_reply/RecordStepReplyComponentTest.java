@@ -93,7 +93,7 @@ class RecordStepReplyComponentTest {
         assertThat(repository.saveCount())
                 .withFailMessage("a listener that throws here stops consuming for everybody")
                 .isZero();
-        assertThat(dispatcher.commands()).isEmpty();
+        assertThat(dispatcher.instructions()).isEmpty();
     }
 
     @Test
@@ -103,16 +103,16 @@ class RecordStepReplyComponentTest {
                 instructionId(session, IngestionStep.VALIDATE, 1), validated(), SESSION);
 
         handler.handle(new RecordStepReplyCommand(reply));
-        int afterFirst = dispatcher.commands().size();
+        int afterFirst = dispatcher.instructions().size();
         handler.handle(new RecordStepReplyCommand(reply));
 
-        assertThat(dispatcher.commands())
+        assertThat(dispatcher.instructions())
                 .withFailMessage("a redelivered reply must not dispatch the next step twice")
                 .hasSize(afterFirst);
         assertThat(session.getSteps()).hasSize(2);
     }
 
-    /** The command id is the same across retries by design, so only the step id can tell them apart. */
+    /** The instruction id is the same across retries by design, so only the step id can tell them apart. */
     @Test
     void shouldIgnoreAReplyForASupersededAttempt() {
         IngestionSessionEntity session = running(IngestionStep.IMPORT, 1, 2);
@@ -123,7 +123,7 @@ class RecordStepReplyComponentTest {
 
         handler.handle(new RecordStepReplyCommand(fromAttemptOne));
 
-        assertThat(dispatcher.commands()).isEmpty();
+        assertThat(dispatcher.instructions()).isEmpty();
         assertThat(session.currentStep()).hasValueSatisfying(step ->
                 assertThat(step.attempt()).isEqualTo(2));
     }
@@ -141,7 +141,7 @@ class RecordStepReplyComponentTest {
         assertThat(session.getSteps()).hasSize(2);
         assertThat(session.getSteps().getFirst().status()).isEqualTo(StepStatus.SUCCEEDED);
         assertThat(session.getSteps().getFirst().finishedAt()).isEqualTo(NOW);
-        assertThat(dispatcher.commands()).singleElement()
+        assertThat(dispatcher.instructions()).singleElement()
                 .isInstanceOfSatisfying(ResolveCategories.class, resolve ->
                         assertThat(resolve.pass()).isEqualTo(1));
     }
@@ -181,7 +181,7 @@ class RecordStepReplyComponentTest {
         assertThat(session.getSteps().getFirst().finishedAt())
                 .withFailMessage("progress is not an ending")
                 .isNull();
-        assertThat(dispatcher.commands()).isEmpty();
+        assertThat(dispatcher.instructions()).isEmpty();
     }
 
     @Test
@@ -197,7 +197,7 @@ class RecordStepReplyComponentTest {
                 SESSION)));
 
         assertThat(session.getCompensations().createdCategoryNames()).containsExactly("Rozrywka");
-        assertThat(dispatcher.commands()).singleElement().isInstanceOf(ImportRows.class);
+        assertThat(dispatcher.instructions()).singleElement().isInstanceOf(ImportRows.class);
     }
 
     @Test
@@ -292,10 +292,10 @@ class RecordStepReplyComponentTest {
 
         assertThat(session.getFailure()).isEqualTo(cause);
         assertThat(session.getPhase()).isEqualTo(IngestionPhase.FAILED);
-        assertThat(dispatcher.commands())
+        assertThat(dispatcher.instructions())
                 .withFailMessage("the chain is sent one at a time, so only the first goes now")
                 .hasSize(1);
-        assertThat(dispatcher.commands().getFirst().step()).isEqualTo(IngestionStep.UNIMPORT);
+        assertThat(dispatcher.instructions().getFirst().step()).isEqualTo(IngestionStep.UNIMPORT);
     }
 
     @Test
@@ -309,7 +309,7 @@ class RecordStepReplyComponentTest {
 
         assertThat(session.getPhase()).isEqualTo(IngestionPhase.FAILED);
         assertThat(session.getFailure().retryable()).isFalse();
-        assertThat(dispatcher.commands()).isEmpty();
+        assertThat(dispatcher.instructions()).isEmpty();
     }
 
     /**
@@ -334,9 +334,9 @@ class RecordStepReplyComponentTest {
                 .containsExactly(1, 2, 3);
         assertThat(session.getSteps()).allSatisfy(step ->
                 assertThat(step.instructionId())
-                        .withFailMessage("a retry reuses the command id - that is what makes it one")
+                        .withFailMessage("a retry reuses the instruction id - that is what makes it one")
                         .isEqualTo(instructionId(session, IngestionStep.IMPORT, 1)));
-        assertThat(dispatcher.commands()).hasSize(IngestionSaga.DEFAULT_MAX_ATTEMPTS - 1);
+        assertThat(dispatcher.instructions()).hasSize(IngestionSaga.DEFAULT_MAX_ATTEMPTS - 1);
     }
 
     // ————————————————————————————————————————————————————— asking
@@ -364,7 +364,7 @@ class RecordStepReplyComponentTest {
                 .withFailMessage("the three groups nobody was asked about are settled, provisionally")
                 .hasSize(3)
                 .allSatisfy(group -> assertThat(group.resolution().provisional()).isTrue());
-        assertThat(dispatcher.commands()).isEmpty();
+        assertThat(dispatcher.instructions()).isEmpty();
     }
 
     // ————————————————————————————————————————————————————— fixtures
@@ -498,14 +498,14 @@ class RecordStepReplyComponentTest {
         }
     }
 
-    /** Keeps the commands instead of sending them. */
+    /** Keeps the instructions instead of sending them. */
     private static final class Dispatched implements StepDispatcher {
 
-        private final List<SagaInstruction> commands = new ArrayList<>();
+        private final List<SagaInstruction> instructions = new ArrayList<>();
 
         @Override
-        public void dispatch(SagaInstruction command) {
-            commands.add(command);
+        public void dispatch(SagaInstruction instruction) {
+            instructions.add(instruction);
         }
 
         @Override
@@ -513,8 +513,8 @@ class RecordStepReplyComponentTest {
             return "recording";
         }
 
-        List<SagaInstruction> commands() {
-            return List.copyOf(commands);
+        List<SagaInstruction> instructions() {
+            return List.copyOf(instructions);
         }
     }
 }

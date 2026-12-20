@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * Ask the model about the groups nothing free could settle.
  *
- * <p><b>The one command that carries keys rather than the data, and it was measured rather than
+ * <p><b>The one instruction that carries keys rather than the data, and it was measured rather than
  * assumed.</b> The categorization contract takes transactions and the engine groups them itself by
  * its own {@code effectiveMerchant()}; sending synthetic group representatives would make that
  * grouping a no-op and report {@code transactionCount == 1} in every suggestion - fields filled with

@@ -145,10 +145,10 @@ class IngestionRestControllerComponentTest {
         assertThat(started.phase())
                 .withFailMessage("PARSED, not IMPORTED - the answer comes before the import")
                 .isEqualTo(IngestionPhase.PARSED);
-        assertThat(dispatcher.commands)
+        assertThat(dispatcher.instructions)
                 .withFailMessage("the first step is on its way, not finished")
                 .hasSize(1);
-        assertThat(dispatcher.commands.getFirst().step()).isEqualTo(IngestionStep.VALIDATE);
+        assertThat(dispatcher.instructions.getFirst().step()).isEqualTo(IngestionStep.VALIDATE);
     }
 
     @Test
@@ -318,11 +318,11 @@ class IngestionRestControllerComponentTest {
 
     private static final class RecordingDispatcher implements StepDispatcher {
 
-        private final List<SagaInstruction> commands = new ArrayList<>();
+        private final List<SagaInstruction> instructions = new ArrayList<>();
 
         @Override
-        public void dispatch(SagaInstruction command) {
-            commands.add(command);
+        public void dispatch(SagaInstruction instruction) {
+            instructions.add(instruction);
         }
 
         @Override

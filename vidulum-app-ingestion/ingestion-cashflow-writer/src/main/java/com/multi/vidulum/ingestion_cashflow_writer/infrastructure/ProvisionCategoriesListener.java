@@ -31,9 +31,9 @@ public class ProvisionCategoriesListener implements ProvisionCategoriesHandler {
     @Override
     @KafkaListener(topics = TOPIC, containerFactory = CONTAINER_FACTORY,
             groupId = "ingestion-cashflow-writer")
-    public void onProvisionCategories(ProvisionCategories command) {
+    public void onProvisionCategories(ProvisionCategories instruction) {
         log.debug("provisioning {} categories for session {}",
-                command.plan() == null ? 0 : command.plan().size(), command.sessionId());
-        replies.publish(service.provision(command));
+                instruction.plan() == null ? 0 : instruction.plan().size(), instruction.sessionId());
+        replies.publish(service.provision(instruction));
     }
 }

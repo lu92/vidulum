@@ -76,7 +76,7 @@ class ValidateRowsComponentTest {
 
     @Test
     void shouldStoreEveryRowWithItsVerdictAndGroup() {
-        StepReply reply = service.validate(command(rows(10)));
+        StepReply reply = service.validate(instruction(rows(10)));
 
         assertThat(reply.status()).isEqualTo(StepStatus.SUCCEEDED);
         assertThat(repository.rows).hasSize(10);
@@ -100,7 +100,7 @@ class ValidateRowsComponentTest {
      */
     @Test
     void shouldAskTheOutsideWorldThreeQuestionsForAnyNumberOfRows() {
-        service.validate(command(rows(402)));
+        service.validate(instruction(rows(402)));
 
         assertThat(cashFlowApi.skeletonCalls).isEqualTo(1);
         assertThat(cashFlowApi.alreadyImportedCalls).isEqualTo(1);
@@ -111,10 +111,10 @@ class ValidateRowsComponentTest {
                 .isEqualTo(3);
     }
 
-    /** The owner is in the command; reading it off the aggregate asks cashflow what we already know. */
+    /** The owner is in the instruction; reading it off the aggregate asks cashflow what we already know. */
     @Test
     void shouldTakeTheOwnerFromTheCommandNotTheSkeleton() {
-        service.validate(command(rows(5)));
+        service.validate(instruction(rows(5)));
 
         assertThat(cashFlowApi.ownerRead)
                 .withFailMessage("the conductor has the owner from the JWT")
@@ -127,7 +127,7 @@ class ValidateRowsComponentTest {
         List<CanonicalRow> mixed = new ArrayList<>(rows(5));
         mixed.add(row("TXN99", "2022-01-01"));
 
-        StepReply reply = service.validate(command(mixed));
+        StepReply reply = service.validate(instruction(mixed));
 
         assertThat(reply.outcome()).isInstanceOfSatisfying(RowsValidated.class, validated -> {
             assertThat(validated.total()).isEqualTo(6);
@@ -146,7 +146,7 @@ class ValidateRowsComponentTest {
 
     @Test
     void shouldSumGroupSharesToOne() {
-        StepReply reply = service.validate(command(variedRows()));
+        StepReply reply = service.validate(instruction(variedRows()));
 
         assertThat(reply.outcome()).isInstanceOfSatisfying(RowsValidated.class, validated -> {
             assertThat(validated.groups()).hasSizeGreaterThan(1);
@@ -165,7 +165,7 @@ class ValidateRowsComponentTest {
         List<CanonicalRow> mixed = new ArrayList<>(rows(3));
         mixed.add(row("TXN99", "2022-01-01"));
 
-        StepReply reply = service.validate(command(mixed));
+        StepReply reply = service.validate(instruction(mixed));
 
         assertThat(reply.outcome()).isInstanceOfSatisfying(RowsValidated.class, validated -> {
             int counted = validated.groups().stream().mapToInt(GroupSummary::rowCount).sum();
@@ -177,18 +177,18 @@ class ValidateRowsComponentTest {
 
     @Test
     void shouldCapSamplesAtThree() {
-        StepReply reply = service.validate(command(rows(34)));
+        StepReply reply = service.validate(instruction(rows(34)));
 
         assertThat(reply.outcome()).isInstanceOfSatisfying(RowsValidated.class, validated ->
                 assertThat(validated.groups()).allSatisfy(group ->
                         assertThat(group.samples()).hasSizeLessThanOrEqualTo(3)));
     }
 
-    /** A redelivered command must rewrite the same documents, not add another 402. */
+    /** A redelivered instruction must rewrite the same documents, not add another 402. */
     @Test
     void shouldBeIdempotentOnRetry() {
-        service.validate(command(rows(10)));
-        service.validate(command(rows(10)));
+        service.validate(instruction(rows(10)));
+        service.validate(instruction(rows(10)));
 
         assertThat(repository.rows)
                 .withFailMessage("row ids are derived from the session and the bank's own id")
@@ -199,7 +199,7 @@ class ValidateRowsComponentTest {
     void shouldReplyFailedWhenTheOutsideWorldBreaks() {
         cashFlowApi.breakOnSkeleton = true;
 
-        StepReply reply = service.validate(command(rows(5)));
+        StepReply reply = service.validate(instruction(rows(5)));
 
         assertThat(reply.status()).isEqualTo(StepStatus.FAILED);
         assertThat(reply.failure().retryable())
@@ -212,7 +212,7 @@ class ValidateRowsComponentTest {
 
     @Test
     void shouldAcceptAStatementWithNoRows() {
-        StepReply reply = service.validate(command(List.of()));
+        StepReply reply = service.validate(instruction(List.of()));
 
         assertThat(reply.status()).isEqualTo(StepStatus.SUCCEEDED);
         assertThat(reply.outcome()).isInstanceOfSatisfying(RowsValidated.class, validated -> {
@@ -232,7 +232,7 @@ class ValidateRowsComponentTest {
 
     // ————————————————————————————————————————————————————— fixtures
 
-    private static ValidateRows command(List<CanonicalRow> rows) {
+    private static ValidateRows instruction(List<CanonicalRow> rows) {
         return new ValidateRows(SESSION.value(), SESSION.value() + ":VALIDATE:1", 1,
                 CASH_FLOW, UserId.of("U10000001"), null, null,
                 OwnedAccounts.of(List.of("PL61109010140000071219812874")), 0, 1, rows);

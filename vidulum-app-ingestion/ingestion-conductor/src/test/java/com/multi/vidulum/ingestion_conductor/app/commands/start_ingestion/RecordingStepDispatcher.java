@@ -6,14 +6,14 @@ import com.multi.vidulum.ingestion_conductor.saga.StepDispatcher;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Keeps what it was asked to send, so a test can read the commands instead of a broker. */
+/** Keeps what it was asked to send, so a test can read the instructions instead of a broker. */
 class RecordingStepDispatcher implements StepDispatcher {
 
     private final List<SagaInstruction> dispatched = new ArrayList<>();
 
     @Override
-    public void dispatch(SagaInstruction command) {
-        dispatched.add(command);
+    public void dispatch(SagaInstruction instruction) {
+        dispatched.add(instruction);
     }
 
     @Override

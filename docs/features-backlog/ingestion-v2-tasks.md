@@ -2501,6 +2501,52 @@ potrzebuje ich przez `GET /rows`, czyli przez S11.
 więc endpointy nie istnieją w uruchomionym procesie. To jest **T11**, które S5 właśnie odblokowało — i
 od tego momentu jest to ostatnia rzecz dzieląca ten kod od pierwszego prawdziwego wgrania pliku.
 
+### 2026-12-20 — saga dostaje własne słowo (refaktor nazw, bez nowego zadania)
+
+Rodzina zielona: **1037 testów, 17 s** (`clean test -f vidulum-app-ingestion/pom.xml`). Żadne
+zadanie nie zmieniło statusu — to porządkowanie nazw w tym, co już stoi.
+
+**`StepCommand` → `SagaInstruction`, a dwanaście rekordów straciło sufiks `Command`.** Powód jest
+policzalny: `Command` z `shared.cqrs` jest w **181 plikach**, więc typ `StepCommand` stojący obok
+`RecordStepReplyCommand` kazał czytelnikowi rozróżniać dwie zupełnie różne mechaniki po przedrostku.
+Teraz gramatyka niesie to, co musiałby nieść sufiks: `ValidateRows → RowsValidated`,
+`ProvisionCategories → CategoriesProvisioned`, `ConfirmBalance → BalanceConfirmed`.
+
+Rozpoznanie u innych (zapisane w `00-index.md`) pokazało, że **nikt nie rozwiązał tego sufiksem, bo
+nikt nie miał dwóch `Command`-ów naraz**: Eventuate Tram nie ma CQRS-owego `Command`, MassTransit
+odpowiada „maszyna stanów ma tylko zdarzenia", a Temporal zmienił słownik i mówi *activities*. To
+ostatnie podejście zostało wzięte: zmienić słowo, nie kwalifikować kolizję.
+
+**Pakiety: polecenie mieszka razem ze swoim gniazdem.** `api/saga/validate_rows/` trzyma
+`ValidateRows` i `ValidateRowsHandler` — ten sam układ co `cashflow/app/commands/<use case>/`.
+Wcześniej dwanaście poleceń leżało w jednym `api/command/`, a dwanaście gniazd w `api/handler/`, więc
+żeby zobaczyć jeden krok, trzeba było otworzyć dwa katalogi.
+
+**`SagaInstructionHandler` — marker gniazd, bez ani jednej metody.** Dwanaście gniazd rozszerzało goły
+`ModuleEventHandler`, czyli ten sam marker co `TradeConfirmedHandler` w tradingu — więc „do czego saga
+wysyła pracę" nie dało się zapytać inaczej niż przez nazwę pakietu. Dwie rzeczy, które to naprawiło:
+
+- **`StepReplyHandler` go celowo nie nosi.** Dwanaście gniazd to workerzy przyjmujący polecenia, a
+  tamto jeden conductor przyjmujący odpowiedzi — **strzałka leci w drugą stronę**. Jeden marker nad
+  obojgiem zatarłby kierunek, czyli jedyną rzecz, którą marker miał tu powiedzieć.
+- **Test kontraktowy pytał nieprecyzyjnie i od razu to pokazał.** `handlers()` zbierało podtypy
+  `ModuleEventHandler` i złapało sam marker, przez co trzy asercje upadły na „SagaInstructionHandler
+  nie deklaruje TOPIC". Poprawka nie polegała na dopisaniu wyjątku z nazwą: gniazdo to typ, który
+  **ma co odpowiadać**, więc filtr brzmi `getDeclaredMethods().length > 0`. Marker nie deklaruje
+  metody — to właśnie czyni go markerem.
+
+Doszedł `everyInstructionSocketCarriesTheSagaMarkerAndTheReplySocketDoesNot` (stąd 54 → 55 testów w
+`conductor-api`): każde gniazdo odpowiadające na `SagaInstruction` musi nosić marker, a
+`StepReplyHandler` musi go **nie** nosić. Bez tej drugiej połowy trzynaste gniazdo dałoby się dodać
+bez powiedzenia, w którą stronę patrzy.
+
+**Czego rename nie wolno było zrobić hurtem.** Zamiana identyfikatora `command` → `instruction` w
+całej rodzinie weszła w trzy miejsca, w których „command" znaczyło CQRS, i trzeba było ją cofnąć:
+proza o `CommandGateway` w `StepReplyListener`, zdanie „A CQRS command" w `StartIngestionCommand`
+i `RecordStepReplyCommand`, oraz **parametry handlerów CQRS** (`handle(StartIngestionCommand command)`).
+Te ostatnie są istotą rozróżnienia — gdyby zostały jako `instruction`, refaktor skasowałby dokładnie
+tę granicę, dla której go zrobiono.
+
 ## Graf zależności
 
 ```mermaid
@@ -2517,7 +2563,7 @@ flowchart LR
     K4["K4 Agregator vidulum-app-ingestion i mie…"]:::done
     K5["K5 ingestion-canonical: słownik wiersza…"]:::done
     K6["K6 ingestion-intake: parser CSV bez Spri…"]:::done
-    K7["K7 Protokół: SagaInstruction, StepReply, typ…"]:::done
+    K7["K7 Protokół: SagaInstruction, StepReply,…"]:::done
     K8["K8 Dwanaście komend i dwanaście gniazd h…"]:::done
     K9["K9 Osiem ErrorCode w shared-kernel jedny…"]:::done
     K10["K10 Testy kontraktowe protokołu"]:::done

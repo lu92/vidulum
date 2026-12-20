@@ -9,7 +9,7 @@ import java.util.Objects;
  * Which ingestion session - typed, like every other id in this codebase.
  *
  * <p><b>Why {@link SagaInstruction#sessionId()} is a bare {@code String} and this is not a contradiction:
- * there it is the Kafka partition key</b>, which is what keeps one session's commands in order, and a
+ * there it is the Kafka partition key</b>, which is what keeps one session's instructions in order, and a
  * partition key is a string by the broker's definition rather than by ours. Everywhere a consumer
  * asks a question about a session - which is what {@code ingestion-staging-api} does - it is this
  * type, because a method taking a {@code String} invites any string.

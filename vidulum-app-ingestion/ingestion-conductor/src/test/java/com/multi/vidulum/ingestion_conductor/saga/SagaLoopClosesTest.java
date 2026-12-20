@@ -55,7 +55,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Kafka or Docker. The same flow over a real broker is task T9, and that one exists to prove this test
  * is not lying.
  */
-@DisplayName("The saga walks a whole import from the first command to IMPORTED")
+@DisplayName("The saga walks a whole import from the first instruction to IMPORTED")
 class SagaLoopClosesTest {
 
     private static final Instant NOW = Instant.parse("2026-01-15T10:00:00Z");
@@ -152,7 +152,7 @@ class SagaLoopClosesTest {
     /**
      * A dispatcher that answers instead of sending.
      *
-     * <p>Each command is recorded and then replied to with the outcome that step would produce - which
+     * <p>Each instruction is recorded and then replied to with the outcome that step would produce - which
      * is what turns six separate decisions into one walk through the whole flow. The reply is fed back
      * through the real booking handler, so nothing in the loop is simulated except the workers.
      */
@@ -176,15 +176,15 @@ class SagaLoopClosesTest {
         }
 
         @Override
-        public void dispatch(SagaInstruction command) {
-            steps.add(command.step());
+        public void dispatch(SagaInstruction instruction) {
+            steps.add(instruction.step());
             if (bookings == null) {
                 return;
             }
-            bookings.handle(new RecordStepReplyCommand(StepReply.succeeded(command.sessionId(),
-                    IngestionSaga.stepId(sessionOf(command), command.step(),
-                            occurrenceIn(command.instructionId()), command.attempt()),
-                    command.step(), command.instructionId(), outcomeFor(command.step()), NOW)));
+            bookings.handle(new RecordStepReplyCommand(StepReply.succeeded(instruction.sessionId(),
+                    IngestionSaga.stepId(sessionOf(instruction), instruction.step(),
+                            occurrenceIn(instruction.instructionId()), instruction.attempt()),
+                    instruction.step(), instruction.instructionId(), outcomeFor(instruction.step()), NOW)));
         }
 
         @Override
@@ -266,8 +266,8 @@ class SagaLoopClosesTest {
             return rows;
         }
 
-        private static IngestionSessionEntity sessionOf(SagaInstruction command) {
-            return IngestionSessionEntity.builder().sessionId(command.sessionId()).build();
+        private static IngestionSessionEntity sessionOf(SagaInstruction instruction) {
+            return IngestionSessionEntity.builder().sessionId(instruction.sessionId()).build();
         }
 
         private static int occurrenceIn(String instructionId) {

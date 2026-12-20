@@ -21,9 +21,9 @@ public class ImportRowsListener implements ImportRowsHandler {
     @Override
     @KafkaListener(topics = TOPIC, containerFactory = CONTAINER_FACTORY,
             groupId = "ingestion-cashflow-writer")
-    public void onImportRows(ImportRows command) {
+    public void onImportRows(ImportRows instruction) {
         log.debug("importing rows of session {} into cash flow {}",
-                command.sessionId(), command.cashFlowId().id());
-        replies.publish(service.importRows(command));
+                instruction.sessionId(), instruction.cashFlowId().id());
+        replies.publish(service.importRows(instruction));
     }
 }

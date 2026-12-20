@@ -37,7 +37,7 @@ import org.springframework.beans.factory.ObjectProvider;
  *
  * <p>Each handler is an {@link ObjectProvider} rather than a constructor argument, because a worker
  * that is not on the classpath is a legitimate state: the family is built one module at a time, and a
- * conductor with no row store yet must still start. A command for an absent worker fails loudly
+ * conductor with no row store yet must still start. A instruction for an absent worker fails loudly
  * instead of vanishing - a dispatch that silently does nothing is the shape of defect this whole
  * design exists to remove.
  */
@@ -87,39 +87,39 @@ public class InProcessStepDispatcher implements StepDispatcher {
     }
 
     /**
-     * An exhaustive switch over the command types, so a thirteenth command cannot be added without
+     * An exhaustive switch over the instruction types, so a thirteenth instruction cannot be added without
      * the compiler asking where it goes.
      */
     @Override
-    public void dispatch(SagaInstruction command) {
+    public void dispatch(SagaInstruction instruction) {
         log.debug("dispatching {} for session {} (attempt {})",
-                command.step(), command.sessionId(), command.attempt());
-        switch (command) {
-            case ValidateRows validateRows -> handlerOf(validate, command)
+                instruction.step(), instruction.sessionId(), instruction.attempt());
+        switch (instruction) {
+            case ValidateRows validateRows -> handlerOf(validate, instruction)
                     .onValidateRows(validateRows);
-            case ResolveCategories resolveCategories -> handlerOf(resolve, command)
+            case ResolveCategories resolveCategories -> handlerOf(resolve, instruction)
                     .onResolveCategories(resolveCategories);
-            case ClassifyGroups classifyGroups -> handlerOf(classify, command)
+            case ClassifyGroups classifyGroups -> handlerOf(classify, instruction)
                     .onClassifyGroups(classifyGroups);
-            case LearnDecisions learnDecisions -> handlerOf(learn, command)
+            case LearnDecisions learnDecisions -> handlerOf(learn, instruction)
                     .onLearnDecisions(learnDecisions);
-            case ApplyResolution apply -> handlerOf(applyResolution, command)
+            case ApplyResolution apply -> handlerOf(applyResolution, instruction)
                     .onApplyResolution(apply);
-            case ProvisionCategories provisionCategories -> handlerOf(provision, command)
+            case ProvisionCategories provisionCategories -> handlerOf(provision, instruction)
                     .onProvisionCategories(provisionCategories);
-            case ImportRows importCommand -> handlerOf(importRows, command)
+            case ImportRows importCommand -> handlerOf(importRows, instruction)
                     .onImportRows(importCommand);
-            case MarkImported mark -> handlerOf(markImported, command).onMarkImported(mark);
-            case ConfirmBalance confirm -> handlerOf(confirmBalance, command)
+            case MarkImported mark -> handlerOf(markImported, instruction).onMarkImported(mark);
+            case ConfirmBalance confirm -> handlerOf(confirmBalance, instruction)
                     .onConfirmBalance(confirm);
-            case CompensateImport compensate -> handlerOf(compensateImport, command)
+            case CompensateImport compensate -> handlerOf(compensateImport, instruction)
                     .onCompensateImport(compensate);
-            case ForgetLearned forget -> handlerOf(forgetLearned, command)
+            case ForgetLearned forget -> handlerOf(forgetLearned, instruction)
                     .onForgetLearned(forget);
-            case DiscardRows discard -> handlerOf(discardRows, command).onDiscardRows(discard);
+            case DiscardRows discard -> handlerOf(discardRows, instruction).onDiscardRows(discard);
             default -> throw new IllegalStateException(
-                    "no in-process route for " + command.getClass().getSimpleName()
-                            + " - every step command needs one");
+                    "no in-process route for " + instruction.getClass().getSimpleName()
+                            + " - every step instruction needs one");
         }
     }
 
@@ -128,12 +128,12 @@ public class InProcessStepDispatcher implements StepDispatcher {
         return TRANSPORT;
     }
 
-    private static <H> H handlerOf(ObjectProvider<H> provider, SagaInstruction command) {
+    private static <H> H handlerOf(ObjectProvider<H> provider, SagaInstruction instruction) {
         H handler = provider.getIfAvailable();
         if (handler == null) {
-            throw new IllegalStateException("nothing answers " + command.step()
+            throw new IllegalStateException("nothing answers " + instruction.step()
                     + " in this process - the worker is not on the classpath. Session "
-                    + command.sessionId() + ", command " + command.instructionId());
+                    + instruction.sessionId() + ", instruction " + instruction.instructionId());
         }
         return handler;
     }

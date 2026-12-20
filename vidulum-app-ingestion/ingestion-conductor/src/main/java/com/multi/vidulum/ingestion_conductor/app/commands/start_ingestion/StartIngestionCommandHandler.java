@@ -102,7 +102,7 @@ public class StartIngestionCommandHandler implements CommandHandler<StartIngesti
         ParseResult parsed = parser.parse(command.csv(), StandardCharsets.UTF_8);
         // Asked here and nowhere later: UserFinancialProfileApi answers for whoever holds the JWT, and
         // this is the only point in an ingestion where somebody does. The answer travels in the
-        // command, so no worker has to ask a caller-scoped contract from a background thread.
+        // instruction, so no worker has to ask a caller-scoped contract from a background thread.
         OwnedAccounts owned = ownedAccounts.of(command.owner());
         IngestionSessionEntity session = newSession(command, canonicalCsvFingerprint, parsed, now);
         repository.save(session);
@@ -136,7 +136,7 @@ public class StartIngestionCommandHandler implements CommandHandler<StartIngesti
      * Records the step and sends it - in that order.
      *
      * <p>The record goes in first so that a crash between the two leaves a step with no reply, which
-     * the recovery scheduler can resume (task W3). The other order would lose the command entirely.
+     * the recovery scheduler can resume (task W3). The other order would lose the instruction entirely.
      */
     private void dispatchFirstStep(IngestionSessionEntity session, List<CanonicalRow> rows,
                                    OwnedAccounts ownedAccounts, Instant now) {

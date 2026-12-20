@@ -8,6 +8,8 @@ import org.reflections.Reflections;
 import org.reflections.scanners.Scanners;
 
 import com.multi.vidulum.ingestion_conductor.api.saga.SagaInstruction;
+import com.multi.vidulum.ingestion_conductor.api.saga.SagaInstructionHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.StepReplyHandler;
 import com.multi.vidulum.shared.ddd.event.IntegrationEvent;
 import com.multi.vidulum.shared.module.ModuleEventHandler;
 
@@ -40,22 +42,56 @@ class StepProtocolContractTest {
     private static final Reflections REFLECTIONS =
             new Reflections(PACKAGE, Scanners.SubTypes, Scanners.TypesAnnotated);
 
-    private static Set<Class<? extends SagaInstruction>> commands() {
+    private static Set<Class<? extends SagaInstruction>> instructions() {
         return REFLECTIONS.getSubTypesOf(SagaInstruction.class);
     }
 
+    /**
+     * The sockets, which is not the same set as "everything under {@link ModuleEventHandler}".
+     *
+     * <p>{@link SagaInstructionHandler} is itself a subtype and declares no method, which is exactly
+     * what makes it a marker - so a socket is identified by having something to answer rather than by
+     * the suffix of its name.
+     */
     private static Set<Class<? extends ModuleEventHandler>> handlers() {
-        return REFLECTIONS.getSubTypesOf(ModuleEventHandler.class);
+        return REFLECTIONS.getSubTypesOf(ModuleEventHandler.class).stream()
+                .filter(handler -> handler.getDeclaredMethods().length > 0)
+                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+    }
+
+    /**
+     * Every instruction socket carries the saga marker, and the reply socket does not.
+     *
+     * <p>The two point opposite ways - twelve workers accepting instructions, one conductor accepting
+     * answers - so one marker over both would make the direction of the arrow unreadable. This is the
+     * assertion that keeps a thirteenth socket from being added without saying which kind it is.
+     */
+    @Test
+    void everyInstructionSocketCarriesTheSagaMarkerAndTheReplySocketDoesNot() {
+        List<Class<?>> instructionSockets = handlers().stream()
+                .filter(Class::isInterface)
+                .filter(handler -> declaredStepOf(handler) != null)
+                .collect(Collectors.toList());
+
+        assertThat(instructionSockets).isNotEmpty().allSatisfy(socket ->
+                assertThat(SagaInstructionHandler.class.isAssignableFrom(socket))
+                        .withFailMessage("%s answers a SagaInstruction and must extend "
+                                + "SagaInstructionHandler", socket.getSimpleName())
+                        .isTrue());
+
+        assertThat(SagaInstructionHandler.class.isAssignableFrom(StepReplyHandler.class))
+                .withFailMessage("StepReplyHandler points the other way and must not carry the marker")
+                .isFalse();
     }
 
     @Test
     void everySagaInstructionIsARecordImplementingSagaInstruction() {
-        assertThat(commands()).isNotEmpty();
-        assertThat(commands()).allSatisfy(command -> {
-            assertThat(command.isRecord())
-                    .withFailMessage("%s must be a record", command.getSimpleName()).isTrue();
-            assertThat(IntegrationEvent.class.isAssignableFrom(command))
-                    .withFailMessage("%s must be an IntegrationEvent", command.getSimpleName()).isTrue();
+        assertThat(instructions()).isNotEmpty();
+        assertThat(instructions()).allSatisfy(instruction -> {
+            assertThat(instruction.isRecord())
+                    .withFailMessage("%s must be a record", instruction.getSimpleName()).isTrue();
+            assertThat(IntegrationEvent.class.isAssignableFrom(instruction))
+                    .withFailMessage("%s must be an IntegrationEvent", instruction.getSimpleName()).isTrue();
         });
     }
 
@@ -86,7 +122,7 @@ class StepProtocolContractTest {
         });
     }
 
-    /** Two steps on one topic means a worker reading somebody else's commands and filtering. */
+    /** Two steps on one topic means a worker reading somebody else's instructions and filtering. */
     @Test
     void topicsAreUniqueAcrossHandlers() {
         List<String> topics = handlers().stream().map(h -> constant(h, "TOPIC")).toList();
@@ -125,14 +161,14 @@ class StepProtocolContractTest {
 
     @Test
     void everyCommandDeclaresTheThreeCommonFields() {
-        assertThat(commands()).allSatisfy(command -> {
+        assertThat(instructions()).allSatisfy(instruction -> {
             List<String> components = new ArrayList<>();
-            for (var component : command.getRecordComponents()) {
+            for (var component : instruction.getRecordComponents()) {
                 components.add(component.getName());
             }
             assertThat(components)
                     .withFailMessage("%s is missing one of the idempotency fields: %s",
-                            command.getSimpleName(), components)
+                            instruction.getSimpleName(), components)
                     .contains("sessionId", "instructionId", "attempt");
         });
     }
@@ -140,14 +176,14 @@ class StepProtocolContractTest {
     /** No envelope smuggling a payload past the type system. */
     @Test
     void noCommandCarriesAnUntypedMap() {
-        assertThat(commands()).allSatisfy(command -> {
-            for (var component : command.getRecordComponents()) {
+        assertThat(instructions()).allSatisfy(instruction -> {
+            for (var component : instruction.getRecordComponents()) {
                 if (java.util.Map.class.isAssignableFrom(component.getType())) {
                     assertThat(component.getGenericSignature() == null
                             ? component.getGenericType().getTypeName()
                             : component.getGenericType().getTypeName())
                             .withFailMessage("%s.%s is an untyped map",
-                                    command.getSimpleName(), component.getName())
+                                    instruction.getSimpleName(), component.getName())
                             .doesNotContain("java.lang.String, java.lang.String");
                 }
             }

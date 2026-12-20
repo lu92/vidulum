@@ -34,7 +34,7 @@ public class StepReplyTransportConfig {
         return reply -> bookings.handle(new RecordStepReplyCommand(reply));
     }
 
-    /** Keyed by session, like the commands, so one session's replies keep their order. */
+    /** Keyed by session, like the instructions, so one session's replies keep their order. */
     @Bean
     @ConditionalOnProperty(name = StepTransportConfig.TRANSPORT_PROPERTY, havingValue = "kafka")
     StepReplyPublisher kafkaStepReplyPublisher(KafkaTemplate<String, Object> kafkaTemplate) {

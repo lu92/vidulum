@@ -88,7 +88,7 @@ class StartIngestionComponentTest {
                 });
     }
 
-    /** The record goes in before the command goes out, so a crash leaves something resumable. */
+    /** The record goes in before the instruction goes out, so a crash leaves something resumable. */
     @Test
     void shouldRecordTheStepBeforeSendingIt() {
         handler.handle(command(csv(3)));
@@ -236,7 +236,7 @@ class StartIngestionComponentTest {
     }
 
     /**
-     * The owner's own accounts travel in the command, because the contract that knows them is
+     * The owner's own accounts travel in the instruction, because the contract that knows them is
      * caller-scoped and this request is the only place in an ingestion holding a JWT.
      */
     @Test

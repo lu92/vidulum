@@ -55,8 +55,8 @@ import java.util.Optional;
  * <ul>
  *   <li><b>A reply for a session that no longer exists</b> - retention removed it, or it was never
  *       there. Logged and dropped: a listener that throws here stops consuming for everybody.
- *   <li><b>A duplicate</b> - the same command id, whose step is already closed.
- *   <li><b>A reply for a superseded attempt</b> - the command id is the same by design, so only the
+ *   <li><b>A duplicate</b> - the same instruction id, whose step is already closed.
+ *   <li><b>A reply for a superseded attempt</b> - the instruction id is the same by design, so only the
  *       step id can tell attempt two's answer from attempt three's.
  * </ul>
  *

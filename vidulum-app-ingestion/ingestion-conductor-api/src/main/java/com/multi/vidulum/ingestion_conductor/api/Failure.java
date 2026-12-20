@@ -12,7 +12,7 @@ import java.util.Objects;
  * {@code ErrorHttpHandler} does not map - so every call site had to translate it and two that forgot
  * answered 500 instead of 404. A failure that cannot be built without a code cannot repeat that.
  *
- * @param retryable whether the same command stands a chance next time. A timeout, a 429 or a version
+ * @param retryable whether the same instruction stands a chance next time. A timeout, a 429 or a version
  *                  conflict: yes. A closed cash flow or a date in the future: no - and then the
  *                  reply is {@link StepStatus#REJECTED} rather than {@link StepStatus#FAILED}.
  */

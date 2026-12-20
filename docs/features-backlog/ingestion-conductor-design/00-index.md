@@ -95,7 +95,8 @@ kontraktów. Tak samo jak `vidulum-cashflow-tests` i `vidulum-wealth-tests` dzi�
 |---|---|---|
 | **polecenie kroku (saga)** | **tryb rozkazujący, bez sufiksu** | **`ValidateRows`, `ProvisionCategories`** |
 | interfejs polecenia | — | **`SagaInstruction`** |
-| interfejs handlera (gniazdo) | `<Czasownik><Rzecz>Handler` | `ValidateRowsHandler` |
+| interfejs handlera (gniazdo) | `<Czasownik><Rzecz>Handler extends `**`SagaInstructionHandler`** | `ValidateRowsHandler` |
+| marker gniazd sagi | — | **`SagaInstructionHandler`** (bez metod; `StepReplyHandler` go **nie** nosi) |
 | listener Kafki (implementacja) | `<Czasownik><Rzecz>Listener` | `ValidateRowsListener` |
 | **komenda CQRS w module** | **`<Czasownik><Rzecz>Command`** | **`StartIngestionCommand`** |
 | wynik kroku | `<Rzecz><Imiesłów>` | `RowsValidated`, `CategoriesProvisioned` |

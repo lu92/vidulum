@@ -61,7 +61,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code BigDecimal} that came back with a different scale, and a port that lost the time of day and
  * the zone outright - the second of which made one CSV produce different data per deployment.
  */
-@DisplayName("Every command and reply survives a round trip as text")
+@DisplayName("Every instruction and reply survives a round trip as text")
 class ProtocolSerialisationTest {
 
     /**
@@ -142,13 +142,13 @@ class ProtocolSerialisationTest {
 
     @ParameterizedTest
     @MethodSource("everyCommand")
-    void everyCommandSurvivesRoundTrip(SagaInstruction command) throws Exception {
-        String json = mapper.writeValueAsString(command);
+    void everyCommandSurvivesRoundTrip(SagaInstruction instruction) throws Exception {
+        String json = mapper.writeValueAsString(instruction);
 
-        SagaInstruction roundTripped = (SagaInstruction) mapper.readValue(json, command.getClass());
+        SagaInstruction roundTripped = (SagaInstruction) mapper.readValue(json, instruction.getClass());
 
-        assertThat(roundTripped).usingRecursiveComparison().isEqualTo(command);
-        assertThat(roundTripped.step()).isEqualTo(command.step());
+        assertThat(roundTripped).usingRecursiveComparison().isEqualTo(instruction);
+        assertThat(roundTripped.step()).isEqualTo(instruction.step());
     }
 
     @Test

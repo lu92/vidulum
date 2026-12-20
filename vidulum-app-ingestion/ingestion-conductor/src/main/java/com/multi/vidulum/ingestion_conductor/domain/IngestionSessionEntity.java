@@ -206,7 +206,7 @@ public class IngestionSessionEntity {
     /**
      * Whether this reply is for the attempt that is actually running.
      *
-     * <p>Both ids, not just the command: the command id is the same across retries by design, so it
+     * <p>Both ids, not just the instruction: the instruction id is the same across retries by design, so it
      * alone cannot tell attempt two's answer from attempt three's. A late answer to a superseded
      * attempt has to be harmless.
      */

@@ -65,10 +65,10 @@ public class ImportRowsService {
      * @return the final reply; the PARTIAL ones are published as it goes, because progress is only
      *         worth anything while the step is still running
      */
-    public StepReply importRows(ImportRows command) {
-        SessionId sessionId = SessionId.of(command.sessionId());
-        int pageSize = command.batchSize() > 0 ? command.batchSize() : DEFAULT_PAGE;
-        int progressEvery = command.progressEvery() > 0 ? command.progressEvery() : 50;
+    public StepReply importRows(ImportRows instruction) {
+        SessionId sessionId = SessionId.of(instruction.sessionId());
+        int pageSize = instruction.batchSize() > 0 ? instruction.batchSize() : DEFAULT_PAGE;
+        int progressEvery = instruction.progressEvery() > 0 ? instruction.progressEvery() : 50;
 
         List<ImportedPair> imported = new ArrayList<>();
         List<RejectedRow> failed = new ArrayList<>();
@@ -83,7 +83,7 @@ public class ImportRowsService {
             for (StagedRowView row : fetched.rows()) {
                 try {
                     CashChangeId cashChangeId =
-                            cashFlowApi.importHistorical(command.cashFlowId(), toCashChange(row));
+                            cashFlowApi.importHistorical(instruction.cashFlowId(), toCashChange(row));
                     imported.add(new ImportedPair(row.rowId(),
                             row.original().bankTransactionId(), cashChangeId));
                 } catch (BusinessException refusal) {
@@ -91,9 +91,9 @@ public class ImportRowsService {
                         // Not this row's problem - the cash flow is not accepting anything. Trying
                         // again cannot make it accept, so the saga must not retry.
                         log.warn("cash flow {} refuses the import outright: {}",
-                                command.cashFlowId().id(), refusal.getMessage());
-                        return StepReply.rejected(command.sessionId(), stepIdOf(command),
-                                IngestionStep.IMPORT, command.instructionId(),
+                                instruction.cashFlowId().id(), refusal.getMessage());
+                        return StepReply.rejected(instruction.sessionId(), stepIdOf(instruction),
+                                IngestionStep.IMPORT, instruction.instructionId(),
                                 new Failure(refusal.getErrorCode(), refusal.getMessage(), false,
                                         IngestionStep.IMPORT),
                                 clock.instant());
@@ -104,7 +104,7 @@ public class ImportRowsService {
                 }
 
                 if (++sinceLastReport >= progressEvery) {
-                    publishProgress(command, imported.size(), failed.size(), total);
+                    publishProgress(instruction, imported.size(), failed.size(), total);
                     sinceLastReport = 0;
                 }
             }
@@ -118,10 +118,10 @@ public class ImportRowsService {
         Instant now = clock.instant();
         RowsImported outcome = new RowsImported(imported, failed);
         return outcome.isComplete()
-                ? StepReply.succeeded(command.sessionId(), stepIdOf(command), IngestionStep.IMPORT,
-                command.instructionId(), outcome, now)
-                : StepReply.partial(command.sessionId(), stepIdOf(command), IngestionStep.IMPORT,
-                command.instructionId(), outcome, now);
+                ? StepReply.succeeded(instruction.sessionId(), stepIdOf(instruction), IngestionStep.IMPORT,
+                instruction.instructionId(), outcome, now)
+                : StepReply.partial(instruction.sessionId(), stepIdOf(instruction), IngestionStep.IMPORT,
+                instruction.instructionId(), outcome, now);
     }
 
     /**
@@ -180,12 +180,12 @@ public class ImportRowsService {
         return new RejectedRow(row.rowId(), row.lineNo(), code, message);
     }
 
-    private void publishProgress(ImportRows command, int imported, int failed, int total) {
-        replies.publish(StepReply.partial(command.sessionId(), stepIdOf(command), IngestionStep.IMPORT,
-                command.instructionId(), new ImportProgress(imported, failed, total), clock.instant()));
+    private void publishProgress(ImportRows instruction, int imported, int failed, int total) {
+        replies.publish(StepReply.partial(instruction.sessionId(), stepIdOf(instruction), IngestionStep.IMPORT,
+                instruction.instructionId(), new ImportProgress(imported, failed, total), clock.instant()));
     }
 
-    private static String stepIdOf(ImportRows command) {
-        return command.instructionId() + "#" + command.attempt();
+    private static String stepIdOf(ImportRows instruction) {
+        return instruction.instructionId() + "#" + instruction.attempt();
     }
 }
