@@ -589,6 +589,16 @@ Progi 90/50, pokrycie 90 procent wartości, maxQuestions 7, TTL decyzji, fallbac
 - granice 89/90 i 49/50 zamrożone testem
 - każda nieprzepytana grupa ma zapisany powód
 - ZMIERZONE w K12: na wyciągu kartowym 90 % wartości to 35 grup przy limicie 7 — limit wygrywa, a sesja raportuje, ile wartości naprawdę pokryły pytania
+- **próg pewności 50 musi mieć co czytać.** ZMIERZONE 2026-12-20: `MaterialityFilter` czyta
+  `group.suggestion()` w dwóch miejscach, a **`GroupRecord.suggestion` nie wypełnia nikt** — wszystkie
+  trzy miejsca konstrukcji podają tam `null`, `resolvedWith` przepisuje to dalej, `absorb` ma
+  `case GroupsClassified ignored -> { }`, a żaden test go nie ustawia. Dziś to nie defekt, tylko
+  niedokończony szew: workerów jest 3 z 12, więc CLASSIFY nie ma kto obsłużyć. Skutek, gdy już będzie:
+  `suggestion == null ? Integer.MAX_VALUE : confidence()` przepuszcza **każdą** grupę, więc próg 50
+  nie odsiewa niczego, a cicha ścieżka „rozstrzygnij z podpowiedzi AI" (linia 131) nie wykonuje się
+  nigdy. Do zamknięcia razem z **L1**: albo `GroupRecord` dostaje `suggestedWith(...)` i `absorb`
+  przestaje ignorować `GroupsClassified`, albo filtr przestaje czytać pole, którego nie ma skąd wziąć
+  — **jedno z dwóch, nie oba**
 
 **Pliki:** `vidulum-app-ingestion/ingestion-conductor/.../policy/`
 **Specyfikacja:** [04](ingestion-conductor-design/04-ingestion-conductor.md) §B
@@ -2597,6 +2607,46 @@ użytkowników produkcyjnych i braku migracji w tym repo to tania opcja do wykup
 na zewnątrz), `phaseFor` z `RecordStepReplyCommandHandler` do sagi — **nie** na enum, bo
 `IngestionStep` siedzi w `conductor-api`, a `IngestionPhase` w `domain`, więc `step.phase()`
 otworzyłoby krawędź kontrakt → implementacja. Dalej `ReplyRelevance` i `StepIds`.
+
+### 2026-12-20 — wejście filtra wraca do filtra, a warstwa 3 okazała się dwiema (refaktor)
+
+Rodzina zielona: **1060 testów, 16 s**. Conductor 842 → **848**. Żadne zadanie nie zmieniło statusu.
+
+**`openGroupRecordsOf` wyszło z sagi do `policy/OpenGroupRecords`.** 23 linie, druga najdłuższa metoda
+w klasie, z jednym wywołaniem i jednym celem: podać coś `MaterialityFilter`. To nie był helper sagi,
+tylko **kształt wejścia filtra** napisany po stronie wołającego. Gorzej — jego druga gałąź jest
+decyzją, nie konwersją: *„sesja, która nie zapisała jeszcze swoich grup, i tak musi dać się zapytać"*
+rozstrzyga, **co filtr w ogóle zobaczy**, a plik filtra nie wspominał o tym słowem. Żeby ustalić, kiedy
+ta gałąź w ogóle strzela, trzeba było przeczytać `RecordStepReplyCommandHandler` i zobaczyć, że
+`saga.next()` leci **przed** `absorb()`. To, że wymagało to trzeciego pliku, było całym argumentem.
+
+Bierze `session.getGroups()`, nie sesję — inaczej niż zapowiadałem w analizie. Przeciążenie
+`apply(session, open, now)` byłoby ładniejsze w wywołaniu, ale wpuściłoby `IngestionSessionEntity`
+(`@Document`, `@Version`) do `policy/`, które dziś o Mongo nie wie nic. Jeden argument więcej w zamian
+za pakiet bez perzystencji.
+
+Nowy `OpenGroupRecordsTest` (6 testów) pokrywa **obie** gałęzie. Dopóki to była prywatna statyka,
+gałąź awaryjna nie odpalała w żadnym teście — sesje w testach sagi zawsze miały zapisane grupy.
+
+**Warstwa 3 rozpadła się na dwie.** Sekcja „which step comes next?" trzymała 163 linie i dwa tematy:
+porażkę (`afterFailure`, `retry`, `compensate`, `carryOnWithoutTheModel` — czyta `maxAttempts`, nie wie
+nic o kolejności) i sukces (`afterSuccess` i dalej — **jest** kolejnością, nie patrzy na numer próby).
+`next()` już je rozróżniał (`FAILED` i `SUCCEEDED` idą do innych metod), więc jeden nagłówek nad obiema
+przeczył wejściu do klasy. Teraz są cztery warstwy, javadoc klasy mówi to samo co sekcje, a
+`StepFailurePolicy` przy K13 będzie **przeniesieniem**, nie szukaniem granicy pod presją.
+
+**Znalezisko przy okazji, dopisane do S8:** `MaterialityFilter` czyta `group.suggestion()` w dwóch
+miejscach, a `GroupRecord.suggestion` **nie wypełnia nikt** — trzy miejsca konstrukcji podają `null`,
+`resolvedWith` przepisuje to dalej, `absorb` ma `case GroupsClassified ignored -> { }`, żaden test go
+nie ustawia. Nie defekt, bo workerów jest 3 z 12 i CLASSIFY nie ma kto obsłużyć; ale gdy L1 powstanie,
+próg pewności 50 nie odsieje niczego, a cicha ścieżka „rozstrzygnij z podpowiedzi AI" nie wykona się
+nigdy. **Pole czytane przez politykę i wypełniane przez nikogo jest dokładnie tym, co ukrywa podział
+na dwa pakiety** — i dlatego wyszło przy przenosinach, a nie przy czytaniu któregokolwiek z plików
+osobno.
+
+**Czego nadal nie zrobiono, świadomie:** `ReplyRelevance` (56 linii, które tłumaczą cztery zwyczajne
+sytuacje z brokerem — przeniesione, przestają być widoczne tam, gdzie czyta się `next()`) i `StepIds`
+(10 linii delegatów). Oba czekają na powód mocniejszy niż statystyka.
 
 ## Graf zależności
 

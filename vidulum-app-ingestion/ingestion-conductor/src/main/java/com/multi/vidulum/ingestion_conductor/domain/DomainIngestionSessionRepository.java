@@ -12,7 +12,7 @@ import java.util.Optional;
  *
  * <p>A domain-facing interface over the Spring Data one, so that nothing in the saga or the REST
  * layer holds a {@code MongoRepository}. The two questions beyond the obvious are both load-bearing:
- * {@link #findActiveFor} is the guard that keeps two concurrent sessions off one cash flow in SETUP
+ * {@link #activeSessionIdFor} is the guard that keeps two concurrent sessions off one cash flow in SETUP
  * (task S7), and {@link #findBySha256} is what makes starting idempotent - the same bytes uploaded
  * twice are the same session rather than a second import.
  */

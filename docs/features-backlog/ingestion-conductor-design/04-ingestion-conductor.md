@@ -43,7 +43,8 @@ ingestion_conductor/
 │   └── IngestionRecoveryScheduler          kroki bez odpowiedzi po deadline
 ├── policy/
 │   ├── AutonomyPolicy                      wartość: progi, maxQuestions, TTL, fallback, poziom
-│   └── MaterialityFilter                   kandydaci → pytania + auto-rozstrzygnięcia
+│   ├── MaterialityFilter                   kandydaci → pytania + auto-rozstrzygnięcia
+│   └── OpenGroupRecords                    wejście filtra: zapis sesji, a gdy go brak — z odpowiedzi
 ├── domain/
 │   ├── IngestionSession                    agregat (record + metody przejść)
 │   ├── IngestionPhase, StepRecord, GroupRecord, DecisionRecord, Compensations, Failure

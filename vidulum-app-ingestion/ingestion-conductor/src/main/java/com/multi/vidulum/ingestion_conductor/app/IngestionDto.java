@@ -36,9 +36,12 @@ public final class IngestionDto {
      *
      * @param counters total, valid, duplicate, rejected, imported - the numbers the progress screen
      *                 shows, and {@code total == valid + duplicate + rejected} always
-     * @param rejectedRows carried as part of the session rather than behind another request, because
-     *                     "six rows were skipped and here is why" is information the success screen
-     *                     needs, not a detail somebody drills into
+     *
+     * <p><b>Per-row rejections are deliberately not here yet.</b> "Six rows were skipped and here is
+     * why" is something the success screen needs rather than a detail somebody drills into, but today
+     * those rows live in the step's reply, not in the session - so the screen gets them through
+     * {@code GET /rows} (task S11). This paragraph used to be an {@code @param rejectedRows} on a
+     * component that was never added.
      */
     public record IngestionSessionJson(
             String sessionId,

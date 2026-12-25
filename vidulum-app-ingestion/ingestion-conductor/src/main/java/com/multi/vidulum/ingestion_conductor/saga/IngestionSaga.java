@@ -12,11 +12,11 @@ import com.multi.vidulum.ingestion_conductor.api.value.GroupSummary;
 import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
 import com.multi.vidulum.ingestion_conductor.api.value.ImportedPair;
 import com.multi.vidulum.ingestion_conductor.api.value.Suggestion;
-import com.multi.vidulum.ingestion_conductor.domain.GroupRecord;
 import com.multi.vidulum.ingestion_conductor.domain.IngestionPhase;
 import com.multi.vidulum.ingestion_conductor.domain.IngestionSessionEntity;
 import com.multi.vidulum.ingestion_conductor.domain.StepRecord;
 import com.multi.vidulum.ingestion_conductor.policy.MaterialityFilter;
+import com.multi.vidulum.ingestion_conductor.policy.OpenGroupRecords;
 import com.multi.vidulum.ingestion_conductor.saga.NextAction.Ask;
 import com.multi.vidulum.ingestion_conductor.saga.NextAction.Compensate;
 import com.multi.vidulum.ingestion_conductor.saga.NextAction.Dispatch;
@@ -38,6 +38,29 @@ import java.util.Optional;
  * and writes down what happened. That split is what makes "what would the saga do if…" answerable
  * without a running system, which is why its whole transition table is a one-second unit test instead
  * of a scenario with Docker.
+ *
+ * <h2>What it decides, and what it asks somebody else</h2>
+ *
+ * <p>It decides <b>which step happens next</b> and nothing more. Three things it deliberately does not
+ * know, each of which changes for its own reason:
+ *
+ * <dl>
+ *   <dt>{@link SagaInstructions}</dt>
+ *   <dd><b>What an instruction carries</b>, and what identifies it. Adding a field to a command touches
+ *       that file, not this one - which is why this class names no instruction type but
+ *       {@link SagaInstruction} itself.</dd>
+ *
+ *   <dt>{@link com.multi.vidulum.ingestion_conductor.policy.MaterialityFilter} +
+ *       {@link com.multi.vidulum.ingestion_conductor.policy.OpenGroupRecords}</dt>
+ *   <dd><b>Which open groups are worth a question.</b> The saga decides only <i>that</i> the owner is
+ *       asked; the filter decides how many and about what, and {@code OpenGroupRecords} decides what
+ *       the filter is shown.</dd>
+ *
+ *   <dt>{@link IngestionSessionEntity}</dt>
+ *   <dd><b>What the session holds.</b> Questions about its own lists - {@code settledGroups()},
+ *       {@code unresolvedGroupKeys()}, {@code resolvePass()}, {@code statementCarriesBalance()} - are
+ *       answered there rather than by static helpers here taking a session as their only argument.</dd>
+ * </dl>
  *
  * <h2>The vocabulary</h2>
  *
@@ -76,8 +99,15 @@ import java.util.Optional;
  * <pre>
  * layer 1  does this reply concern the running step at all?   reasonToIgnore(...)
  * layer 2  how did the step end?                              switch on StepStatus
- * layer 3  which step was it, so which comes next?            afterSuccess / afterFailure
+ * layer 3  it failed: retry, work around, or undo            afterFailure(...)
+ * layer 4  it succeeded: which step comes next                afterSuccess(...)
  * </pre>
+ *
+ * <p>Layers 3 and 4 are two sections rather than one because they are two decisions with nothing in
+ * common: the failure path reads {@code maxAttempts} and knows nothing about the order of the
+ * process, and the success path <b>is</b> the order of the process and never looks at an attempt
+ * number. {@link #next} already separates them - {@code FAILED} and {@code SUCCEEDED} go to different
+ * methods - so one heading over both contradicted the entry point.
  *
  * <h2>Where the ids come from, and why it matters</h2>
  *
@@ -85,12 +115,16 @@ import java.util.Optional;
  * importantly - so that retrying is correct by construction:
  *
  * <pre>
- * instructionId = {sessionId}:{step}:{occurrence}           same across every attempt
- * stepId    = {sessionId}:{step}:{occurrence}#{attempt} new for each attempt
+ * instructionId = {sessionId}:{step}:{occurrence}            same across every attempt
+ * stepId        = {sessionId}:{step}:{occurrence}#{attempt}  new for each attempt
  * </pre>
  *
- * A retry reuses the instruction id, which is what lets a worker recognise a repeat; each attempt still
- * gets its own record, which is what lets a stale reply be told apart from a current one.
+ * <p>A retry reuses the instruction id, which is what lets a worker recognise a repeat; each attempt
+ * still gets its own record, which is what lets a stale reply be told apart from a current one.
+ *
+ * <p>Both are derived in {@link SagaInstructions}, because an instruction's identity is part of
+ * building it. {@link #instructionId} and {@link #stepId} stay here as delegates for the callers that
+ * address the saga by name - the two command handlers writing a {@link StepRecord}, and the tests.
  */
 public final class IngestionSaga {
 
@@ -236,7 +270,7 @@ public final class IngestionSaga {
         return new Fail(reply.failure());
     }
 
-    // ——————————————————————————————————————————————————— layer 3: which step comes next?
+    // ——————————————————————————————— layer 3: the step failed - retry, work around, or undo
 
     /**
      * Something went wrong. Try again, work around it, or undo what has been done.
@@ -273,8 +307,9 @@ public final class IngestionSaga {
      * The same instruction again, one attempt later.
      *
      * <p><b>The same instruction id</b>, which is what lets the worker recognise a repeat - only the
-     * attempt and the step id change. Two steps cannot be rebuilt from the session alone, and
-     * {@link #rebuildableFromTheSession} says which.
+     * attempt and the step id change. Three steps cannot be rebuilt from the session alone, and
+     * {@link SagaInstructions#rebuildableFromTheSession} says which - VALIDATE carries the rows, LEARN
+     * the owner's answers, and PARSE has no instruction at all.
      */
     private NextAction retry(IngestionSessionEntity session, StepRecord running) {
         if (!SagaInstructions.rebuildableFromTheSession(running.step())) {
@@ -304,11 +339,19 @@ public final class IngestionSaga {
         return new Compensate(chain, cause);
     }
 
+    // ——————————————————————————— layer 4: the step succeeded - the order of the process
+
     /**
      * The step succeeded; this is where the order of the process lives.
      *
-     * <p>Every arm is one line, and the ones that are not - RESOLVE, MARK_IMPORTED, UNIMPORT - are the
-     * three places where what comes next genuinely depends on something.
+     * <p>Thirteen arms, twelve of them a single line, and the whole order readable top to bottom. That
+     * is the point of keeping it one switch: the module this family replaces spreads the same order
+     * across three state machines that diverge in the combinations nobody wrote down.
+     *
+     * <p>Three arms hand off to a named method instead of naming the next step, and they are exactly
+     * the three places where the answer <b>depends</b> on something: RESOLVE on whether the free ladder
+     * settled everything, MARK_IMPORTED on whether the bank sent a balance, UNIMPORT on whether
+     * anything was learned. UNIMPORT is also the only arm longer than a line, for the same reason.
      */
     private NextAction afterSuccess(IngestionSessionEntity session, StepReply reply, Instant now) {
         return switch (reply.step()) {
@@ -374,13 +417,19 @@ public final class IngestionSaga {
     /**
      * At most seven questions, and only about groups that carry weight.
      *
+     * <p>Two decisions, and only the first is the saga's: <b>that</b> the owner is asked at all. How
+     * many and about what belongs to {@code MaterialityFilter}, and what the filter is shown to
+     * {@code OpenGroupRecords} - the session's own records when it has them, the reply's summaries
+     * when it does not.
+     *
      * <p>When the policy asks nothing - AUTOPILOT, or every open group below the confidence floor - the
      * process carries straight on and the owner reviews the provisional categories after the import.
      */
     private NextAction askTheOwnerAboutWhatMatters(IngestionSessionEntity session,
                                                    List<GroupSummary> open, Instant now) {
         MaterialityFilter.Outcome filtered =
-                materialityFilter.apply(openGroupRecordsOf(session, open), session.getPolicy(), now);
+                materialityFilter.apply(OpenGroupRecords.of(session.getGroups(), open),
+                        session.getPolicy(), now);
         return filtered.asksNothing()
                 ? dispatchNext(session, IngestionStep.APPLY_RESOLUTION)
                 : new Ask(filtered.questions(), filtered.autoResolved());
@@ -456,25 +505,6 @@ public final class IngestionSaga {
         return session.getCounters() != null && session.getCounters().failedToImport() > 0
                 ? IngestionPhase.PARTIALLY_IMPORTED
                 : IngestionPhase.IMPORTED;
-    }
-
-    /** The session's own record of the groups a resolve pass reported still open. */
-    private static List<GroupRecord> openGroupRecordsOf(IngestionSessionEntity session,
-                                                        List<GroupSummary> open) {
-        List<String> openKeys = open.stream().map(summary -> summary.key().value()).toList();
-        List<GroupRecord> known = session.getGroups().stream()
-                .filter(group -> openKeys.contains(group.groupKey()))
-                .toList();
-        if (!known.isEmpty()) {
-            return known;
-        }
-        // A session that has not recorded its groups yet still has to be answerable - the summaries in
-        // the reply are what the filter needs, and they carry everything it reads.
-        return open.stream()
-                .map(summary -> new GroupRecord(summary.key().value(), summary.type(),
-                        summary.rowCount(), summary.total(), summary.samples(), summary.valueShare(),
-                        null, null, null))
-                .toList();
     }
 
     /**
