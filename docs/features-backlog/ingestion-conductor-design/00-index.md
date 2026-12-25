@@ -93,14 +93,42 @@ kontraktów. Tak samo jak `vidulum-cashflow-tests` i `vidulum-wealth-tests` dzi�
 
 | rzecz | wzór | przykład |
 |---|---|---|
-| komenda kroku (Kafka) | `<Czasownik><Rzecz>Command` | `ValidateRowsCommand` |
-| interfejs handlera (gniazdo) | `<Czasownik><Rzecz>Handler` | `ValidateRowsHandler` |
+| **polecenie kroku (saga)** | **tryb rozkazujący, bez sufiksu** | **`ValidateRows`, `ProvisionCategories`** |
+| interfejs polecenia | — | **`SagaInstruction`** |
+| interfejs handlera (gniazdo) | `<Czasownik><Rzecz>Handler extends `**`SagaInstructionHandler`** | `ValidateRowsHandler` |
+| marker gniazd sagi | — | **`SagaInstructionHandler`** (bez metod; `StepReplyHandler` go **nie** nosi) |
 | listener Kafki (implementacja) | `<Czasownik><Rzecz>Listener` | `ValidateRowsListener` |
-| komenda CQRS w module | `<Czasownik><Rzecz>CqrsCommand` | `ValidateRowsCqrsCommand` |
+| **komenda CQRS w module** | **`<Czasownik><Rzecz>Command`** | **`StartIngestionCommand`** |
 | wynik kroku | `<Rzecz><Imiesłów>` | `RowsValidated`, `CategoriesProvisioned` |
+| pakiet | `api/saga/<krok>/` — polecenie **razem z** gniazdem | `api/saga/validate_rows/` |
 | topic komendy | `ingestion.cmd.<krok>` | `ingestion.cmd.validate` |
 | topic odpowiedzi | `ingestion.reply` | jeden dla wszystkich kroków |
 | `groupId` konsumenta | nazwa modułu | `ingestion-staging` |
 
-Rozróżnienie `Command` (CQRS, w procesie) od `Command` (krok sagi, na topicu) jest opisane w §19
-dokumentu nadrzędnego i jest powodem sufiksu `CqrsCommand` w drugim rzędzie tabeli.
+**Poprawione 2026-12-20 — konwencja odwrócona wobec pierwotnej.** Wcześniej `...Command` należało do
+sagi, a CQRS miało dostać sufiks `CqrsCommand`. To obciążało niewłaściwą stronę: `Command` z
+`shared.cqrs` jest w **181 plikach** repozytorium, a poleceń sagi jest dwanaście — więc to saga
+dostała własne słowo, nie CQRS techniczny sufiks.
+
+Rozpoznanie, jak robią to inni (grudzień 2026), pokazało, że problemu nie rozwiązał nikt sufiksem, bo
+nikt nie miał obu `Command`-ów naraz:
+
+- **Eventuate Tram** nazywa swoje wiadomości `ReserveCreditCommand` — i **nie ma** CQRS-owego
+  `Command`, z którym mogłyby kolidować.
+- **MassTransit** ma otwartą dyskusję „Confusing nomenclature around Commands and Events (and Sagas)";
+  odpowiedź maintainera brzmi, że maszyna stanów „ma tylko eventy", a dokumentacja nie adresuje
+  rozróżnienia wiadomości sagi od zdarzeń domenowych.
+- **Temporal** porzucił to słowo i mówi o **activities**.
+
+Poszliśmy drogą Temporala — zmiana słownika zamiast kwalifikowania kolizji — plus konwencją
+gramatyczną, którą te frameworki podają zgodnie: **polecenie w trybie rozkazującym, wynik w imiesłowie
+przeszłym**. Dzięki temu para tłumaczy się sama i sufiks jest zbędny:
+
+```
+ValidateRows         →  RowsValidated
+ProvisionCategories  →  CategoriesProvisioned
+ConfirmBalance       →  BalanceConfirmed
+```
+
+Pole `commandId` nazywa się odtąd `instructionId`, a `StepCommand` nie istnieje. §19 dokumentu
+nadrzędnego opisuje trzy znaczenia słowa „command" w tym repo i po tej zmianie zostały dwa.

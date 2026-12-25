@@ -20,7 +20,7 @@ public record StepReply(
         String sessionId,
         String stepId,
         IngestionStep step,
-        String commandId,
+        String instructionId,
         StepStatus status,
         /** Null for FAILED and REJECTED. */
         StepOutcome outcome,
@@ -32,7 +32,7 @@ public record StepReply(
         Objects.requireNonNull(sessionId, "sessionId is required");
         Objects.requireNonNull(stepId, "stepId is required");
         Objects.requireNonNull(step, "step is required");
-        Objects.requireNonNull(commandId, "commandId is required");
+        Objects.requireNonNull(instructionId, "instructionId is required");
         Objects.requireNonNull(status, "status is required");
         Objects.requireNonNull(occurredAt, "occurredAt is required");
 
@@ -58,26 +58,26 @@ public record StepReply(
     }
 
     public static StepReply succeeded(String sessionId, String stepId, IngestionStep step,
-                                      String commandId, StepOutcome outcome, Instant occurredAt) {
-        return new StepReply(sessionId, stepId, step, commandId, StepStatus.SUCCEEDED, outcome, null,
+                                      String instructionId, StepOutcome outcome, Instant occurredAt) {
+        return new StepReply(sessionId, stepId, step, instructionId, StepStatus.SUCCEEDED, outcome, null,
                 occurredAt);
     }
 
     public static StepReply partial(String sessionId, String stepId, IngestionStep step,
-                                    String commandId, StepOutcome progress, Instant occurredAt) {
-        return new StepReply(sessionId, stepId, step, commandId, StepStatus.PARTIAL, progress, null,
+                                    String instructionId, StepOutcome progress, Instant occurredAt) {
+        return new StepReply(sessionId, stepId, step, instructionId, StepStatus.PARTIAL, progress, null,
                 occurredAt);
     }
 
     public static StepReply failed(String sessionId, String stepId, IngestionStep step,
-                                   String commandId, Failure failure, Instant occurredAt) {
-        return new StepReply(sessionId, stepId, step, commandId, StepStatus.FAILED, null, failure,
+                                   String instructionId, Failure failure, Instant occurredAt) {
+        return new StepReply(sessionId, stepId, step, instructionId, StepStatus.FAILED, null, failure,
                 occurredAt);
     }
 
     public static StepReply rejected(String sessionId, String stepId, IngestionStep step,
-                                     String commandId, Failure failure, Instant occurredAt) {
-        return new StepReply(sessionId, stepId, step, commandId, StepStatus.REJECTED, null,
+                                     String instructionId, Failure failure, Instant occurredAt) {
+        return new StepReply(sessionId, stepId, step, instructionId, StepStatus.REJECTED, null,
                 failure.retryable()
                         ? new Failure(failure.code(), failure.message(), false, failure.step())
                         : failure,

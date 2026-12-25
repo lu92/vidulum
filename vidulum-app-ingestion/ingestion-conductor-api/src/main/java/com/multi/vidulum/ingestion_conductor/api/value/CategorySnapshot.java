@@ -18,7 +18,7 @@ import java.util.Set;
  *
  * <p><b>A list of entries rather than a set plus a parent map, and that was decided by the wire.</b>
  * The first shape here was {@code Map<TypedCategory, CategoryName> parents}; Jackson has no key
- * deserialiser for a record, so the command carrying it serialised and could not be read back -
+ * deserialiser for a record, so the instruction carrying it serialised and could not be read back -
  * "cannot find a (Map) Key deserializer". Putting the parent on the entry removes the map, and the
  * lookups below iterate: a cash flow has tens of categories, not thousands.
  */

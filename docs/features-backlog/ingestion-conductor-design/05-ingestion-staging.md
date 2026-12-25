@@ -131,7 +131,7 @@ którą dzisiejszy `StageTransactionsCommandHandler` ma i którą trzeba przenie
 | `shouldIgnoreBlankCounterparty` | oba konta puste → `false`, zero wywołań do profilu per wiersz |
 | `shouldDetectSelfTransferWhenAiSwappedColumns` | OUTFLOW z kontem własnym w `sourceAccountNumber` → wykryty (fallback `counterpartyAccount()`) |
 | `shouldAskUserProfileOncePerSession` | 402 wiersze → **1** wywołanie `UserFinancialProfileApi` |
-| `shouldTakeOwnerFromTheCommandNotFromTheSkeleton` | `ValidateRowsCommand.owner` ustawione → `skeleton.owner()` **nie** wołane (conductor zna ownera z JWT; pomiar w [pliku 10, §5](10-granice-artefaktow.md)) |
+| `shouldTakeOwnerFromTheCommandNotFromTheSkeleton` | `ValidateRows.owner` ustawione → `skeleton.owner()` **nie** wołane (conductor zna ownera z JWT; pomiar w [pliku 10, §5](10-granice-artefaktow.md)) |
 
 ### C. Grupowanie — unit
 
@@ -148,7 +148,7 @@ którą dzisiejszy `StageTransactionsCommandHandler` ma i którą trzeba przenie
 
 | test | given → then |
 |---|---|
-| `shouldStoreEveryRowWithValidationAndGroup` | `ValidateRowsCommand(402)` → 402 dokumenty; losowy wiersz asercją **całoobiektową** przez konstruktor `StagedRowView` |
+| `shouldStoreEveryRowWithValidationAndGroup` | `ValidateRows(402)` → 402 dokumenty; losowy wiersz asercją **całoobiektową** przez konstruktor `StagedRowView` |
 | `shouldReplyWithCountsAndGroups` | → `RowsValidated(total=402, valid=381, duplicate=15, rejected=6, groups=38)`, asercja całoobiektowa |
 | `shouldDeriveTheHighWaterMarkFromAlreadyImported` | `alreadyImported` zwraca `ImportedTransaction` z `paidDate` → maksimum policzone **bez dodatkowego żądania**; pusty cash flow → brak wysokiej wody, zero odmów |
 | `shouldReportAGapWhenTheFileStartsAfterTheHighWaterMark` | wysoka woda 31 XII, plik od 1 II → `coverage.gapBefore` wypełnione; wyrównanie salda **zablokowane**, dopóki owner nie potwierdzi świadomie |
@@ -156,12 +156,12 @@ którą dzisiejszy `StageTransactionsCommandHandler` ma i którą trzeba przenie
 | `shouldFlagAFileEntirelyOlderThanTheData` | cały plik starszy niż wysoka woda → ostrzeżenie „na pewno ten plik?", a nie cicha seria duplikatów |
 | `shouldAskExactlyFourExternalQuestions` | atrapy liczące wywołania → `skeletonOf` 1×, `monthStatusesOf` 1×, `alreadyImported` 1×, profil 1× na **cały** batch 402 wierszy |
 | `shouldHandleChunkedCommand` | 3 chunki po 150 wierszy → jedna odpowiedź po ostatnim, 402 dokumenty, zero duplikatów |
-| `shouldBeIdempotentOnRetry` | ta sama komenda z tym samym `commandId` dwa razy → 402 dokumenty, nie 804 |
-| `shouldApplyGroupResolutionToAllItsRows` | `ApplyResolutionCommand` z 1 grupą 34-wierszową → 34 wiersze z `resolution`, pozostałe bez |
+| `shouldBeIdempotentOnRetry` | ta sama komenda z tym samym `instructionId` dwa razy → 402 dokumenty, nie 804 |
+| `shouldApplyGroupResolutionToAllItsRows` | `ApplyResolution` z 1 grupą 34-wierszową → 34 wiersze z `resolution`, pozostałe bez |
 | `shouldMarkProvisionalResolution` | rozstrzygnięcie `FALLBACK` → `resolution.provisional == true` na wierszach |
 | `shouldNotTouchRowsOfAnotherSession` | dwie sesje tego samego cash flow → update tylko swoich |
 | `shouldMarkImportedPairs` | 381 par → `importResult.cashChangeId`; nieznany `rowId` pominięty bez wyjątku |
-| `shouldDiscardOnlyItsOwnRows` | `DiscardRowsCommand` → usuwa 402 wiersze tej sesji, wiersze drugiej zostają |
+| `shouldDiscardOnlyItsOwnRows` | `DiscardRows` → usuwa 402 wiersze tej sesji, wiersze drugiej zostają |
 | `shouldReplyFailedWhenRepositoryBreaks` | atrapa repozytorium rzuca → `StepReply(FAILED, retryable=true)`, nic nie połknięte |
 | `shouldPageRowsThroughTheContract` | 402 wiersze, `size=100` → 5 stron, `total==402`, brak powtórzeń między stronami |
 

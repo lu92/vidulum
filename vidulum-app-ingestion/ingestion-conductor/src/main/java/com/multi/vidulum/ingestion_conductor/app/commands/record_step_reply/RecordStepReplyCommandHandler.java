@@ -14,6 +14,7 @@ import com.multi.vidulum.ingestion_conductor.api.RowsDiscarded;
 import com.multi.vidulum.ingestion_conductor.api.RowsImported;
 import com.multi.vidulum.ingestion_conductor.api.RowsValidated;
 import com.multi.vidulum.ingestion_conductor.api.SessionId;
+import com.multi.vidulum.ingestion_conductor.api.saga.SagaInstruction;
 import com.multi.vidulum.ingestion_conductor.api.StepOutcome;
 import com.multi.vidulum.ingestion_conductor.api.StepReply;
 import com.multi.vidulum.ingestion_conductor.api.StepStatus;
@@ -54,8 +55,8 @@ import java.util.Optional;
  * <ul>
  *   <li><b>A reply for a session that no longer exists</b> - retention removed it, or it was never
  *       there. Logged and dropped: a listener that throws here stops consuming for everybody.
- *   <li><b>A duplicate</b> - the same command id, whose step is already closed.
- *   <li><b>A reply for a superseded attempt</b> - the command id is the same by design, so only the
+ *   <li><b>A duplicate</b> - the same instruction id, whose step is already closed.
+ *   <li><b>A reply for a superseded attempt</b> - the instruction id is the same by design, so only the
  *       step id can tell attempt two's answer from attempt three's.
  * </ul>
  *
@@ -90,7 +91,7 @@ public class RecordStepReplyCommandHandler implements CommandHandler<RecordStepR
         if (action instanceof NextAction.Ignore ignore) {
             // Progress on the running step is the one Ignore that still has something to write down.
             if (reply.status() == StepStatus.PARTIAL
-                    && session.isCurrentReply(reply.stepId(), reply.commandId())) {
+                    && session.isCurrentReply(reply.stepId(), reply.instructionId())) {
                 absorb(session, reply.outcome(), now);
                 repository.save(session);
                 return null;
@@ -109,7 +110,7 @@ public class RecordStepReplyCommandHandler implements CommandHandler<RecordStepR
     /** Turns the decision into writes and at most one send. */
     private void apply(IngestionSessionEntity session, NextAction action, Instant now) {
         switch (action) {
-            case NextAction.Dispatch dispatch -> send(session, dispatch.command(), now);
+            case NextAction.Dispatch dispatch -> send(session, dispatch.instruction(), now);
 
             case NextAction.Ask ask -> {
                 session.recordDecisions(asDecisionRecords(ask, now), now);
@@ -147,22 +148,22 @@ public class RecordStepReplyCommandHandler implements CommandHandler<RecordStepR
      * Records the step, saves, then sends - in that order.
      *
      * <p>A crash between the write and the send leaves a step with no reply, which the recovery
-     * scheduler resumes with the same command id (task W3). The other order loses the command with
-     * nothing to show that it ever existed.
+     * scheduler resumes with the same instruction id (task W3). The other order loses the instruction
+     * with nothing to show that it ever existed.
      */
-    private void send(IngestionSessionEntity session,
-                      com.multi.vidulum.ingestion_conductor.api.StepCommand command, Instant now) {
+    private void send(IngestionSessionEntity session, SagaInstruction instruction, Instant now) {
         // A compensating step moves no phase: the session keeps whatever it had reached - FAILED, or
         // the import it is undoing - and only becomes COMPENSATED when the chain finishes. Moving it
         // here is what the terminal-phase guard on the entity caught, and the guard was right: a
         // session that is being undone must not start claiming it is importing again.
-        phaseFor(command.step()).ifPresent(phase -> session.moveTo(phase, now));
+        phaseFor(instruction.step()).ifPresent(phase -> session.moveTo(phase, now));
         session.beginStep(
-                IngestionSaga.stepId(session, command.step(), occurrenceIn(command.commandId()),
-                        command.attempt()),
-                command.step(), command.attempt(), command.commandId(), now, saga.deadlineFor(now));
+                IngestionSaga.stepId(session, instruction.step(),
+                        occurrenceIn(instruction.instructionId()), instruction.attempt()),
+                instruction.step(), instruction.attempt(), instruction.instructionId(), now,
+                saga.deadlineFor(now));
         repository.save(session);
-        dispatcher.dispatch(command);
+        dispatcher.dispatch(instruction);
     }
 
     /**
@@ -183,14 +184,14 @@ public class RecordStepReplyCommandHandler implements CommandHandler<RecordStepR
         };
     }
 
-    /** The occurrence encoded in a derived command id - see {@link IngestionSaga}. */
-    private static int occurrenceIn(String commandId) {
-        int lastColon = commandId.lastIndexOf(':');
+    /** The occurrence encoded in a derived instruction id - see {@link IngestionSaga}. */
+    private static int occurrenceIn(String instructionId) {
+        int lastColon = instructionId.lastIndexOf(':');
         if (lastColon < 0) {
             return 1;
         }
         try {
-            return Integer.parseInt(commandId.substring(lastColon + 1));
+            return Integer.parseInt(instructionId.substring(lastColon + 1));
         } catch (NumberFormatException e) {
             return 1;
         }

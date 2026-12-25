@@ -3,31 +3,32 @@ package com.multi.vidulum.ingestion_conductor.saga;
 import com.multi.vidulum.common.CashFlowId;
 import com.multi.vidulum.common.UserId;
 import com.multi.vidulum.ingestion_conductor.api.IngestionStep;
-import com.multi.vidulum.ingestion_conductor.api.StepCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ApplyResolutionCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ClassifyGroupsCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.CompensateImportCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ConfirmBalanceCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.DiscardRowsCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ForgetLearnedCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ImportRowsCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.LearnDecisionsCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.MarkImportedCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ProvisionCategoriesCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ResolveCategoriesCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ValidateRowsCommand;
-import com.multi.vidulum.ingestion_conductor.api.handler.ApplyResolutionHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ClassifyGroupsHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.CompensateImportHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ConfirmBalanceHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.DiscardRowsHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ForgetLearnedHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ImportRowsHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.LearnDecisionsHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.MarkImportedHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ProvisionCategoriesHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ResolveCategoriesHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ValidateRowsHandler;
+import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
+import com.multi.vidulum.ingestion_conductor.api.saga.SagaInstruction;
+import com.multi.vidulum.ingestion_conductor.api.saga.apply_resolution.ApplyResolution;
+import com.multi.vidulum.ingestion_conductor.api.saga.classify_groups.ClassifyGroups;
+import com.multi.vidulum.ingestion_conductor.api.saga.compensate_import.CompensateImport;
+import com.multi.vidulum.ingestion_conductor.api.saga.confirm_balance.ConfirmBalance;
+import com.multi.vidulum.ingestion_conductor.api.saga.discard_rows.DiscardRows;
+import com.multi.vidulum.ingestion_conductor.api.saga.forget_learned.ForgetLearned;
+import com.multi.vidulum.ingestion_conductor.api.saga.import_rows.ImportRows;
+import com.multi.vidulum.ingestion_conductor.api.saga.learn_decisions.LearnDecisions;
+import com.multi.vidulum.ingestion_conductor.api.saga.mark_imported.MarkImported;
+import com.multi.vidulum.ingestion_conductor.api.saga.provision_categories.ProvisionCategories;
+import com.multi.vidulum.ingestion_conductor.api.saga.resolve_categories.ResolveCategories;
+import com.multi.vidulum.ingestion_conductor.api.saga.validate_rows.ValidateRows;
+import com.multi.vidulum.ingestion_conductor.api.saga.apply_resolution.ApplyResolutionHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.classify_groups.ClassifyGroupsHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.compensate_import.CompensateImportHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.confirm_balance.ConfirmBalanceHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.discard_rows.DiscardRowsHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.forget_learned.ForgetLearnedHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.import_rows.ImportRowsHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.learn_decisions.LearnDecisionsHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.mark_imported.MarkImportedHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.provision_categories.ProvisionCategoriesHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.resolve_categories.ResolveCategoriesHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.validate_rows.ValidateRowsHandler;
 import com.multi.vidulum.ingestion_conductor.api.value.CategorySnapshot;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -43,12 +44,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Every command reaches its own socket, and an absent worker fails loudly.
+ * Every instruction reaches its own socket, and an absent worker fails loudly.
  *
  * <p>A dispatch that silently does nothing is the exact shape of defect this design exists to remove -
  * the module it replaces emits six events to a topic with no consumer at all and nobody notices.
  */
-@DisplayName("The local dispatcher routes every command and never swallows one")
+@DisplayName("The local dispatcher routes every instruction and never swallows one")
 class InProcessStepDispatcherTest {
 
     private static final String SESSION = "ING-7f3a9c21";
@@ -58,10 +59,10 @@ class InProcessStepDispatcherTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("everyCommand")
-    void shouldRouteEveryCommandToItsHandler(IngestionStep step, StepCommand command) {
+    void shouldRouteEveryCommandToItsHandler(IngestionStep step, SagaInstruction instruction) {
         StepDispatcher dispatcher = dispatcherWithEveryHandler();
 
-        dispatcher.dispatch(command);
+        dispatcher.dispatch(instruction);
 
         assertThat(received)
                 .withFailMessage("%s reached %s", step, received)
@@ -70,7 +71,7 @@ class InProcessStepDispatcherTest {
 
     /**
      * The family is built one module at a time, so a worker that is not on the classpath yet is a
-     * legitimate state - but a command for it must not disappear.
+     * legitimate state - but a instruction for it must not disappear.
      */
     @Test
     void shouldFailLoudlyWhenNoWorkerAnswersTheStep() {
@@ -78,7 +79,7 @@ class InProcessStepDispatcherTest {
                 none(), none(), none(), none(), none(), none(),
                 none(), none(), none(), none(), none(), none());
 
-        assertThatThrownBy(() -> dispatcher.dispatch(new DiscardRowsCommand(SESSION, "cmd", 1)))
+        assertThatThrownBy(() -> dispatcher.dispatch(new DiscardRows(SESSION, "cmd", 1)))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("DISCARD_ROWS")
                 .hasMessageContaining(SESSION);
@@ -89,7 +90,7 @@ class InProcessStepDispatcherTest {
         assertThat(dispatcherWithEveryHandler().transport()).isEqualTo("in-process");
     }
 
-    /** Twelve commands, twelve routes - PARSE has neither, because the conductor does it itself. */
+    /** Twelve instructions, twelve routes - PARSE has neither, because the conductor does it itself. */
     @Test
     void shouldCoverEveryDispatchedStep() {
         List<IngestionStep> dispatched = java.util.Arrays.stream(IngestionStep.values())
@@ -102,47 +103,47 @@ class InProcessStepDispatcherTest {
 
     static java.util.stream.Stream<org.junit.jupiter.params.provider.Arguments> everyCommand() {
         return java.util.stream.Stream.of(
-                args(IngestionStep.VALIDATE, new ValidateRowsCommand(SESSION, "c", 1, CASH_FLOW,
-                        UserId.of("U10000001"), null, null, 0, 1, List.of())),
-                args(IngestionStep.RESOLVE, new ResolveCategoriesCommand(SESSION, "c", 1, CASH_FLOW,
+                args(IngestionStep.VALIDATE, new ValidateRows(SESSION, "c", 1, CASH_FLOW,
+                        UserId.of("U10000001"), null, null, OwnedAccounts.none(), 0, 1, List.of())),
+                args(IngestionStep.RESOLVE, new ResolveCategories(SESSION, "c", 1, CASH_FLOW,
                         1, List.of(), CategorySnapshot.empty(), List.of())),
-                args(IngestionStep.CLASSIFY, new ClassifyGroupsCommand(SESSION, "c", 1, CASH_FLOW,
+                args(IngestionStep.CLASSIFY, new ClassifyGroups(SESSION, "c", 1, CASH_FLOW,
                         "pl", List.of(), CategorySnapshot.empty())),
-                args(IngestionStep.LEARN, new LearnDecisionsCommand(SESSION, "c", 1, CASH_FLOW,
+                args(IngestionStep.LEARN, new LearnDecisions(SESSION, "c", 1, CASH_FLOW,
                         List.of())),
-                args(IngestionStep.APPLY_RESOLUTION, new ApplyResolutionCommand(SESSION, "c", 1,
+                args(IngestionStep.APPLY_RESOLUTION, new ApplyResolution(SESSION, "c", 1,
                         Map.of())),
-                args(IngestionStep.PROVISION_CATEGORIES, new ProvisionCategoriesCommand(SESSION, "c",
+                args(IngestionStep.PROVISION_CATEGORIES, new ProvisionCategories(SESSION, "c",
                         1, CASH_FLOW, null)),
-                args(IngestionStep.IMPORT, new ImportRowsCommand(SESSION, "c", 1, CASH_FLOW, 100, 50)),
-                args(IngestionStep.MARK_IMPORTED, new MarkImportedCommand(SESSION, "c", 1, List.of())),
-                args(IngestionStep.CONFIRM_BALANCE, new ConfirmBalanceCommand(SESSION, "c", 1,
+                args(IngestionStep.IMPORT, new ImportRows(SESSION, "c", 1, CASH_FLOW, 100, 50)),
+                args(IngestionStep.MARK_IMPORTED, new MarkImported(SESSION, "c", 1, List.of())),
+                args(IngestionStep.CONFIRM_BALANCE, new ConfirmBalance(SESSION, "c", 1,
                         CASH_FLOW, LocalDate.parse("2025-12-31"), null, null, false)),
-                args(IngestionStep.UNIMPORT, new CompensateImportCommand(SESSION, "c", 1, CASH_FLOW,
+                args(IngestionStep.UNIMPORT, new CompensateImport(SESSION, "c", 1, CASH_FLOW,
                         List.of(), List.of())),
-                args(IngestionStep.UNLEARN, new ForgetLearnedCommand(SESSION, "c", 1, CASH_FLOW,
+                args(IngestionStep.UNLEARN, new ForgetLearned(SESSION, "c", 1, CASH_FLOW,
                         List.of(), List.of())),
-                args(IngestionStep.DISCARD_ROWS, new DiscardRowsCommand(SESSION, "c", 1)));
+                args(IngestionStep.DISCARD_ROWS, new DiscardRows(SESSION, "c", 1)));
     }
 
     private static org.junit.jupiter.params.provider.Arguments args(IngestionStep step,
-                                                                    StepCommand command) {
-        return org.junit.jupiter.params.provider.Arguments.of(step, command);
+                                                                    SagaInstruction instruction) {
+        return org.junit.jupiter.params.provider.Arguments.of(step, instruction);
     }
 
     private StepDispatcher dispatcherWithEveryHandler() {
-        ValidateRowsHandler validate = command -> received.add(IngestionStep.VALIDATE);
-        ResolveCategoriesHandler resolve = command -> received.add(IngestionStep.RESOLVE);
-        ClassifyGroupsHandler classify = command -> received.add(IngestionStep.CLASSIFY);
-        LearnDecisionsHandler learn = command -> received.add(IngestionStep.LEARN);
-        ApplyResolutionHandler apply = command -> received.add(IngestionStep.APPLY_RESOLUTION);
-        ProvisionCategoriesHandler provision = command -> received.add(IngestionStep.PROVISION_CATEGORIES);
-        ImportRowsHandler importRows = command -> received.add(IngestionStep.IMPORT);
-        MarkImportedHandler mark = command -> received.add(IngestionStep.MARK_IMPORTED);
-        ConfirmBalanceHandler confirm = command -> received.add(IngestionStep.CONFIRM_BALANCE);
-        CompensateImportHandler unimport = command -> received.add(IngestionStep.UNIMPORT);
-        ForgetLearnedHandler unlearn = command -> received.add(IngestionStep.UNLEARN);
-        DiscardRowsHandler discard = command -> received.add(IngestionStep.DISCARD_ROWS);
+        ValidateRowsHandler validate = instruction -> received.add(IngestionStep.VALIDATE);
+        ResolveCategoriesHandler resolve = instruction -> received.add(IngestionStep.RESOLVE);
+        ClassifyGroupsHandler classify = instruction -> received.add(IngestionStep.CLASSIFY);
+        LearnDecisionsHandler learn = instruction -> received.add(IngestionStep.LEARN);
+        ApplyResolutionHandler apply = instruction -> received.add(IngestionStep.APPLY_RESOLUTION);
+        ProvisionCategoriesHandler provision = instruction -> received.add(IngestionStep.PROVISION_CATEGORIES);
+        ImportRowsHandler importRows = instruction -> received.add(IngestionStep.IMPORT);
+        MarkImportedHandler mark = instruction -> received.add(IngestionStep.MARK_IMPORTED);
+        ConfirmBalanceHandler confirm = instruction -> received.add(IngestionStep.CONFIRM_BALANCE);
+        CompensateImportHandler unimport = instruction -> received.add(IngestionStep.UNIMPORT);
+        ForgetLearnedHandler unlearn = instruction -> received.add(IngestionStep.UNLEARN);
+        DiscardRowsHandler discard = instruction -> received.add(IngestionStep.DISCARD_ROWS);
 
         return new InProcessStepDispatcher(provider(validate), provider(resolve), provider(classify),
                 provider(learn), provider(apply), provider(provision), provider(importRows),

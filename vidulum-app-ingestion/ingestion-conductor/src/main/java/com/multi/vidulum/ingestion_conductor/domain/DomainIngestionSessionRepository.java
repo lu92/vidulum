@@ -12,7 +12,7 @@ import java.util.Optional;
  *
  * <p>A domain-facing interface over the Spring Data one, so that nothing in the saga or the REST
  * layer holds a {@code MongoRepository}. The two questions beyond the obvious are both load-bearing:
- * {@link #findActiveFor} is the guard that keeps two concurrent sessions off one cash flow in SETUP
+ * {@link #activeSessionIdFor} is the guard that keeps two concurrent sessions off one cash flow in SETUP
  * (task S7), and {@link #findBySha256} is what makes starting idempotent - the same bytes uploaded
  * twice are the same session rather than a second import.
  */
@@ -26,16 +26,22 @@ public interface DomainIngestionSessionRepository {
     List<IngestionSessionEntity> findByCashFlow(CashFlowId cashFlowId);
 
     /**
-     * The session of this cash flow that has not finished, if there is one.
+     * The id of this cash flow's unfinished session, if there is one.
+     *
+     * <p><b>The id and not the session</b>, because the one caller only needs to know whether one is
+     * there - loading a whole document to read a single field is work nobody asked for. Not a bare
+     * {@code boolean} either: the refusal has to <i>name</i> the running session, since the screen
+     * renders it as a link to that session rather than as an error (specification 12).
      *
      * <p>At most one may exist while the cash flow is in SETUP: without {@code deleteImported} on the
      * cash flow contract (task X2), compensation can only undo everything, so two overlapping
      * sessions would make an undo of one an undo of both.
      */
-    Optional<IngestionSessionEntity> findActiveFor(CashFlowId cashFlowId);
+    Optional<SessionId> activeSessionIdFor(CashFlowId cashFlowId);
 
     /** The session already started from these exact bytes, if any - idempotent start. */
-    Optional<IngestionSessionEntity> findBySha256(CashFlowId cashFlowId, String canonicalCsvSha256);
+    Optional<IngestionSessionEntity> findBySha256(CashFlowId cashFlowId,
+                                                 Fingerprint canonicalCsvFingerprint);
 
     /**
      * Sessions in a non-terminal phase whose current step has gone past its deadline.

@@ -1,7 +1,7 @@
 package com.multi.vidulum.ingestion_conductor.saga;
 
 import com.multi.vidulum.ingestion_conductor.api.Failure;
-import com.multi.vidulum.ingestion_conductor.api.StepCommand;
+import com.multi.vidulum.ingestion_conductor.api.saga.SagaInstruction;
 import com.multi.vidulum.ingestion_conductor.domain.IngestionPhase;
 
 import java.util.List;
@@ -15,10 +15,11 @@ import java.util.List;
  */
 public sealed interface NextAction {
 
-    /** Ask a worker to do the next step. A retry is this too, with the same commandId. */
-    record Dispatch(StepCommand command) implements NextAction {
+    /** Ask a worker to do the next step. A retry is this too, with the same instructionId. */
+    record Dispatch(SagaInstruction instruction) implements NextAction {
         public Dispatch {
-            java.util.Objects.requireNonNull(command, "a dispatch without a command decides nothing");
+            java.util.Objects.requireNonNull(instruction,
+                    "a dispatch without an instruction decides nothing");
         }
     }
 
@@ -53,12 +54,12 @@ public sealed interface NextAction {
      * the previous replies, because undoing the import before forgetting what it taught would leave a
      * pattern learned from an import that no longer exists.
      */
-    record Compensate(List<StepCommand> chain, Failure cause) implements NextAction {
+    record Compensate(List<SagaInstruction> chain, Failure cause) implements NextAction {
         public Compensate {
             chain = chain == null ? List.of() : List.copyOf(chain);
         }
 
-        public java.util.Optional<StepCommand> first() {
+        public java.util.Optional<SagaInstruction> first() {
             return chain.isEmpty() ? java.util.Optional.empty() : java.util.Optional.of(chain.getFirst());
         }
     }

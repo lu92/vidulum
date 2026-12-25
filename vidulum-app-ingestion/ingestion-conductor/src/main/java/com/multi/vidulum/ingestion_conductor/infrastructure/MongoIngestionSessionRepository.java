@@ -2,6 +2,7 @@ package com.multi.vidulum.ingestion_conductor.infrastructure;
 
 import com.multi.vidulum.common.CashFlowId;
 import com.multi.vidulum.ingestion_conductor.api.SessionId;
+import com.multi.vidulum.ingestion_conductor.domain.Fingerprint;
 import com.multi.vidulum.ingestion_conductor.domain.DomainIngestionSessionRepository;
 import com.multi.vidulum.ingestion_conductor.domain.IngestionPhase;
 import com.multi.vidulum.ingestion_conductor.domain.IngestionSessionEntity;
@@ -41,13 +42,19 @@ public class MongoIngestionSessionRepository implements DomainIngestionSessionRe
     }
 
     @Override
-    public Optional<IngestionSessionEntity> findActiveFor(CashFlowId cashFlowId) {
-        return repository.findByCashFlowIdAndPhaseIn(cashFlowId.id(), RUNNING).stream().findFirst();
+    public Optional<SessionId> activeSessionIdFor(CashFlowId cashFlowId) {
+        return repository.findIdByCashFlowIdAndPhaseIn(cashFlowId.id(), RUNNING).stream()
+                .findFirst()
+                .map(IngestionSessionMongoRepository.SessionIdOnly::getSessionId)
+                .map(SessionId::of);
     }
 
     @Override
-    public Optional<IngestionSessionEntity> findBySha256(CashFlowId cashFlowId, String canonicalCsvSha256) {
-        return repository.findByCashFlowIdAndCanonicalCsvSha256(cashFlowId.id(), canonicalCsvSha256);
+    public Optional<IngestionSessionEntity> findBySha256(CashFlowId cashFlowId,
+                                                        Fingerprint canonicalCsvFingerprint) {
+        // Unwrapped here and nowhere else: the index and the derived query are on a plain string field.
+        return repository.findByCashFlowIdAndCanonicalCsvSha256(cashFlowId.id(),
+                canonicalCsvFingerprint.value());
     }
 
     @Override

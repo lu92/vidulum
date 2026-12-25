@@ -1,5 +1,6 @@
 package com.multi.vidulum.ingestion_conductor.saga;
 
+import com.multi.vidulum.ingestion_conductor.api.saga.confirm_balance.ConfirmBalance;
 import com.multi.vidulum.cashflow.api.Type;
 import com.multi.vidulum.common.CashChangeId;
 import com.multi.vidulum.common.CategoryName;
@@ -12,6 +13,7 @@ import com.multi.vidulum.ingestion_conductor.api.GroupsClassified;
 import com.multi.vidulum.ingestion_conductor.api.ImportMarked;
 import com.multi.vidulum.ingestion_conductor.api.ImportProgress;
 import com.multi.vidulum.ingestion_conductor.api.IngestionStep;
+import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
 import com.multi.vidulum.ingestion_conductor.api.ResolutionApplied;
 import com.multi.vidulum.ingestion_conductor.api.RowsImported;
 import com.multi.vidulum.ingestion_conductor.api.RowsValidated;
@@ -20,13 +22,13 @@ import com.multi.vidulum.ingestion_conductor.api.StepReply;
 import com.multi.vidulum.ingestion_conductor.api.StepStatus;
 import com.multi.vidulum.ingestion_conductor.api.CategoriesProvisioned;
 import com.multi.vidulum.ingestion_conductor.api.DecisionsLearned;
-import com.multi.vidulum.ingestion_conductor.api.command.ApplyResolutionCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ClassifyGroupsCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ImportRowsCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.MarkImportedCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ProvisionCategoriesCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ResolveCategoriesCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ValidateRowsCommand;
+import com.multi.vidulum.ingestion_conductor.api.saga.apply_resolution.ApplyResolution;
+import com.multi.vidulum.ingestion_conductor.api.saga.classify_groups.ClassifyGroups;
+import com.multi.vidulum.ingestion_conductor.api.saga.import_rows.ImportRows;
+import com.multi.vidulum.ingestion_conductor.api.saga.mark_imported.MarkImported;
+import com.multi.vidulum.ingestion_conductor.api.saga.provision_categories.ProvisionCategories;
+import com.multi.vidulum.ingestion_conductor.api.saga.resolve_categories.ResolveCategories;
+import com.multi.vidulum.ingestion_conductor.api.saga.validate_rows.ValidateRows;
 import com.multi.vidulum.ingestion_conductor.api.value.BalanceSource;
 import com.multi.vidulum.ingestion_conductor.api.value.GroupSummary;
 import com.multi.vidulum.ingestion_conductor.api.value.ImportedPair;
@@ -72,10 +74,10 @@ class IngestionSagaTest {
     void shouldDispatchValidateAfterParse() {
         IngestionSessionEntity session = session(IngestionPhase.PARSED);
 
-        NextAction action = saga.start(session, List.of(), NOW);
+        NextAction action = saga.start(session, List.of(), OwnedAccounts.none(), NOW);
 
         assertThat(action).isInstanceOfSatisfying(NextAction.Dispatch.class, dispatch ->
-                assertThat(dispatch.command()).isInstanceOf(ValidateRowsCommand.class));
+                assertThat(dispatch.instruction()).isInstanceOf(ValidateRows.class));
     }
 
     @Test
@@ -86,7 +88,7 @@ class IngestionSagaTest {
                 new RowsValidated(402, 381, 15, 6, List.of(), List.of(), List.of())), NOW);
 
         assertThat(action).isInstanceOfSatisfying(NextAction.Dispatch.class, dispatch ->
-                assertThat(dispatch.command()).isInstanceOfSatisfying(ResolveCategoriesCommand.class,
+                assertThat(dispatch.instruction()).isInstanceOfSatisfying(ResolveCategories.class,
                         resolve -> {
                             assertThat(resolve.pass()).isEqualTo(1);
                             assertThat(resolve.suggestions())
@@ -104,7 +106,7 @@ class IngestionSagaTest {
                 new CategoriesResolved(java.util.Map.of(), List.of(), null)), NOW);
 
         assertThat(action).isInstanceOfSatisfying(NextAction.Dispatch.class, dispatch ->
-                assertThat(dispatch.command()).isInstanceOf(ApplyResolutionCommand.class));
+                assertThat(dispatch.instruction()).isInstanceOf(ApplyResolution.class));
     }
 
     @Test
@@ -116,7 +118,7 @@ class IngestionSagaTest {
                 new CategoriesResolved(java.util.Map.of(), open, null)), NOW);
 
         assertThat(action).isInstanceOfSatisfying(NextAction.Dispatch.class, dispatch ->
-                assertThat(dispatch.command()).isInstanceOfSatisfying(ClassifyGroupsCommand.class,
+                assertThat(dispatch.instruction()).isInstanceOfSatisfying(ClassifyGroups.class,
                         classify -> assertThat(classify.openGroups())
                                 .withFailMessage("the model is asked about the open groups and no others")
                                 .hasSize(29)));
@@ -130,13 +132,13 @@ class IngestionSagaTest {
         session.finishStep("resolve-1", StepStatus.SUCCEEDED, "r", null, NOW);
         session.beginStep(IngestionSaga.stepId(session, IngestionStep.CLASSIFY, 1, 1),
                 IngestionStep.CLASSIFY, 1,
-                IngestionSaga.commandId(session, IngestionStep.CLASSIFY, 1), NOW, NOW.plusSeconds(300));
+                IngestionSaga.instructionId(session, IngestionStep.CLASSIFY, 1), NOW, NOW.plusSeconds(300));
 
         NextAction action = saga.next(session, succeeded(session, IngestionStep.CLASSIFY, 1, 1,
                 new GroupsClassified(suggestions(29), 29)), NOW);
 
         assertThat(action).isInstanceOfSatisfying(NextAction.Dispatch.class, dispatch ->
-                assertThat(dispatch.command()).isInstanceOfSatisfying(ResolveCategoriesCommand.class,
+                assertThat(dispatch.instruction()).isInstanceOfSatisfying(ResolveCategories.class,
                         resolve -> {
                             assertThat(resolve.pass()).isEqualTo(2);
                             assertThat(resolve.suggestions()).hasSize(29);
@@ -157,8 +159,8 @@ class IngestionSagaTest {
         assertThat(action)
                 .withFailMessage("a dead classifier must not fail the whole session")
                 .isInstanceOfSatisfying(NextAction.Dispatch.class, dispatch ->
-                        assertThat(dispatch.command()).isInstanceOfSatisfying(
-                                ResolveCategoriesCommand.class, resolve -> {
+                        assertThat(dispatch.instruction()).isInstanceOfSatisfying(
+                                ResolveCategories.class, resolve -> {
                                     assertThat(resolve.pass()).isEqualTo(2);
                                     assertThat(resolve.suggestions()).isEmpty();
                                 }));
@@ -173,7 +175,7 @@ class IngestionSagaTest {
                 new ResolutionApplied(381, 0)), NOW);
 
         assertThat(action).isInstanceOfSatisfying(NextAction.Dispatch.class, dispatch ->
-                assertThat(dispatch.command()).isInstanceOf(ProvisionCategoriesCommand.class));
+                assertThat(dispatch.instruction()).isInstanceOf(ProvisionCategories.class));
     }
 
     @Test
@@ -185,7 +187,7 @@ class IngestionSagaTest {
                 1, 1, CategoriesProvisioned.nothingToDo()), NOW);
 
         assertThat(action).isInstanceOfSatisfying(NextAction.Dispatch.class, dispatch ->
-                assertThat(dispatch.command()).isInstanceOf(ImportRowsCommand.class));
+                assertThat(dispatch.instruction()).isInstanceOf(ImportRows.class));
     }
 
     @Test
@@ -197,7 +199,7 @@ class IngestionSagaTest {
                         CashChangeId.of("CC1000000001"))), List.of())), NOW);
 
         assertThat(action).isInstanceOfSatisfying(NextAction.Dispatch.class, dispatch ->
-                assertThat(dispatch.command()).isInstanceOfSatisfying(MarkImportedCommand.class,
+                assertThat(dispatch.instruction()).isInstanceOfSatisfying(MarkImported.class,
                         mark -> assertThat(mark.pairs()).hasSize(1)));
     }
 
@@ -210,7 +212,7 @@ class IngestionSagaTest {
                 new DecisionsLearned(List.of("m1"), List.of("p1"))), NOW);
 
         assertThat(action).isInstanceOfSatisfying(NextAction.Dispatch.class, dispatch ->
-                assertThat(dispatch.command()).isInstanceOf(ApplyResolutionCommand.class));
+                assertThat(dispatch.instruction()).isInstanceOf(ApplyResolution.class));
     }
 
     // ————————————————————————————————————————————————————— asking, or not
@@ -241,7 +243,7 @@ class IngestionSagaTest {
                 new CategoriesResolved(java.util.Map.of(), openGroups(8), null)), NOW);
 
         assertThat(action).isInstanceOfSatisfying(NextAction.Dispatch.class, dispatch ->
-                assertThat(dispatch.command()).isInstanceOf(ApplyResolutionCommand.class));
+                assertThat(dispatch.instruction()).isInstanceOf(ApplyResolution.class));
         assertThat(session.getDecisions()).isEmpty();
     }
 
@@ -270,15 +272,15 @@ class IngestionSagaTest {
                 .build();
         session.beginStep(IngestionSaga.stepId(session, IngestionStep.MARK_IMPORTED, 1, 1),
                 IngestionStep.MARK_IMPORTED, 1,
-                IngestionSaga.commandId(session, IngestionStep.MARK_IMPORTED, 1), NOW,
+                IngestionSaga.instructionId(session, IngestionStep.MARK_IMPORTED, 1), NOW,
                 NOW.plusSeconds(300));
 
         NextAction action = saga.next(session, succeeded(session, IngestionStep.MARK_IMPORTED, 1, 1,
                 new ImportMarked(381)), NOW);
 
         assertThat(action).isInstanceOfSatisfying(NextAction.Dispatch.class, dispatch ->
-                assertThat(dispatch.command()).isInstanceOfSatisfying(
-                        com.multi.vidulum.ingestion_conductor.api.command.ConfirmBalanceCommand.class,
+                assertThat(dispatch.instruction()).isInstanceOfSatisfying(
+                        ConfirmBalance.class,
                         confirm -> {
                             assertThat(confirm.source()).isEqualTo(BalanceSource.FROM_STATEMENT);
                             assertThat(confirm.asOf())
@@ -340,7 +342,7 @@ class IngestionSagaTest {
 
         NextAction action = saga.next(session, StepReply.rejected(SESSION,
                 IngestionSaga.stepId(session, IngestionStep.IMPORT, 1, 1), IngestionStep.IMPORT,
-                IngestionSaga.commandId(session, IngestionStep.IMPORT, 1),
+                IngestionSaga.instructionId(session, IngestionStep.IMPORT, 1),
                 Failure.permanent(ErrorCode.CASHFLOW_CLOSED, "cash flow is closed",
                         IngestionStep.IMPORT), NOW), NOW);
 
@@ -362,12 +364,12 @@ class IngestionSagaTest {
 
             int expected = attempt + 1;
             assertThat(action).isInstanceOfSatisfying(NextAction.Dispatch.class, dispatch ->
-                    assertThat(dispatch.command().attempt()).isEqualTo(expected));
+                    assertThat(dispatch.instruction().attempt()).isEqualTo(expected));
             assertThat(action).isInstanceOfSatisfying(NextAction.Dispatch.class, dispatch ->
-                    assertThat(dispatch.command().commandId())
-                            .withFailMessage("a retry reuses the commandId - that is what makes a "
+                    assertThat(dispatch.instruction().instructionId())
+                            .withFailMessage("a retry reuses the instructionId - that is what makes a "
                                     + "worker able to recognise it as one")
-                            .isEqualTo(IngestionSaga.commandId(
+                            .isEqualTo(IngestionSaga.instructionId(
                                     running(IngestionPhase.IMPORTING, IngestionStep.IMPORT, 1, 1),
                                     IngestionStep.IMPORT, 1)));
         }
@@ -414,13 +416,13 @@ class IngestionSagaTest {
         NextAction afterUnimport = saga.next(session, succeeded(session, IngestionStep.UNIMPORT, 1, 1,
                 new com.multi.vidulum.ingestion_conductor.api.ImportCompensated(1, 0)), NOW);
         assertThat(afterUnimport).isInstanceOfSatisfying(NextAction.Dispatch.class, dispatch ->
-                assertThat(dispatch.command().step()).isEqualTo(IngestionStep.UNLEARN));
+                assertThat(dispatch.instruction().step()).isEqualTo(IngestionStep.UNLEARN));
 
         IngestionSessionEntity unlearning = running(IngestionPhase.IMPORTED, IngestionStep.UNLEARN, 1, 1);
         NextAction afterUnlearn = saga.next(unlearning, succeeded(unlearning, IngestionStep.UNLEARN,
                 1, 1, new com.multi.vidulum.ingestion_conductor.api.LearnedForgotten(1, 0)), NOW);
         assertThat(afterUnlearn).isInstanceOfSatisfying(NextAction.Dispatch.class, dispatch ->
-                assertThat(dispatch.command().step()).isEqualTo(IngestionStep.DISCARD_ROWS));
+                assertThat(dispatch.instruction().step()).isEqualTo(IngestionStep.DISCARD_ROWS));
 
         IngestionSessionEntity discarding = running(IngestionPhase.IMPORTED, IngestionStep.DISCARD_ROWS, 1, 1);
         NextAction afterDiscard = saga.next(discarding, succeeded(discarding, IngestionStep.DISCARD_ROWS,
@@ -450,7 +452,7 @@ class IngestionSagaTest {
 
         StepReply fromTheFirstPass = new StepReply(SESSION,
                 IngestionSaga.stepId(session, IngestionStep.RESOLVE, 1, 1), IngestionStep.RESOLVE,
-                IngestionSaga.commandId(session, IngestionStep.RESOLVE, 2), StepStatus.SUCCEEDED,
+                IngestionSaga.instructionId(session, IngestionStep.RESOLVE, 2), StepStatus.SUCCEEDED,
                 new CategoriesResolved(java.util.Map.of(), List.of(), null), null, NOW);
 
         assertThat(saga.next(session, fromTheFirstPass, NOW)).isInstanceOf(NextAction.Ignore.class);
@@ -473,7 +475,7 @@ class IngestionSagaTest {
 
         NextAction action = saga.next(session, StepReply.partial(SESSION,
                 IngestionSaga.stepId(session, IngestionStep.IMPORT, 1, 1), IngestionStep.IMPORT,
-                IngestionSaga.commandId(session, IngestionStep.IMPORT, 1),
+                IngestionSaga.instructionId(session, IngestionStep.IMPORT, 1),
                 new ImportProgress(200, 0, 402), NOW), NOW);
 
         assertThat(action).isInstanceOfSatisfying(NextAction.Ignore.class, ignore ->
@@ -493,7 +495,7 @@ class IngestionSagaTest {
     void shouldRefuseToStartATerminalSession() {
         IngestionSessionEntity session = session(IngestionPhase.COMPENSATED);
 
-        assertThat(saga.start(session, List.of(), NOW)).isInstanceOf(NextAction.Ignore.class);
+        assertThat(saga.start(session, List.of(), OwnedAccounts.none(), NOW)).isInstanceOf(NextAction.Ignore.class);
     }
 
     /**
@@ -512,12 +514,12 @@ class IngestionSagaTest {
             case SUCCEEDED -> succeeded(session, step, 1, 1, outcomeFor(step));
             case PARTIAL -> StepReply.partial(SESSION,
                     IngestionSaga.stepId(session, step, 1, 1), step,
-                    IngestionSaga.commandId(session, step, 1), new ImportProgress(1, 0, 2), NOW);
+                    IngestionSaga.instructionId(session, step, 1), new ImportProgress(1, 0, 2), NOW);
             case FAILED -> failed(session, step, 1, 1,
                     Failure.permanent(ErrorCode.INGESTION_STEP_FAILED, "boom", step));
             case REJECTED -> StepReply.rejected(SESSION,
                     IngestionSaga.stepId(session, step, 1, 1), step,
-                    IngestionSaga.commandId(session, step, 1),
+                    IngestionSaga.instructionId(session, step, 1),
                     Failure.permanent(ErrorCode.CASHFLOW_CLOSED, "closed", step), NOW);
         };
 
@@ -573,13 +575,13 @@ class IngestionSagaTest {
     private static StepReply succeeded(IngestionSessionEntity session, IngestionStep step,
                                        int occurrence, int attempt, StepOutcome outcome) {
         return StepReply.succeeded(SESSION, IngestionSaga.stepId(session, step, occurrence, attempt),
-                step, IngestionSaga.commandId(session, step, occurrence), outcome, NOW);
+                step, IngestionSaga.instructionId(session, step, occurrence), outcome, NOW);
     }
 
     private static StepReply failed(IngestionSessionEntity session, IngestionStep step,
                                     int occurrence, int attempt, Failure failure) {
         return StepReply.failed(SESSION, IngestionSaga.stepId(session, step, occurrence, attempt),
-                step, IngestionSaga.commandId(session, step, occurrence), failure, NOW);
+                step, IngestionSaga.instructionId(session, step, occurrence), failure, NOW);
     }
 
     private static IngestionSessionEntity session(IngestionPhase phase) {
@@ -600,7 +602,7 @@ class IngestionSagaTest {
                                                   int occurrence, int attempt) {
         IngestionSessionEntity session = session(phase);
         session.beginStep(IngestionSaga.stepId(session, step, occurrence, attempt), step, attempt,
-                IngestionSaga.commandId(session, step, occurrence), NOW, NOW.plusSeconds(300));
+                IngestionSaga.instructionId(session, step, occurrence), NOW, NOW.plusSeconds(300));
         return session;
     }
 
@@ -615,7 +617,7 @@ class IngestionSagaTest {
         session.recordGroups(groupRecords(openCount), NOW);
         session.beginStep(IngestionSaga.stepId(session, IngestionStep.RESOLVE, 2, 1),
                 IngestionStep.RESOLVE, 1,
-                IngestionSaga.commandId(session, IngestionStep.RESOLVE, 2), NOW, NOW.plusSeconds(300));
+                IngestionSaga.instructionId(session, IngestionStep.RESOLVE, 2), NOW, NOW.plusSeconds(300));
         return session;
     }
 

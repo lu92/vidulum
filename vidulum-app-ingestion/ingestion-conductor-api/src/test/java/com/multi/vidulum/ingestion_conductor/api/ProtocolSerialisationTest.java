@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.multi.vidulum.ingestion_conductor.api.saga.SagaInstruction;
 import com.multi.vidulum.cashflow.api.Type;
 import com.multi.vidulum.common.BankAccountId;
 import com.multi.vidulum.common.CashChangeId;
@@ -17,22 +18,23 @@ import com.multi.vidulum.ingestion_canonical.CanonicalRow;
 import com.multi.vidulum.ingestion_canonical.GroupKey;
 import com.multi.vidulum.ingestion_canonical.PaymentMethod;
 import com.multi.vidulum.ingestion_canonical.TransactionClassification;
-import com.multi.vidulum.ingestion_conductor.api.command.ApplyResolutionCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ClassifyGroupsCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.CompensateImportCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ConfirmBalanceCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.DiscardRowsCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ForgetLearnedCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ImportRowsCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.LearnDecisionsCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.MarkImportedCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ProvisionCategoriesCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ResolveCategoriesCommand;
-import com.multi.vidulum.ingestion_conductor.api.command.ValidateRowsCommand;
+import com.multi.vidulum.ingestion_conductor.api.saga.apply_resolution.ApplyResolution;
+import com.multi.vidulum.ingestion_conductor.api.saga.classify_groups.ClassifyGroups;
+import com.multi.vidulum.ingestion_conductor.api.saga.compensate_import.CompensateImport;
+import com.multi.vidulum.ingestion_conductor.api.saga.confirm_balance.ConfirmBalance;
+import com.multi.vidulum.ingestion_conductor.api.saga.discard_rows.DiscardRows;
+import com.multi.vidulum.ingestion_conductor.api.saga.forget_learned.ForgetLearned;
+import com.multi.vidulum.ingestion_conductor.api.saga.import_rows.ImportRows;
+import com.multi.vidulum.ingestion_conductor.api.saga.learn_decisions.LearnDecisions;
+import com.multi.vidulum.ingestion_conductor.api.saga.mark_imported.MarkImported;
+import com.multi.vidulum.ingestion_conductor.api.saga.provision_categories.ProvisionCategories;
+import com.multi.vidulum.ingestion_conductor.api.saga.resolve_categories.ResolveCategories;
+import com.multi.vidulum.ingestion_conductor.api.saga.validate_rows.ValidateRows;
 import com.multi.vidulum.ingestion_conductor.api.value.BalanceSource;
 import com.multi.vidulum.ingestion_conductor.api.value.CategoryPlan;
 import com.multi.vidulum.ingestion_conductor.api.value.CategorySnapshot;
 import com.multi.vidulum.ingestion_conductor.api.value.ImportedPair;
+import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
 import com.multi.vidulum.ingestion_conductor.api.value.MappingDirective;
 import com.multi.vidulum.ingestion_conductor.api.value.Resolution;
 import com.multi.vidulum.ingestion_conductor.api.value.ResolutionSource;
@@ -59,7 +61,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code BigDecimal} that came back with a different scale, and a port that lost the time of day and
  * the zone outright - the second of which made one CSV produce different data per deployment.
  */
-@DisplayName("Every command and reply survives a round trip as text")
+@DisplayName("Every instruction and reply survives a round trip as text")
 class ProtocolSerialisationTest {
 
     /**
@@ -140,13 +142,13 @@ class ProtocolSerialisationTest {
 
     @ParameterizedTest
     @MethodSource("everyCommand")
-    void everyCommandSurvivesRoundTrip(StepCommand command) throws Exception {
-        String json = mapper.writeValueAsString(command);
+    void everyCommandSurvivesRoundTrip(SagaInstruction instruction) throws Exception {
+        String json = mapper.writeValueAsString(instruction);
 
-        StepCommand roundTripped = (StepCommand) mapper.readValue(json, command.getClass());
+        SagaInstruction roundTripped = (SagaInstruction) mapper.readValue(json, instruction.getClass());
 
-        assertThat(roundTripped).usingRecursiveComparison().isEqualTo(command);
-        assertThat(roundTripped.step()).isEqualTo(command.step());
+        assertThat(roundTripped).usingRecursiveComparison().isEqualTo(instruction);
+        assertThat(roundTripped.step()).isEqualTo(instruction.step());
     }
 
     @Test
@@ -160,7 +162,7 @@ class ProtocolSerialisationTest {
         assertThat(roundTripped).usingRecursiveComparison().isEqualTo(original);
     }
 
-    static Stream<StepCommand> everyCommand() {
+    static Stream<SagaInstruction> everyCommand() {
         CashFlowId cashFlowId = CashFlowId.of("CF10000001");
         GroupKey key = GroupKey.ofMerchant("ŻABKA", "Zakupy kartą", Type.OUTFLOW);
         CategoryName rozrywka = new CategoryName("Rozrywka");
@@ -171,28 +173,28 @@ class ProtocolSerialisationTest {
                 ResolutionSource.USER, 100, false, "owner said so");
 
         return Stream.of(
-                new ValidateRowsCommand("S1", "c1", 1, cashFlowId, UserId.of("U10000001"),
+                new ValidateRows("S1", "c1", 1, cashFlowId, UserId.of("U10000001"),
                         new BankAccountId("PL61109010140000071219812874"), Currency.of("PLN"),
-                        0, 1, List.of(sampleRow())),
-                new ResolveCategoriesCommand("S1", "c2", 1, cashFlowId, 1, List.of(), snapshot, List.of()),
-                new ClassifyGroupsCommand("S1", "c3", 1, cashFlowId, "pl", List.of(key), snapshot),
-                new LearnDecisionsCommand("S1", "c4", 1, cashFlowId,
+                        OwnedAccounts.of(List.of("PL61109010140000071219812874")), 0, 1, List.of(sampleRow())),
+                new ResolveCategories("S1", "c2", 1, cashFlowId, 1, List.of(), snapshot, List.of()),
+                new ClassifyGroups("S1", "c3", 1, cashFlowId, "pl", List.of(key), snapshot),
+                new LearnDecisions("S1", "c4", 1, cashFlowId,
                         List.of(new MappingDirective(key, "Zakupy kartą", "ŻABKA", subskrypcje,
                                 rozrywka, Type.OUTFLOW, 100, true))),
-                new ApplyResolutionCommand("S1", "c5", 1, Map.of(key, resolution)),
-                new ProvisionCategoriesCommand("S1", "c6", 1, cashFlowId,
+                new ApplyResolution("S1", "c5", 1, Map.of(key, resolution)),
+                new ProvisionCategories("S1", "c6", 1, cashFlowId,
                         CategoryPlan.empty().plus(rozrywka, null, Type.OUTFLOW)
                                 .plus(subskrypcje, rozrywka, Type.OUTFLOW)),
-                new ImportRowsCommand("S1", "c7", 1, cashFlowId, 100, 50),
-                new MarkImportedCommand("S1", "c8", 1,
+                new ImportRows("S1", "c7", 1, cashFlowId, 100, 50),
+                new MarkImported("S1", "c8", 1,
                         List.of(new ImportedPair("r1", "FBC075", CashChangeId.of("CC1000000001")))),
-                new ConfirmBalanceCommand("S1", "c9", 1, cashFlowId, LocalDate.parse("2025-12-31"),
+                new ConfirmBalance("S1", "c9", 1, cashFlowId, LocalDate.parse("2025-12-31"),
                         Money.of(new BigDecimal("76047.25"), "PLN"), BalanceSource.FROM_STATEMENT, false),
-                new CompensateImportCommand("S1", "c10", 1, cashFlowId,
+                new CompensateImport("S1", "c10", 1, cashFlowId,
                         List.of(CashChangeId.of("CC1000000001")),
                         List.of(new TypedCategory(subskrypcje, Type.OUTFLOW))),
-                new ForgetLearnedCommand("S1", "c11", 1, cashFlowId, List.of("p1"), List.of("m1")),
-                new DiscardRowsCommand("S1", "c12", 1));
+                new ForgetLearned("S1", "c11", 1, cashFlowId, List.of("p1"), List.of("m1")),
+                new DiscardRows("S1", "c12", 1));
     }
 
     private static CanonicalRow sampleRow() {

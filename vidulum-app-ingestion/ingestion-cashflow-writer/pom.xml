@@ -27,4 +27,51 @@
         Specification: docs/features-backlog/ingestion-conductor-design/08-ingestion-cashflow-writer.md
     </description>
 
+    <dependencies>
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-ingestion-conductor-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-ingestion-canonical</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <!-- Read-only: the rows to import and the pairs to mark afterwards. -->
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-ingestion-staging-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <!-- The three methods only this module may call: createCategory, importHistorical,
+             rollbackImport. Checked at the level of method calls by task T2, because today three
+             sections of the module being replaced call createCategory, each with its own catch. -->
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-cashflow-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-classic</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.kafka</groupId>
+            <artifactId>spring-kafka</artifactId>
+        </dependency>
+
+        <!--
+            THERE IS NO spring-boot-starter-data-mongodb HERE, AND THAT IS A STATEMENT ABOUT THE
+            MODULE: it persists nothing. No collection, no entity, no DataCleaner - like
+            vidulum-risk and vidulum-quotation. Everything it knows arrives in a command or through
+            the read-only row contract; everything it changes belongs to cashflow. Were this module
+            to start saving anything, it would have stopped being a writer of somebody else's
+            aggregate - which is why task T2 asserts the absence structurally.
+        -->
+    </dependencies>
+
 </project>

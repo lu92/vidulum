@@ -37,9 +37,9 @@ modułowy. Więc:
 
 ```java
 /** Każda komenda kroku. Trzy pola są mechanizmem idempotencji i odzysku, nie metadanymi. */
-public interface StepCommand extends IntegrationEvent {
+public interface SagaInstruction extends IntegrationEvent {
     String sessionId();      // klucz partycji - kolejność per sesja
-    String commandId();      // ponowienie używa TEGO SAMEGO id
+    String instructionId();      // ponowienie używa TEGO SAMEGO id
     int attempt();
     IngestionStep step();
 }
@@ -55,7 +55,7 @@ public record StepReply(
         String sessionId,
         String stepId,            // identyfikuje WYSTĄPIENIE kroku - RESOLVE jest dwa razy
         IngestionStep step,
-        String commandId,         // po tym conductor odrzuca duplikat
+        String instructionId,         // po tym conductor odrzuca duplikat
         StepStatus status,        // SUCCEEDED | PARTIAL | FAILED | REJECTED
         StepOutcome outcome,      // null dla FAILED/REJECTED
         Failure failure,          // null dla SUCCEEDED/PARTIAL
@@ -93,22 +93,30 @@ public enum BalanceSource { FROM_STATEMENT, DECLARED_BY_OWNER }
 
 ## Kontrakt — komendy i gniazda, krok po kroku
 
-Każdy krok ma ten sam kształt: `record ...Command implements StepCommand` + `interface ...Handler
-extends ModuleEventHandler` ze stałymi `TOPIC` i `CONTAINER_FACTORY`. Wzorzec jest dokładnie ten z
-`TradeConfirmedHandler` w `vidulum-trading-api`.
+Każdy krok ma ten sam kształt: `record ... implements SagaInstruction` + `interface ...Handler
+extends SagaInstructionHandler` ze stałymi `TOPIC` i `CONTAINER_FACTORY`. Wzorzec jest ten z
+`TradeConfirmedHandler` w `vidulum-trading-api`, z jedną różnicą: zamiast gołego `ModuleEventHandler`
+gniazda noszą własny marker.
+
+`SagaInstructionHandler extends ModuleEventHandler` nie deklaruje żadnej metody — jego jedynym
+zadaniem jest, żeby „do czego saga wysyła pracę" było jednym `Ctrl+H`, a nie zgadywaniem po
+przyrostku nazwy. **`StepReplyHandler` celowo go nie nosi**: dwanaście gniazd to workerzy
+przyjmujący polecenia, a tamto jeden conductor przyjmujący odpowiedzi — wspólny marker zatarłby
+kierunek strzałki. Każde gniazdo ma własną nazwaną metodę (`onValidateRows`), bo generyczne
+`handle(T)` odebrałoby czytelność w miejscu, w którym worker to implementuje.
 
 ```java
-public interface ValidateRowsHandler extends ModuleEventHandler {
+public interface ValidateRowsHandler extends SagaInstructionHandler {
     String TOPIC = "ingestion.cmd.validate";
     String CONTAINER_FACTORY = "ingestionValidateContainerFactory";
-    void onValidateRows(ValidateRowsCommand command);
+    void onValidateRows(ValidateRows instruction);
 }
 
-public record ValidateRowsCommand(
-        String sessionId, String commandId, int attempt,
+public record ValidateRows(
+        String sessionId, String instructionId, int attempt,
         CashFlowId cashFlowId, UserId owner,
         int chunkIndex, int chunkCount,          // jedyna komenda dzielona na części
-        List<CanonicalRow> rows) implements StepCommand { }
+        List<CanonicalRow> rows) implements SagaInstruction { }
 
 public record RowsValidated(
         int total, int valid, int duplicate, int rejected,
@@ -190,8 +198,9 @@ Wzorzec istnieje: `TransactionCategorizationApiContractTest` i `CashFlowSkeleton
 
 | test | given → then |
 |---|---|
-| `everyStepCommandIsARecordImplementingStepCommand` | refleksja po pakiecie komend → każda klasa jest `record`, implementuje `StepCommand` i `IntegrationEvent` |
-| `everyStepHasExactlyOneHandlerInterface` | dla każdej stałej `IngestionStep` istnieje dokładnie jeden interfejs `*Handler extends ModuleEventHandler` |
+| `everySagaInstructionIsARecordImplementingSagaInstruction` | refleksja po pakiecie komend → każda klasa jest `record`, implementuje `SagaInstruction` i `IntegrationEvent` |
+| `everyStepHasExactlyOneHandlerInterface` | dla każdej stałej `IngestionStep` istnieje dokładnie jeden interfejs `*Handler extends SagaInstructionHandler` |
+| `everyInstructionSocketCarriesTheSagaMarkerAndTheReplySocketDoesNot` | refleksja → każde gniazdo odpowiadające na `SagaInstruction` rozszerza `SagaInstructionHandler`, a `StepReplyHandler` **nie** |
 | `everyHandlerDeclaresTopicAndContainerFactory` | refleksja → obie stałe istnieją, są `String`, niepuste |
 | `topicsAreUniqueAcrossHandlers` | zbiór wszystkich `TOPIC` → brak duplikatów (dwa kroki na jednym topicu = worker czyta cudze komendy) |
 | `topicsFollowTheNamingConvention` | każdy `TOPIC` pasuje do `ingestion.cmd.[a-z-]+` albo jest `ingestion.reply` |

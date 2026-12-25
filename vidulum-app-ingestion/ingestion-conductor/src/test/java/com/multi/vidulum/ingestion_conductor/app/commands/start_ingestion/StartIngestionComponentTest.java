@@ -12,8 +12,10 @@ import com.multi.vidulum.common.UserId;
 import com.multi.vidulum.ingestion_canonical.CanonicalColumns;
 import com.multi.vidulum.ingestion_conductor.api.IngestionStep;
 import com.multi.vidulum.ingestion_conductor.api.SessionId;
-import com.multi.vidulum.ingestion_conductor.api.command.ValidateRowsCommand;
+import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
+import com.multi.vidulum.ingestion_conductor.api.saga.validate_rows.ValidateRows;
 import com.multi.vidulum.ingestion_conductor.domain.AutonomyPolicy;
+import com.multi.vidulum.ingestion_conductor.domain.Fingerprint;
 import com.multi.vidulum.ingestion_conductor.domain.IngestionPhase;
 import com.multi.vidulum.ingestion_conductor.domain.IngestionSessionEntity;
 import com.multi.vidulum.ingestion_conductor.saga.IngestionSaga;
@@ -47,6 +49,7 @@ class StartIngestionComponentTest {
     private static final CashFlowId CASH_FLOW = CashFlowId.of("CF10000001");
     private static final UserId OWNER = UserId.of("U10000001");
     private static final SessionId MINTED = SessionId.of("ING-7f3a9c21");
+    private static final List<String> OWNED_ACCOUNTS = List.of("PL61109010140000071219812874");
 
     private InMemoryIngestionSessionRepository repository;
     private RecordingStepDispatcher dispatcher;
@@ -58,8 +61,8 @@ class StartIngestionComponentTest {
         repository = new InMemoryIngestionSessionRepository();
         dispatcher = new RecordingStepDispatcher();
         cashFlowApi = new StubCashFlowApi(CashFlowSkeletonView.LifecyclePhase.SETUP);
-        handler = new StartIngestionCommandHandler(cashFlowApi, new CanonicalCsvParser(), repository,
-                new IngestionSaga(), dispatcher, () -> MINTED,
+        handler = new StartIngestionCommandHandler(cashFlowApi, owner -> OwnedAccounts.of(OWNED_ACCOUNTS),
+                new CanonicalCsvParser(), repository, new IngestionSaga(), dispatcher, () -> MINTED,
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -77,7 +80,7 @@ class StartIngestionComponentTest {
         assertThat(session.getPolicy()).isEqualTo(AutonomyPolicy.recommended());
 
         assertThat(dispatcher.dispatched()).singleElement()
-                .isInstanceOfSatisfying(ValidateRowsCommand.class, validate -> {
+                .isInstanceOfSatisfying(ValidateRows.class, validate -> {
                     assertThat(validate.rows()).hasSize(3);
                     assertThat(validate.cashFlowId()).isEqualTo(CASH_FLOW);
                     assertThat(validate.owner()).isEqualTo(OWNER);
@@ -85,7 +88,7 @@ class StartIngestionComponentTest {
                 });
     }
 
-    /** The record goes in before the command goes out, so a crash leaves something resumable. */
+    /** The record goes in before the instruction goes out, so a crash leaves something resumable. */
     @Test
     void shouldRecordTheStepBeforeSendingIt() {
         handler.handle(command(csv(3)));
@@ -96,7 +99,7 @@ class StartIngestionComponentTest {
             assertThat(step.finishedAt()).isNull();
             assertThat(step.deadline()).isEqualTo(NOW.plus(IngestionSaga.DEFAULT_STEP_TIMEOUT));
         });
-        assertThat(session.isCurrentCommand(dispatcher.dispatched().getFirst().commandId())).isTrue();
+        assertThat(session.isCurrentInstruction(dispatcher.dispatched().getFirst().instructionId())).isTrue();
     }
 
     @Test
@@ -115,8 +118,9 @@ class StartIngestionComponentTest {
     @Test
     void shouldRefuseWhenCashFlowIsClosed() {
         cashFlowApi = new StubCashFlowApi(CashFlowSkeletonView.LifecyclePhase.CLOSED);
-        handler = new StartIngestionCommandHandler(cashFlowApi, new CanonicalCsvParser(), repository,
-                new IngestionSaga(), dispatcher, () -> MINTED, Clock.fixed(NOW, ZoneOffset.UTC));
+        handler = new StartIngestionCommandHandler(cashFlowApi, owner -> OwnedAccounts.of(OWNED_ACCOUNTS),
+                new CanonicalCsvParser(), repository, new IngestionSaga(), dispatcher, () -> MINTED,
+                Clock.fixed(NOW, ZoneOffset.UTC));
 
         assertThatThrownBy(() -> handler.handle(command(csv(3))))
                 .isInstanceOf(CashFlowClosedForImportException.class);
@@ -171,8 +175,9 @@ class StartIngestionComponentTest {
     @Test
     void shouldNotGuardConcurrencyOnceTheCashFlowIsOpen() {
         cashFlowApi = new StubCashFlowApi(CashFlowSkeletonView.LifecyclePhase.OPEN);
-        handler = new StartIngestionCommandHandler(cashFlowApi, new CanonicalCsvParser(), repository,
-                new IngestionSaga(), dispatcher, () -> MINTED, Clock.fixed(NOW, ZoneOffset.UTC));
+        handler = new StartIngestionCommandHandler(cashFlowApi, owner -> OwnedAccounts.of(OWNED_ACCOUNTS),
+                new CanonicalCsvParser(), repository, new IngestionSaga(), dispatcher, () -> MINTED,
+                Clock.fixed(NOW, ZoneOffset.UTC));
         handler.handle(command(csv(3)));
 
         assertThat(handler.handle(command(csv(5)))).isEqualTo(MINTED);
@@ -207,7 +212,7 @@ class StartIngestionComponentTest {
         IngestionSessionEntity session = repository.findById(sessionId).orElseThrow();
         assertThat(session.getCounters().total()).isZero();
         assertThat(dispatcher.dispatched()).singleElement()
-                .isInstanceOfSatisfying(ValidateRowsCommand.class, validate ->
+                .isInstanceOfSatisfying(ValidateRows.class, validate ->
                         assertThat(validate.rows()).isEmpty());
     }
 
@@ -230,11 +235,30 @@ class StartIngestionComponentTest {
         assertThat(session.getOriginalFileName()).isEqualTo("nest.csv");
     }
 
-    /** Two files differing by one byte are two sessions, which is what makes the hash worth taking. */
+    /**
+     * The owner's own accounts travel in the instruction, because the contract that knows them is
+     * caller-scoped and this request is the only place in an ingestion holding a JWT.
+     */
+    @Test
+    void shouldCarryTheOwnersAccountsIntoTheCommand() {
+        handler.handle(command(csv(3)));
+
+        assertThat(dispatcher.dispatched()).singleElement()
+                .isInstanceOfSatisfying(ValidateRows.class, validate ->
+                        assertThat(validate.ownedAccounts())
+                                .withFailMessage("a Kafka listener holds no security context, so it "
+                                        + "could not ask for these itself")
+                                .isEqualTo(OwnedAccounts.of(OWNED_ACCOUNTS)));
+    }
+
+    /** Two files differing by one byte are two sessions, which is what makes the fingerprint worth taking. */
     @Test
     void shouldTreatADifferentFileAsADifferentSession() {
-        assertThat(StartIngestionCommandHandler.sha256Of(csv(3)))
-                .isNotEqualTo(StartIngestionCommandHandler.sha256Of(csv(4)));
+        assertThat(Fingerprint.of(csv(3)))
+                .isNotEqualTo(Fingerprint.of(csv(4)));
+        assertThat(Fingerprint.of(csv(3)).value())
+                .withFailMessage("a SHA-256 digest is 64 hex characters")
+                .hasSize(64);
     }
 
     // ————————————————————————————————————————————————————— fixtures
@@ -269,16 +293,28 @@ class StartIngestionComponentTest {
             this.phase = phase;
         }
 
+        /** Throws when the cash flow is absent, exactly as both real transports do. */
         @Override
         public CashFlowSkeletonView skeletonOf(CashFlowId cashFlowId) {
+            if (!exists) {
+                throw new CashFlowNotFoundException(cashFlowId);
+            }
             return new CashFlowSkeletonView(cashFlowId, OWNER, phase, YearMonth.of(2026, 1),
                     YearMonth.of(2023, 1), new BankAccountId("PL61109010140000071219812874"),
                     Currency.of("PLN"), List.of(), List.of());
         }
 
+        /**
+         * Refused rather than answered.
+         *
+         * <p>The conductor stopped calling this: {@code skeletonOf} already throws for an absent cash
+         * flow, so asking first was a second call for data the first one brings back. A double that
+         * throws here is what keeps that from creeping back.
+         */
         @Override
         public boolean exists(CashFlowId cashFlowId) {
-            return exists;
+            throw new UnsupportedOperationException(
+                    "skeletonOf answers this too - see StartIngestionCommandHandler");
         }
 
         /**

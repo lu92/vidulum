@@ -9,7 +9,7 @@ import com.multi.vidulum.shared.cqrs.commands.Command;
  * Start an ingestion from these bytes.
  *
  * <p>A CQRS command - in process, handled through the gateway, never leaving the JVM. Not to be
- * confused with a {@code StepCommand}, which crosses a topic; the repo holds both meanings of the word
+ * confused with a {@code SagaInstruction}, which crosses a topic; the repo holds both meanings of the word
  * and this is the first one.
  *
  * @param owner taken from the JWT by the caller, never from a request body - the convention

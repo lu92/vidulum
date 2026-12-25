@@ -102,7 +102,7 @@ public final class CanonicalCsvParser {
             }
             throw new InvalidCanonicalCsvException("The file is not a readable CSV: " + e.getMessage(), e);
         }
-        return new ParseResult(rows, errors, rows.size() + errors.size());
+        return new ParseResult(rows, errors);
     }
 
     /**

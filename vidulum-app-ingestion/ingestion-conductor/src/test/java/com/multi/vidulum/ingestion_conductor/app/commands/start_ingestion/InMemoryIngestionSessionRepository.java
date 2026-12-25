@@ -2,6 +2,7 @@ package com.multi.vidulum.ingestion_conductor.app.commands.start_ingestion;
 
 import com.multi.vidulum.common.CashFlowId;
 import com.multi.vidulum.ingestion_conductor.api.SessionId;
+import com.multi.vidulum.ingestion_conductor.domain.Fingerprint;
 import com.multi.vidulum.ingestion_conductor.domain.DomainIngestionSessionRepository;
 import com.multi.vidulum.ingestion_conductor.domain.IngestionSessionEntity;
 
@@ -46,18 +47,20 @@ class InMemoryIngestionSessionRepository implements DomainIngestionSessionReposi
     }
 
     @Override
-    public Optional<IngestionSessionEntity> findActiveFor(CashFlowId cashFlowId) {
+    public Optional<SessionId> activeSessionIdFor(CashFlowId cashFlowId) {
         return sessions.values().stream()
                 .filter(session -> session.getCashFlowId().equals(cashFlowId.id()))
                 .filter(session -> !session.isTerminal())
-                .findFirst();
+                .findFirst()
+                .map(IngestionSessionEntity::id);
     }
 
     @Override
-    public Optional<IngestionSessionEntity> findBySha256(CashFlowId cashFlowId, String sha256) {
+    public Optional<IngestionSessionEntity> findBySha256(CashFlowId cashFlowId,
+                                                            Fingerprint canonicalCsvFingerprint) {
         return sessions.values().stream()
                 .filter(session -> session.getCashFlowId().equals(cashFlowId.id()))
-                .filter(session -> sha256.equals(session.getCanonicalCsvSha256()))
+                .filter(session -> canonicalCsvFingerprint.value().equals(session.getCanonicalCsvSha256()))
                 .findFirst();
     }
 

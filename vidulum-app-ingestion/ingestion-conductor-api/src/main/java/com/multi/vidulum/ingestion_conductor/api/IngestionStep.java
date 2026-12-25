@@ -3,13 +3,13 @@ package com.multi.vidulum.ingestion_conductor.api;
 /**
  * The steps a session goes through, forward and back.
  *
- * <p>{@link #PARSE} is the one step with no command and no handler: {@code ingestion-intake} is a
+ * <p>{@link #PARSE} is the one step with no instruction and no handler: {@code ingestion-intake} is a
  * leaf with no storage and no Spring, so the conductor calls it in process. Giving it a topic would
  * buy nothing and cost a round trip through a broker for a pure function.
  */
 public enum IngestionStep {
 
-    /** In process, no command - see the class note. */
+    /** In process, no instruction - see the class note. */
     PARSE,
     VALIDATE,
     RESOLVE,
@@ -33,7 +33,7 @@ public enum IngestionStep {
         return this == UNIMPORT || this == UNLEARN || this == DISCARD_ROWS;
     }
 
-    /** Whether a worker is asked by command, rather than the conductor doing it itself. */
+    /** Whether a worker is asked by instruction, rather than the conductor doing it itself. */
     public boolean isDispatched() {
         return this != PARSE;
     }

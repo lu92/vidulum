@@ -1,9 +1,9 @@
 package com.multi.vidulum.ingestion_conductor.saga;
 
-import com.multi.vidulum.ingestion_conductor.api.StepCommand;
+import com.multi.vidulum.ingestion_conductor.api.saga.SagaInstruction;
 
 /**
- * How a step command reaches the worker that answers it.
+ * How a step instruction reaches the worker that answers it.
  *
  * <p>One interface, two implementations, and <b>the local one is what you get by not configuring
  * anything</b>:
@@ -26,8 +26,8 @@ import com.multi.vidulum.ingestion_conductor.api.StepCommand;
  */
 public interface StepDispatcher {
 
-    /** Hand the command to whoever answers that step. Returns once it is accepted, not once it is done. */
-    void dispatch(StepCommand command);
+    /** Hand the instruction to whoever answers that step. Returns once it is accepted, not once it is done. */
+    void dispatch(SagaInstruction instruction);
 
     /** Which transport this is, for the session view and for tests that need to know. */
     String transport();

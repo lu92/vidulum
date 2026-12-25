@@ -1,11 +1,13 @@
 package com.multi.vidulum.ingestion_conductor.app.commands.start_ingestion;
 
 import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
-import com.multi.vidulum.cashflow.api.error.CashFlowNotFoundException;
 import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
 import com.multi.vidulum.ingestion_canonical.CanonicalRow;
 import com.multi.vidulum.ingestion_conductor.api.SessionId;
+import com.multi.vidulum.ingestion_conductor.api.saga.SagaInstruction;
+import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
 import com.multi.vidulum.ingestion_conductor.domain.AutonomyPolicy;
+import com.multi.vidulum.ingestion_conductor.domain.Fingerprint;
 import com.multi.vidulum.ingestion_conductor.domain.DomainIngestionSessionRepository;
 import com.multi.vidulum.ingestion_conductor.domain.IngestionPhase;
 import com.multi.vidulum.ingestion_conductor.domain.IngestionSessionEntity;
@@ -21,11 +23,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.HexFormat;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -59,6 +59,7 @@ import java.util.Optional;
 public class StartIngestionCommandHandler implements CommandHandler<StartIngestionCommand, SessionId> {
 
     private final CashFlowModuleApi cashFlowApi;
+    private final OwnedAccountsProvider ownedAccounts;
     private final CanonicalCsvParser parser;
     private final DomainIngestionSessionRepository repository;
     private final IngestionSaga saga;
@@ -70,42 +71,48 @@ public class StartIngestionCommandHandler implements CommandHandler<StartIngesti
     public SessionId handle(StartIngestionCommand command) {
         Instant now = clock.instant();
 
-        if (!cashFlowApi.exists(command.cashFlowId())) {
-            throw new CashFlowNotFoundException(command.cashFlowId());
-        }
+        // One call answers both questions: the contract documents that skeletonOf throws
+        // CashFlowNotFoundException when there is no such cash flow, and both of its transports do.
+        // Asking exists() first would be a second call - over HTTP, a second request - for data this
+        // one already brings back.
         CashFlowSkeletonView skeleton = cashFlowApi.skeletonOf(command.cashFlowId());
         if (skeleton.isClosed()) {
             throw new CashFlowClosedForImportException(command.cashFlowId());
         }
 
-        String sha256 = sha256Of(command.csv());
+        Fingerprint canonicalCsvFingerprint = Fingerprint.of(command.csv());
 
         Optional<IngestionSessionEntity> sameFile =
-                repository.findBySha256(command.cashFlowId(), sha256);
+                repository.findBySha256(command.cashFlowId(), canonicalCsvFingerprint);
         if (sameFile.isPresent()) {
             IngestionSessionEntity existing = sameFile.get();
-            log.debug("the same file was already uploaded for {} - returning session {}",
-                    command.cashFlowId().id(), existing.getSessionId());
+            log.debug("file {} was already uploaded for {} - returning session {}",
+                    canonicalCsvFingerprint.shortened(), command.cashFlowId().id(), existing.getSessionId());
             return existing.id();
         }
 
         // Only while the cash flow is in SETUP: once it is OPEN, each upload adds to a history that
         // nobody is going to roll back wholesale, so overlapping sessions stop being dangerous.
         if (skeleton.isInSetup()) {
-            repository.findActiveFor(command.cashFlowId()).ifPresent(active -> {
-                throw new IngestionAlreadyActiveException(command.cashFlowId(), active.getSessionId());
+            repository.activeSessionIdFor(command.cashFlowId()).ifPresent(active -> {
+                throw new IngestionAlreadyActiveException(command.cashFlowId(), active.value());
             });
         }
 
         ParseResult parsed = parser.parse(command.csv(), StandardCharsets.UTF_8);
-        IngestionSessionEntity session = newSession(command, sha256, parsed, now);
+        // Asked here and nowhere later: UserFinancialProfileApi answers for whoever holds the JWT, and
+        // this is the only point in an ingestion where somebody does. The answer travels in the
+        // instruction, so no worker has to ask a caller-scoped contract from a background thread.
+        OwnedAccounts owned = ownedAccounts.of(command.owner());
+        IngestionSessionEntity session = newSession(command, canonicalCsvFingerprint, parsed, now);
         repository.save(session);
 
-        dispatchFirstStep(session, parsed.rows(), now);
+        dispatchFirstStep(session, parsed.rows(), owned, now);
         return session.id();
     }
 
-    private IngestionSessionEntity newSession(StartIngestionCommand command, String sha256,
+    private IngestionSessionEntity newSession(StartIngestionCommand command,
+                                              Fingerprint canonicalCsvFingerprint,
                                               ParseResult parsed, Instant now) {
         return IngestionSessionEntity.builder()
                 .sessionId(sessionIds.next().value())
@@ -113,7 +120,7 @@ public class StartIngestionCommandHandler implements CommandHandler<StartIngesti
                 .ownerId(command.owner().getId())
                 .transformationId(command.transformationId())
                 .originalFileName(command.fileName())
-                .canonicalCsvSha256(sha256)
+                .canonicalCsvSha256(canonicalCsvFingerprint.value())
                 .phase(IngestionPhase.PARSED)
                 .policy(command.policy() == null ? AutonomyPolicy.recommended() : command.policy())
                 .createdAt(now)
@@ -129,29 +136,20 @@ public class StartIngestionCommandHandler implements CommandHandler<StartIngesti
      * Records the step and sends it - in that order.
      *
      * <p>The record goes in first so that a crash between the two leaves a step with no reply, which
-     * the recovery scheduler can resume (task W3). The other order would lose the command entirely.
+     * the recovery scheduler can resume (task W3). The other order would lose the instruction entirely.
      */
-    private void dispatchFirstStep(IngestionSessionEntity session, java.util.List<CanonicalRow> rows,
-                                   Instant now) {
-        NextAction action = saga.start(session, rows, now);
+    private void dispatchFirstStep(IngestionSessionEntity session, List<CanonicalRow> rows,
+                                   OwnedAccounts ownedAccounts, Instant now) {
+        NextAction action = saga.start(session, rows, ownedAccounts, now);
         if (!(action instanceof NextAction.Dispatch dispatch)) {
             log.warn("the saga declined to start session {}: {}", session.getSessionId(), action);
             return;
         }
+        SagaInstruction instruction = dispatch.instruction();
         session.beginStep(
-                IngestionSaga.stepId(session, dispatch.command().step(), 1, 1),
-                dispatch.command().step(), 1, dispatch.command().commandId(),
-                now, saga.deadlineFor(now));
+                IngestionSaga.stepId(session, instruction.step(), 1, 1),
+                instruction.step(), 1, instruction.instructionId(), now, saga.deadlineFor(now));
         repository.save(session);
-        dispatcher.dispatch(dispatch.command());
-    }
-
-    /** The content key the idempotent start rests on. */
-    static String sha256Of(byte[] content) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is required by every JVM", e);
-        }
+        dispatcher.dispatch(instruction);
     }
 }

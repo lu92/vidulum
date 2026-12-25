@@ -82,8 +82,8 @@ class IngestionSessionEntityTest {
         assertThat(session.getSteps()).hasSize(3)
                 .extracting(StepRecord::attempt).containsExactly(1, 2, 3);
         assertThat(session.getSteps()).allSatisfy(step ->
-                assertThat(step.commandId())
-                        .withFailMessage("a retry reuses the commandId - that is what makes it a retry")
+                assertThat(step.instructionId())
+                        .withFailMessage("a retry reuses the instructionId - that is what makes it a retry")
                         .isEqualTo("cmd-1"));
         assertThat(session.getSteps().getFirst().durationMs()).isEqualTo(10_000L);
     }
@@ -114,8 +114,8 @@ class IngestionSessionEntityTest {
 
         assertThat(session.getSteps()).singleElement()
                 .satisfies(step -> assertThat(step.finishedAt()).isNull());
-        assertThat(session.isCurrentCommand("cmd-1")).isTrue();
-        assertThat(session.isCurrentCommand("cmd-2")).isFalse();
+        assertThat(session.isCurrentInstruction("cmd-1")).isTrue();
+        assertThat(session.isCurrentInstruction("cmd-2")).isFalse();
     }
 
     @Test

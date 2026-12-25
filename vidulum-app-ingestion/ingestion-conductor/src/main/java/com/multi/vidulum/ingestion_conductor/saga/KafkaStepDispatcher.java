@@ -1,28 +1,28 @@
 package com.multi.vidulum.ingestion_conductor.saga;
 
 import com.multi.vidulum.ingestion_conductor.api.IngestionStep;
-import com.multi.vidulum.ingestion_conductor.api.StepCommand;
-import com.multi.vidulum.ingestion_conductor.api.handler.ApplyResolutionHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ClassifyGroupsHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.CompensateImportHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ConfirmBalanceHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.DiscardRowsHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ForgetLearnedHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ImportRowsHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.LearnDecisionsHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.MarkImportedHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ProvisionCategoriesHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ResolveCategoriesHandler;
-import com.multi.vidulum.ingestion_conductor.api.handler.ValidateRowsHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.SagaInstruction;
+import com.multi.vidulum.ingestion_conductor.api.saga.apply_resolution.ApplyResolutionHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.classify_groups.ClassifyGroupsHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.compensate_import.CompensateImportHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.confirm_balance.ConfirmBalanceHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.discard_rows.DiscardRowsHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.forget_learned.ForgetLearnedHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.import_rows.ImportRowsHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.learn_decisions.LearnDecisionsHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.mark_imported.MarkImportedHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.provision_categories.ProvisionCategoriesHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.resolve_categories.ResolveCategoriesHandler;
+import com.multi.vidulum.ingestion_conductor.api.saga.validate_rows.ValidateRowsHandler;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.core.KafkaTemplate;
 
 import java.util.Map;
 
 /**
- * Publishes the command to the step's topic.
+ * Publishes the instruction to the step's topic.
  *
- * <p><b>Keyed by {@code sessionId}</b>, which is what keeps one session's commands in order: a
+ * <p><b>Keyed by {@code sessionId}</b>, which is what keeps one session's instructions in order: a
  * partition preserves order within itself, and two sessions have no ordering between them to preserve.
  *
  * <p>The topic comes from the handler interface's {@code TOPIC} constant, so there is <b>no topic
@@ -62,14 +62,14 @@ public class KafkaStepDispatcher implements StepDispatcher {
     }
 
     @Override
-    public void dispatch(StepCommand command) {
-        String topic = TOPICS.get(command.step());
+    public void dispatch(SagaInstruction instruction) {
+        String topic = TOPICS.get(instruction.step());
         if (topic == null) {
-            throw new IllegalStateException("no topic for " + command.step()
+            throw new IllegalStateException("no topic for " + instruction.step()
                     + " - PARSE runs in process and the other twelve are mapped above");
         }
-        log.debug("publishing {} to {} for session {}", command.step(), topic, command.sessionId());
-        kafkaTemplate.send(topic, command.sessionId(), command);
+        log.debug("publishing {} to {} for session {}", instruction.step(), topic, instruction.sessionId());
+        kafkaTemplate.send(topic, instruction.sessionId(), instruction);
     }
 
     @Override

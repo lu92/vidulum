@@ -58,8 +58,8 @@ Przeliczane skryptem. Nie edytuj ręcznie.
 
 | | P0 | P1 | P2 | P3 | razem |
 |---|---|---|---|---|---|
-| `finished` | 20 | 0 | 0 | 0 | **20** |
-| `open` | 18 | 42 | 15 | 5 | **80** |
+| `finished` | 25 | 0 | 0 | 0 | **25** |
+| `open` | 13 | 42 | 15 | 5 | **75** |
 | **razem** | 38 | 42 | 15 | 5 | **100** |
 
 ## Gotowe do wzięcia
@@ -70,19 +70,29 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 |---|---|---|---|
 | **K11** | P0 | GroupKey zgodny z ContextMapping silnika | L3, M4 |
 | **K13** | P0 | Katalog kluczy konfiguracyjnych z wartościami domyślnymi | — |
-| **M2** | P0 | Encja wiersza, indeksy, TTL, cleaner | M3, M5, S11, T8, W6, Z2 |
+| **M5** | P0 | Zastosowanie rozstrzygnięcia, oznaczenie importu, kasowanie | W2 |
+| **M7** | P0 | Waluta wiersza wobec waluty cash flow | — |
+| **M8** | P0 | Wyciąg musi należeć do tego cash flow | — |
 | **S12** | P0 | Kafka: topici komend, topic odpowiedzi, dispatcher | T1, T9, W4, Z4 |
 | **S13** | P0 | Tabela przejść sagi jako dokument, nie tylko nazwy testów | — |
-| **S5** | P0 | REST v2: start, widok sesji, lista | S9, S11, S15, T11, U1, U2, W5 |
-| **Z1** | P0 | Tworzenie kategorii jako osobny, nieprzemilczany krok | Z2, Z3 |
 | **K15** | P1 | Money.plus i minus nie pilnują waluty | — |
 | **L1** | P1 | Worker klasyfikacji i mapowanie na kontrakt silnika | L2, L3, L4 |
+| **M14** | P1 | Pusty kontrahent: opłata banku nie ma drugiej strony | — |
+| **M6** | P1 | Chunkowanie komendy walidacji | T9 |
 | **R1** | P1 | Moduł rozstrzygania i trwałe mapowania | R2, R6, R7, T8 |
+| **S11** | P1 | Podgląd wierszy sesji przez staging-api | — |
+| **S15** | P1 | Endpoint przerwania sesji | U7 |
 | **S17** | P1 | Tryb sesji: backfill czy dowgranie | S18, S20, U8, X8 |
 | **S19** | P1 | Osiemnasta kolumna: saldo po operacji | S18 |
 | **S8** | P1 | AutonomyPolicy i filtr istotności | S9, S16 |
+| **U1** | P1 | Ekran startu i trzy odmowy wejściowe | — |
+| **U2** | P1 | Warstwa pollingu i jedno źródło stanu | U3, U4, U5, U6, U7 |
 | **X9** | P1 | confirmBalance w cashflow-api | S18 |
+| **Z3** | P1 | Wycofanie importu z prawdziwymi liczbami | W2 |
+| **M9** | P2 | Która data rządzi miesiącem transakcji | — |
 | **W1** | P2 | Ponowienia, backoff i rozróżnienie FAILED/REJECTED | W3 |
+| **W5** | P2 | Częściowy import i raport odrzutów | U6 |
+| **W6** | P2 | Retencja: dane znikają, rekord procesu zostaje | — |
 
 ## Zadania według ścieżek
 
@@ -96,7 +106,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **K4** | P0 | **finished** | Agregator vidulum-app-ingestion i miejsce w reaktorze | K3 | K5, K7 |
 | **K5** | P0 | **finished** | ingestion-canonical: słownik wiersza i GroupKey | K4 | K6, K8, K11, S19, T10 |
 | **K6** | P0 | **finished** | ingestion-intake: parser CSV bez Springa | K5 | S4 |
-| **K7** | P0 | **finished** | Protokół: StepCommand, StepReply, typy wartości | K4 | K8, K13, K14, M1, R1, S1 |
+| **K7** | P0 | **finished** | Protokół: SagaInstruction, StepReply, typy wartości | K4 | K8, K13, K14, M1, R1, S1 |
 | **K8** | P0 | **finished** | Dwanaście komend i dwanaście gniazd handlerów | K5, K7 | K10, K11, L1, M3, M5, R2, S2, S12, Z1 |
 | **K9** | P0 | **finished** | Osiem ErrorCode w shared-kernel jednym commitem | K3 | K15, M7 |
 | **K10** | P0 | **finished** | Testy kontraktowe protokołu | K8 | — |
@@ -114,7 +124,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **S2** | P0 | **finished** | IngestionSaga jako czysta funkcja | K8, S1 | L4, S3, S6, S8, S13, W2 |
 | **S3** | P0 | **finished** | StepDispatcher in-process i przełącznik transportu | S2 | S6, S12 |
 | **S4** | P0 | **finished** | Start sesji: pre-flight, parsowanie, idempotencja po sha256 | K6, S1 | S5, S7, S17 |
-| **S5** | P0 | `open` | REST v2: start, widok sesji, lista | S4 | S9, S11, S15, T11, U1, U2, W5 |
+| **S5** | P0 | **finished** | REST v2: start, widok sesji, lista | S4 | S9, S11, S15, T11, U1, U2, W5 |
 | **S6** | P0 | **finished** | Odbiór odpowiedzi kroków i idempotencja | S2, S3 | S12, W1 |
 | **S7** | P0 | **finished** | Jedna aktywna sesja na cash flow w fazie SETUP | S4 | U1 |
 | **S8** | P1 | `open` | AutonomyPolicy i filtr istotności | S2 | S9, S16 |
@@ -135,8 +145,8 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | # | prio | status | zadanie | zależy od | odblokowuje |
 |---|---|---|---|---|---|
 | **M1** | P0 | **finished** | Kontrakt magazynu wierszy, tylko do czytania | K7 | L1, M2, Z1 |
-| **M2** | P0 | `open` | Encja wiersza, indeksy, TTL, cleaner | M1 | M3, M5, S11, T8, W6, Z2 |
-| **M3** | P0 | `open` | Walidacja wiersza w jednej, zamrożonej kolejności | K8, M2 | M4, M6, M7, M8, M9, M14, T1, T5, U3 |
+| **M2** | P0 | **finished** | Encja wiersza, indeksy, TTL, cleaner | M1 | M3, M5, S11, T8, W6, Z2 |
+| **M3** | P0 | **finished** | Walidacja wiersza w jednej, zamrożonej kolejności | K8, M2 | M4, M6, M7, M8, M9, M14, T1, T5, U3 |
 | **M4** | P0 | `open` | Grupowanie wierszy i udział w wartości | K11, M3 | M12, Z4 |
 | **M5** | P0 | `open` | Zastosowanie rozstrzygnięcia, oznaczenie importu, kasowanie | K8, M2 | W2 |
 | **M6** | P1 | `open` | Chunkowanie komendy walidacji | M3 | T9 |
@@ -150,8 +160,8 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 
 | # | prio | status | zadanie | zależy od | odblokowuje |
 |---|---|---|---|---|---|
-| **Z1** | P0 | `open` | Tworzenie kategorii jako osobny, nieprzemilczany krok | K8, M1 | Z2, Z3 |
-| **Z2** | P0 | `open` | Import wierszy do cash flow z postępem | M2, Z1 | T1, U5, W5, Z4 |
+| **Z1** | P0 | **finished** | Tworzenie kategorii jako osobny, nieprzemilczany krok | K8, M1 | Z2, Z3 |
+| **Z2** | P0 | **finished** | Import wierszy do cash flow z postępem | M2, Z1 | T1, U5, W5, Z4 |
 | **Z3** | P1 | `open` | Wycofanie importu z prawdziwymi liczbami | Z1 | W2 |
 | **Z4** | P0 | `open` | Pierwszy import end-to-end bez pytań (AUTOPILOT) | M4, S12, Z2 | T3 |
 
@@ -328,12 +338,12 @@ CanonicalCsvParser.parse(byte[], Charset) zamiast MultipartFile, błąd wiersza 
 **Pliki:** `vidulum-app-ingestion/ingestion-intake/`
 **Specyfikacja:** [02](ingestion-conductor-design/02-ingestion-intake.md)
 
-### K7 · Protokół: StepCommand, StepReply, typy wartości
+### K7 · Protokół: SagaInstruction, StepReply, typy wartości
 
 **PR:** `feat(ingestion): protokół sagi — koperty i typy wartości`  
 **Priorytet:** P0 · **Status:** **finished** · **Zależy od:** K4 · **Odblokowuje:** K8, K13, K14, M1, R1, S1
 
-StepCommand z commandId i attempt, jedna koperta StepReply dla wszystkich kroków, sealed StepOutcome, rozróżnienie FAILED/REJECTED oraz typy grup i kategorii: GroupSummary, Resolution, CategoryPlan, Option, CategorySnapshot.
+SagaInstruction z instructionId i attempt, jedna koperta StepReply dla wszystkich kroków, sealed StepOutcome, rozróżnienie FAILED/REJECTED oraz typy grup i kategorii: GroupSummary, Resolution, CategoryPlan, Option, CategorySnapshot.
 
 **Definicja ukończenia:**
 - kontrakt bez Springa, trzy zależności
@@ -376,7 +386,7 @@ ErrorHttpHandler siedzi w shared-kernelu i mapuje BusinessException.getErrorCode
 **PR:** `test(ingestion): testy kontraktowe protokołu sagi`  
 **Priorytet:** P0 · **Status:** **finished** · **Zależy od:** K8 · **Odblokowuje:** —
 
-Refleksyjne i serializacyjne: każda komenda jest rekordem implementującym StepCommand, topici unikalne, StepOutcome wyczerpuje kroki, Money przechodzi round-trip Jacksona ze skalą, ZonedDateTime ze strefą i godziną.
+Refleksyjne i serializacyjne: każda komenda jest rekordem implementującym SagaInstruction, topici unikalne, StepOutcome wyczerpuje kroki, Money przechodzi round-trip Jacksona ze skalą, ZonedDateTime ze strefą i godziną.
 
 **Definicja ukończenia:**
 - 16 przypadków — dowiezione razem z K7/K8 2026-12-18: 23 metody testowe (46 przypadków po rozwinięciu parametrów) pokrywające **wszystkie 16** nazwanych w specyfikacji 03, plus siedem, które wyszły z czterech znalezionych defektów kontraktu
@@ -512,7 +522,7 @@ vidulum.ingestion.step.transport = kafka | in-process, domyślnie in-process —
 **PR:** `feat(ingestion): start sesji z pre-flightem cash flow i idempotencją pliku`  
 **Priorytet:** P0 · **Status:** **finished** · **Zależy od:** K6, S1 · **Odblokowuje:** S5, S7, S17
 
-exists + skeletonOf przed założeniem sesji (404/409 natychmiast), parsowanie przez intake, sha256 pliku jako klucz idempotencji startu, zapis sesji w fazie PARSED i wysłanie ValidateRowsCommand.
+exists + skeletonOf przed założeniem sesji (404/409 natychmiast), parsowanie przez intake, sha256 pliku jako klucz idempotencji startu, zapis sesji w fazie PARSED i wysłanie ValidateRows.
 
 **Definicja ukończenia:**
 - brak cash flow → 404, sesja nie powstaje — **ani jednego zapisu**, bo 404 zostawiające niedoszłą sesję jest gorsze niż samo 404
@@ -525,13 +535,15 @@ exists + skeletonOf przed założeniem sesji (404/409 natychmiast), parsowanie p
 ### S5 · REST v2: start, widok sesji, lista
 
 **PR:** `feat(ingestion): endpointy /api/v2/ingestion`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** S4 · **Odblokowuje:** S9, S11, S15, T11, U1, U2, W5
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** S4 · **Odblokowuje:** S9, S11, S15, T11, U1, U2, W5
 
 POST /api/v2/ingestion (202 + sessionId), GET /api/v2/ingestion/{id} z pełnym stanem procesu, GET /api/v2/ingestion?cashFlowId=. userId z JWT, sesja innego usera to 404 a nie 403.
 
 **Definicja ukończenia:**
-- jeden GET pokazuje fazy, kroki, czasy, liczniki, decyzje, odrzuty
-- 202 wraca przed wykonaniem pracy
+- jeden GET pokazuje fazy, kroki, czasy, liczniki, decyzje, odrzuty — plus grupy, politykę, kontrolę salda i `failure`, bo ekran porażki renderuje się z tej samej odpowiedzi
+- 202 wraca przed wykonaniem pracy — asercja na fazie `PARSED` i na tym, że pierwsza komenda jest wysłana, a nie zakończona
+- ponad DoD: sesja innego usera to **404, nie 403** (403 potwierdziłoby, że istnieje), a lista cudzego cash flow jest po prostu pusta — lista nie jest zasobem, którego można komuś odmówić
+- UWAGA: odrzuty per wiersz są dziś w `RowsValidated`, czyli w odpowiedzi kroku, a nie w widoku sesji. Wystawienie ich przez `GET /rows` to **S11**
 
 **Pliki:** `vidulum-app-ingestion/ingestion-conductor/.../IngestionRestController.java`
 **Specyfikacja:** [04](ingestion-conductor-design/04-ingestion-conductor.md)
@@ -541,10 +553,10 @@ POST /api/v2/ingestion (202 + sessionId), GET /api/v2/ingestion/{id} z pełnym s
 **PR:** `feat(ingestion): StepReplyListener i idempotentne księgowanie odpowiedzi`  
 **Priorytet:** P0 · **Status:** **finished** · **Zależy od:** S2, S3 · **Odblokowuje:** S12, W1
 
-Odpowiedź po commandId zamyka krok; duplikat jest ignorowany, odpowiedź na nieaktualny stepId też, odpowiedź dla nieznanej sesji nie wywala konsumenta.
+Odpowiedź po instructionId zamyka krok; duplikat jest ignorowany, odpowiedź na nieaktualny stepId też, odpowiedź dla nieznanej sesji nie wywala konsumenta.
 
 **Definicja ukończenia:**
-- trzy testy ignorowania — nieznana sesja (konsument nie wywala się), duplikat, odpowiedź na nieaktualną próbę (po `stepId`, bo `commandId` jest z założenia ten sam przy ponowieniu)
+- trzy testy ignorowania — nieznana sesja (konsument nie wywala się), duplikat, odpowiedź na nieaktualną próbę (po `stepId`, bo `instructionId` jest z założenia ten sam przy ponowieniu)
 - historia kroków przeżywa ponowienia (trzy StepRecord, nie jeden)
 - ponad DoD: księgowanie wyniku na sesji jako **wyczerpujący switch po `StepOutcome`**, więc czternasty wynik nie przejdzie bez decyzji, gdzie trafiają jego liczby; plus `SagaLoopClosesTest` — dowód, że pętla naprawdę się zamyka od pierwszej komendy do `IMPORTED`
 
@@ -577,6 +589,16 @@ Progi 90/50, pokrycie 90 procent wartości, maxQuestions 7, TTL decyzji, fallbac
 - granice 89/90 i 49/50 zamrożone testem
 - każda nieprzepytana grupa ma zapisany powód
 - ZMIERZONE w K12: na wyciągu kartowym 90 % wartości to 35 grup przy limicie 7 — limit wygrywa, a sesja raportuje, ile wartości naprawdę pokryły pytania
+- **próg pewności 50 musi mieć co czytać.** ZMIERZONE 2026-12-20: `MaterialityFilter` czyta
+  `group.suggestion()` w dwóch miejscach, a **`GroupRecord.suggestion` nie wypełnia nikt** — wszystkie
+  trzy miejsca konstrukcji podają tam `null`, `resolvedWith` przepisuje to dalej, `absorb` ma
+  `case GroupsClassified ignored -> { }`, a żaden test go nie ustawia. Dziś to nie defekt, tylko
+  niedokończony szew: workerów jest 3 z 12, więc CLASSIFY nie ma kto obsłużyć. Skutek, gdy już będzie:
+  `suggestion == null ? Integer.MAX_VALUE : confidence()` przepuszcza **każdą** grupę, więc próg 50
+  nie odsiewa niczego, a cicha ścieżka „rozstrzygnij z podpowiedzi AI" (linia 131) nie wykonuje się
+  nigdy. Do zamknięcia razem z **L1**: albo `GroupRecord` dostaje `suggestedWith(...)` i `absorb`
+  przestaje ignorować `GroupsClassified`, albo filtr przestaje czytać pole, którego nie ma skąd wziąć
+  — **jedno z dwóch, nie oba**
 
 **Pliki:** `vidulum-app-ingestion/ingestion-conductor/.../policy/`
 **Specyfikacja:** [04](ingestion-conductor-design/04-ingestion-conductor.md) §B
@@ -780,13 +802,14 @@ IngestionRowsApi: rowsOf, countsOf, rowsOfGroup plus StagedRowView i RowFilter. 
 ### M2 · Encja wiersza, indeksy, TTL, cleaner
 
 **PR:** `feat(ingestion): magazyn wierszy z indeksami i TTL`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** M1 · **Odblokowuje:** M3, M5, S11, T8, W6, Z2
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** M1 · **Odblokowuje:** M3, M5, S11, T8, W6, Z2
 
 IngestionRowEntity (original + validation + groupKey + resolution + importResult), dwa indeksy złożone, indeks TTL na expiresAt, repozytorium, implementacja kontraktu R i DataCleaner.
 
 **Definicja ukończenia:**
-- dokument na wiersz, nie tablica w sesji
-- cleaner czyści przez remove(), indeksy zostają
+- dokument na wiersz, nie tablica w sesji — i to jest cały powód, dla którego `cf_bank_txn_idx` w ogóle działa: Mongo dopuszcza powtórzenia wewnątrz tablicy jednego dokumentu
+- cleaner czyści przez remove(), indeksy zostają — zweryfikowane atrapą `MongoTemplate`
+- ponad DoD: `CanonicalRow` zapisywany **jako on sam**, bez przepisywania pola po polu do `OriginalDocument` — druga, ręczna kopia tego mapowania to dokładnie sposób, w jaki `bankTransactionId` raz wrócił ze storage'u jako null
 
 **Pliki:** `vidulum-app-ingestion/ingestion-staging/`
 **Specyfikacja:** [05](ingestion-conductor-design/05-ingestion-staging.md) §20.3
@@ -794,14 +817,15 @@ IngestionRowEntity (original + validation + groupKey + resolution + importResult
 ### M3 · Walidacja wiersza w jednej, zamrożonej kolejności
 
 **PR:** `feat(ingestion): walidacja wierszy — duplikaty, okno importu, miesiące, przelewy własne`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** K8, M2 · **Odblokowuje:** M4, M6, M7, M8, M9, M14, T1, T5, U3
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** K8, M2 · **Odblokowuje:** M4, M6, M7, M8, M9, M14, T1, T5, U3
 
 Duplikat po bankTransactionId, potem okno importu cashflow, i TYLKO jeśli przeszło — statusy miesięcy prognozy, żeby jedna zła data nie dała dwóch komunikatów. Plus wykrycie przelewu własnego po IBAN-ie i nadanie groupKey.
 
 **Definicja ukończenia:**
 - duplicateOfCashChangeId to id ISTNIEJĄCEGO cash change
-- cztery pytania zewnętrzne na 402 wiersze, nie 1608
-- owner z komendy, nie ze skeletonu
+- cztery pytania zewnętrzne na 402 wiersze, nie 1608 — wyszły **trzy**, bo czwarte (konta własne) przeniosło się do komendy: `UserFinancialProfileApi.list()` jest per-wywołujący i worker w tle nie ma JWT. Test liczy wywołania i pilnuje, że liczba pytań nie rośnie z liczbą wierszy
+- owner z komendy, nie ze skeletonu — sprawdzane atrapą, która rzuca, gdyby ktoś sięgnął po `skeleton.owner()`
+- ponad DoD: grupy liczone **tylko z wierszy ważnych**, bo duplikat już jest w cash flow, a odrzut nigdy nie wejdzie — liczenie ich ważyłoby pieniądze, których nie ma w grze, a to wejście filtra istotności
 
 **Pliki:** `vidulum-app-ingestion/ingestion-staging/.../commands/`
 **Specyfikacja:** [05](ingestion-conductor-design/05-ingestion-staging.md) §A–B
@@ -838,7 +862,7 @@ ApplyResolutionHandler przenosi rozstrzygnięcie grupy na jej wiersze jednym zap
 
 ### M6 · Chunkowanie komendy walidacji
 
-**PR:** `feat(ingestion): dzielenie ValidateRowsCommand na części`  
+**PR:** `feat(ingestion): dzielenie ValidateRows na części`  
 **Priorytet:** P1 · **Status:** `open` · **Zależy od:** M3 · **Odblokowuje:** T9
 
 Jedyna komenda z danymi wierszowymi: 402 wiersze to ~160 KB i mieści się w domyślnym max.message.bytes, ale wyciąg 5000-wierszowy już nie. Chunki po 1000 wierszy, jedna odpowiedź po ostatnim.
@@ -935,14 +959,15 @@ W surowym wyciągu Pekao 7 z 791 wierszy ma pustą kolumnę 'Nadawca / Odbiorca'
 ### Z1 · Tworzenie kategorii jako osobny, nieprzemilczany krok
 
 **PR:** `feat(ingestion): provisioning kategorii z planu, rodzice przed dziećmi`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** K8, M1 · **Odblokowuje:** Z2, Z3
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** K8, M1 · **Odblokowuje:** Z2, Z3
 
 CategoryPlan wykonywany osobnym krokiem: rodzice przed dziećmi (bo apply(CategoryCreatedEvent) rzuca bez rodzica), CategoryAlreadyExists to existed a nie błąd, a każda inna porażka to StepReply(FAILED) i import się NIE ZACZYNA. Dziś catch(Exception) + processed++ udaje sukces.
 
 **Definicja ukończenia:**
-- porażka tworzenia nie wpuszcza importu
+- porażka tworzenia nie wpuszcza importu — i **zero dalszych wywołań** `createCategory` po błędzie
 - created[] zgodne z tym, co naprawdę powstało
-- moduł nie ma -data-mongodb w pomie
+- moduł nie ma -data-mongodb w pomie — z komentarzem mówiącym, że to zdanie o module, nie przeoczenie
+- ponad DoD: kolejność planu sprawdzana **zanim** cokolwiek powstanie (`validated()`), więc zły plan kosztuje zero zamiast pół drzewa kategorii; `retryable` rozróżnia odmowę biznesową od zerwanego połączenia, bo pomyłka w którąkolwiek stronę kosztuje coś realnego
 
 **Pliki:** `vidulum-app-ingestion/ingestion-cashflow-writer/`
 **Specyfikacja:** [08](ingestion-conductor-design/08-ingestion-cashflow-writer.md) §A
@@ -950,14 +975,15 @@ CategoryPlan wykonywany osobnym krokiem: rodzice przed dziećmi (bo apply(Catego
 ### Z2 · Import wierszy do cash flow z postępem
 
 **PR:** `feat(ingestion): import wierszy przez kontrakt cashflow, z postępem`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** M2, Z1 · **Odblokowuje:** T1, U5, W5, Z4
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** M2, Z1 · **Odblokowuje:** T1, U5, W5, Z4
 
 Wiersze czytane stronicowo przez staging-api, HistoricalCashChange z nietkniętą skalą Money i strefą paidDate, dueDate = paidDate, bankTransactionId i flaga selfTransfer. Postęp jako StepReply(PARTIAL) co 50 wierszy — telemetria, która wreszcie ma konsumenta.
 
 **Definicja ukończenia:**
 - 381 wierszy → 381 wywołań i 381 par
 - ponowienie oddaje te same id (idempotencja po bankTransactionId)
-- wiersz, który padł, nie zatrzymuje pozostałych
+- wiersz, który padł, nie zatrzymuje pozostałych — ale **odmowa całego importu tak**: `CASHFLOW_CLOSED` kończy krok jako `REJECTED` bez 381 prób przeciwko cash flow, który odmówił pierwszej
+- ponad DoD: skala `Money`, strefa `paidDate`, `dueDate == paidDate` i `bankTransactionId` zamrożone osobnymi testami; postęp co 50 wierszy jako `PARTIAL`, monotonicznie rosnący
 
 **Pliki:** `vidulum-app-ingestion/ingestion-cashflow-writer/`
 **Specyfikacja:** [08](ingestion-conductor-design/08-ingestion-cashflow-writer.md) §B
@@ -996,7 +1022,7 @@ Zszycie fazy P1: start → walidacja → grupowanie → plan z fallbackiem → p
 **PR:** `feat(ingestion): worker klasyfikacji pytający kontraktu F66`  
 **Priorytet:** P1 · **Status:** `open` · **Zależy od:** K8, M1 · **Odblokowuje:** L2, L3, L4
 
-ClassifyGroupsCommand nosi KLUCZE grup, a worker dociąga ich wiersze przez staging-api — bo CategorizationRequest bierze transakcje i silnik grupuje je sam. Mapowanie na TransactionToCategorize to jedenaście wartości zmierzonych z kodu silnika.
+ClassifyGroups nosi KLUCZE grup, a worker dociąga ich wiersze przez staging-api — bo CategorizationRequest bierze transakcje i silnik grupuje je sam. Mapowanie na TransactionToCategorize to jedenaście wartości zmierzonych z kodu silnika.
 
 **Definicja ukończenia:**
 - jedno wywołanie suggestFor na całą partię
@@ -1226,7 +1252,7 @@ UNIMPORT → UNLEARN → DISCARD_ROWS, w tej kolejności, z odmową gdy cash flo
 **PR:** `feat(ingestion): harmonogram wznawiania zawieszonych kroków`  
 **Priorytet:** P2 · **Status:** `open` · **Zależy od:** W1 · **Odblokowuje:** T7
 
-Sesje w stanie niekończowym, których bieżący krok nie dostał odpowiedzi w deadline, są wznawiane TYM SAMYM commandId albo kończone porażką z kompensacją. Dziś crash JVM zostawia zadanie w PROCESSING na zawsze.
+Sesje w stanie niekończowym, których bieżący krok nie dostał odpowiedzi w deadline, są wznawiane TYM SAMYM instructionId albo kończone porażką z kompensacją. Dziś crash JVM zostawia zadanie w PROCESSING na zawsze.
 
 **Definicja ukończenia:**
 - wznowienie nie dubluje cash changes
@@ -1369,7 +1395,7 @@ Trzy scenariusze, trzy różne zachowania: klasyfikacja pada i import mimo to pr
 **PR:** `test(ingestion): wznowienie kroku dowodzi idempotencji end-to-end`  
 **Priorytet:** P2 · **Status:** `open` · **Zależy od:** T1, W3 · **Odblokowuje:** —
 
-Przełącznik testowy gubi StepReply z importu, harmonogram wznawia ten sam commandId, a w cash flow jest dokładnie 381 cash changes, nie 762. To jedyny test, który dowodzi idempotencji na prawdziwym agregacie, a nie na atrapie.
+Przełącznik testowy gubi StepReply z importu, harmonogram wznawia ten sam instructionId, a w cash flow jest dokładnie 381 cash changes, nie 762. To jedyny test, który dowodzi idempotencji na prawdziwym agregacie, a nie na atrapie.
 
 **Definicja ukończenia:**
 - dokładnie 381 cash changes po wznowieniu
@@ -2045,7 +2071,7 @@ topicu**, i żadnego nie dałoby się zobaczyć czytaniem kodu:
    właściwość, więc `CanonicalRow.isAutoCategorizeable()` szło w każdym komunikacie jako
    `autoCategorizeable` i było odrzucane przy odczycie — konstruktor kanoniczny takiego parametru nie
    ma. `@JsonIgnore` w pięciu miejscach (`CanonicalRow`, `CategoryPlanEntry`, `CategoryPlan`,
-   `RowsImported`, `ValidateRowsCommand`).
+   `RowsImported`, `ValidateRows`).
 3. **`Map<GroupKey, Resolution>` nie dawało się odczytać** — Jackson nie ma deserializatora klucza dla
    rekordu. `GroupKey` dostał `@JsonValue` + `@JsonCreator`: klucz, który jest jednym stringiem, ma
    wyglądać jak jeden string.
@@ -2115,7 +2141,7 @@ Cały reaktor zielony: **1717 testów, 10:01 min**. Rodzina ingestion: **184 tes
 
 **Cztery decyzje podjęte po drodze, warte zapisania:**
 
-1. **`SessionId` powstał w `conductor-api`, a `StepCommand.sessionId()` zostaje `String`** — i to nie
+1. **`SessionId` powstał w `conductor-api`, a `SagaInstruction.sessionId()` zostaje `String`** — i to nie
    jest niespójność. Tam jest to **klucz partycji Kafki**, czyli string z definicji brokera, a nie z
    naszej. Wszędzie, gdzie konsument *pyta o sesję* — czyli w `staging-api` — jest typ, bo metoda
    biorąca `String` zaprasza dowolny string. Same specyfikacje były tu rozjechane: 03 pokazuje
@@ -2164,9 +2190,9 @@ repozytorium, zero Kafki, zero zegara w polu — saga decyduje, nie działa.
    jedyną komendą niosącą dane wierszowe — dalej podróżuje już tylko `sessionId` — więc `start`, który
    nie widzi wierszy, nie zbudowałby jedynej komendy, dla której istnieje.
 2. **Identyfikatory są WYPROWADZANE, nie losowane**, i to jest poprawność, nie estetyka:
-   `commandId = {sessionId}:{step}:{occurrence}` jest **ten sam przy każdej próbie**, a
-   `stepId = commandId#{attempt}` — nowy dla każdej. Ponowienie więc *z definicji* używa tego samego
-   `commandId`, co jest warunkiem rozpoznania powtórki przez workera, a `occurrence` rozdziela dwa
+   `instructionId = {sessionId}:{step}:{occurrence}` jest **ten sam przy każdej próbie**, a
+   `stepId = instructionId#{attempt}` — nowy dla każdej. Ponowienie więc *z definicji* używa tego samego
+   `instructionId`, co jest warunkiem rozpoznania powtórki przez workera, a `occurrence` rozdziela dwa
    przebiegi RESOLVE, które są różnymi komendami, a nie ponowieniem jednej. Funkcja zostaje czysta.
 3. **Próg istotności liczy się względem grup WCIĄŻ OTWARTYCH, nie całego wyciągu** — zmierzone na
    jedynym przykładzie specyfikacji z prawdziwymi liczbami. Osiem grup o udziałach
@@ -2208,7 +2234,7 @@ Cały reaktor zielony: **2450 testów, 8:22 min**. Conductor: **782 testy w ~2 s
 
 - **S3** `StepDispatcher` + `InProcessStepDispatcher` + `KafkaStepDispatcher` + `StepTransportConfig`.
 - **S4** `StartIngestionCommand` i jego handler: pre-flight, sha256, parsowanie w procesie, zapis sesji
-  w fazie `PARSED`, wysłanie `ValidateRowsCommand`.
+  w fazie `PARSED`, wysłanie `ValidateRows`.
 - **S7** domknięte przy okazji S4 — strażnik jednej aktywnej sesji to cztery linie w tym samym
   handlerze i nie dało się go sensownie odłożyć, bo kolejność sprawdzeń *jest* tu kontraktem.
 
@@ -2278,9 +2304,9 @@ ze spóźnioną odpowiedzią:
 
 1. **Odpowiedź dla nieistniejącej sesji** — retencja ją usunęła albo nigdy jej nie było. Log i koniec:
    listener, który tu rzuci, **przestaje konsumować dla wszystkich**.
-2. **Duplikat** — ten sam `commandId`, krok już zamknięty.
-3. **Odpowiedź na wyprzedzoną próbę** — `commandId` jest z założenia ten sam przy ponowieniu, więc
-   **tylko `stepId`** odróżnia odpowiedź drugiej próby od trzeciej. Stąd `isCurrentReply(stepId, commandId)`
+2. **Duplikat** — ten sam `instructionId`, krok już zamknięty.
+3. **Odpowiedź na wyprzedzoną próbę** — `instructionId` jest z założenia ten sam przy ponowieniu, więc
+   **tylko `stepId`** odróżnia odpowiedź drugiej próby od trzeciej. Stąd `isCurrentReply(stepId, instructionId)`
    na encji, a nie samo `isCurrentCommand`.
 
 Wszystkie trzy rozpoznaje **saga** i zwraca `Ignore`, więc reguła mieszka w jednym miejscu, a handler
@@ -2315,6 +2341,313 @@ nieparsowalna odpowiedź byłaby ponawiana przez kontener — czyli dokładnie t
 rodzina zastępuje. **W4 jest więc warunkiem wstępnym poważnego uruchomienia na Kafce**, a nie
 ulepszeniem.
 
+### 2026-12-19 — magazyn wierszy i tworzenie kategorii (M2, Z1)
+
+Cały reaktor zielony: **2496 testów, 8:15 min**. Nowe moduły: staging **17 testów**, writer **11**.
+
+- **M2** `ingestion-staging`: `IngestionRowEntity`, dwa indeksy złożone, TTL, repozytorium domenowe i
+  Mongo, implementacja kontraktu R, `DataCleaner`.
+- **Z1** `ingestion-cashflow-writer`: `ProvisionCategoriesService` + listener na gnieździe.
+
+**Dokument na wiersz to nie preferencja, to warunek działania indeksu.** Mongo dopuszcza powtórzenia
+wewnątrz tablicy jednego dokumentu, więc 402 wiersze osadzone w sesji **nigdy** nie dałyby się
+uczynić unikalnymi — to ta sama lekcja, którą zapisano przy `CashFlow.findImported`. Dopiero dokument
+na wiersz czyni `(cashFlowId, original.bankTransactionId)` prawdziwym indeksem.
+
+**`CanonicalRow` zapisywany jako on sam**, a nie przepisywany pole po polu do `OriginalDocument`. Druga,
+ręczna kopia tego mapowania to dokładnie sposób, w jaki `bankTransactionId` raz wrócił ze storage'u jako
+null, podczas gdy druga ścieżka mapowania była kompletna. Siedemnaście pól, jedna ścieżka — i jedno
+miejsce, w którym encja staje się typem kontraktu (`toView()`).
+
+**Wiersze wygasają, rekord procesu nie.** To odwrotność układu, który zastępujemy, gdzie sesja ma TTL
+24 h, a `ImportJobEntity` nie ma żadnego — czyli dane przeżywały zapis tego, co z nimi zrobiono.
+
+**Z1 to defekt zapisany jako kod.** W module, który zastępujemy, tworzenie kategorii jest fazą wewnątrz
+`start_import`, a jej porażkę łyka `catch (Exception) { log.warn; processed++; }` — po czym każdy wiersz
+tej kategorii pada pojedynczo w fazie drugiej. **Jedna porażka raportowana jako N**, a job i tak kończy
+`COMPLETED`, tylko z mniejszym licznikiem. Trzy reguły stąd, każda z własnym testem:
+
+1. **Kolejność sprawdzana, zanim cokolwiek powstanie** (`plan.validated()`) — zły plan kosztuje zero,
+   a nie pół drzewa kategorii.
+2. **„Już istnieje" to nie porażka** — kategoria, którą owner zrobił wcześniej, jest kategorią, której
+   import może użyć. Idzie do `existed`, krok nadal `SUCCEEDED`.
+3. **Każda inna porażka zatrzymuje krok w tym miejscu** — zero dalszych `createCategory`, import się nie
+   zaczyna, a `created` nazywa dokładnie to, co naprawdę powstało, bo na tym stoi kompensacja.
+
+**`retryable` rozróżnia odmowę biznesową od zerwanego połączenia**, i pomyłka w którąkolwiek stronę
+kosztuje coś realnego: ponawianie odmowy przepala budżet prób, a nieponawianie chwilowej usterki
+kompensuje import, który by przeszedł. Kryterium: `BusinessException` ma `ErrorCode` i odmówi znowu —
+wszystko inne jest warte kolejnej próby.
+
+**Brakujący kanał odpowiedzi dorobiony: `StepReplyPublisher`** w kontrakcie, z dwiema implementacjami w
+conductorze (ten sam property, `matchIfMissing` znów na lokalnej). **Implementacje muszą mieszkać przy
+conductorze**, bo wywołanie księgowania znaczy znajomość conductora, a worker, który by go znał, byłby
+krawędzią, której granice Mavena mają zapobiegać. Worker trzyma interfejs; conductor dostarcza bean.
+
+**Pom writera nie ma `-data-mongodb` i to jest zdanie o module** — z komentarzem wprost w pomie, żeby
+nikt tego nie „naprawił". Ten moduł niczego nie persystuje: zero kolekcji, zero encji, zero
+`DataCleaner`, jak `vidulum-risk` i `vidulum-quotation`. Gdyby zaczął cokolwiek zapisywać, znaczyłoby
+to, że przestał być pisarzem cudzego agregatu — stąd **T2** sprawdza tę nieobecność strukturalnie.
+
+**Pom stagingu też niepełny świadomie:** `cashflow-api`, `user-financial-profile-api` i `spring-kafka`
+dochodzą z **M3**, czyli gdy walidacja zacznie pytać o okno importu, statusy miesięcy i konta własne, a
+moduł zacznie odpowiadać na komendy sagi.
+
+**Filtr wierszy: status idzie do bazy, dwie flagi stosowane po.** Nie przeoczenie — `resolved` i
+`imported` są domyślnie „obojętne", więc w typowym przypadku nie ma czego stosować, a gdy jest,
+alternatywą jest zapytanie na kombinację. Stronicowanie zostaje uczciwe, bo to **status** zwęża 402
+wiersze do 381 i to jego obsługuje indeks.
+
+### 2026-12-19 — walidacja i import, czyli pierwszy przepływ na prawdziwych danych (M3, Z2)
+
+Cały reaktor zielony: **2537 testów, 8:29 min**. Staging **43 testy**, writer **25**.
+
+**Trzy pytania zewnętrzne na 402 wiersze, nie 1 206** — i to jest pomiar, dla którego ta rodzina w
+ogóle powstaje. Okno importu, już zaimportowane transakcje i statusy miesięcy pytane **raz na batch** i
+podane czystemu `RowValidator`-owi. Test liczy wywołania i pilnuje, że liczba pytań **nie rośnie z
+liczbą wierszy**.
+
+**Czwarte pytanie musiało się przenieść, i to jest poprawka do specyfikacji 05.**
+`UserFinancialProfileApi.list()` **nie bierze ownera** — odpowiada temu, kto trzyma JWT. Listener Kafki
+nie trzyma żadnego, więc zapytany stamtąd odpowiedziałby dla nikogo albo, gorzej, dla tego, do kogo
+wątek ostatnio należał. Konta własne pyta więc conductor — w żądaniu, które zaczyna sesję, czyli w
+jedynym miejscu całego przepływu, gdzie ktoś jest — i jadą w `ValidateRows`. Staging **nie ma**
+`user-financial-profile-api` w pomie, wbrew temu, co wymienia specyfikacja.
+
+**Kolejność sprawdzeń zamrożona testem**, bo data potrafi złamać dwie reguły naraz, a to, którą
+zgłosimy, decyduje o `ErrorCode`, jakim odpowie endpoint:
+
+```
+1. duplikat        → DUPLICATE + id ISTNIEJĄCEGO cash change
+2. okno importu    → REJECTED, kodem cashflow
+3. status miesiąca → REJECTED  [TYLKO gdy 2 przeszło, i tylko gdy cash flow jest OPEN]
+4. przelew własny  → selfTransfer
+5. grupa           → GroupKey.of(row, selfTransfer)
+```
+
+Punkt 3 tylko po przejściu 2, żeby jedna zła data dała **jeden** komunikat — reguła surowsza nie ma nic
+do powiedzenia o dacie, którą okno już odrzuciło. I tylko gdy cash flow jest OPEN: w SETUP miesiące
+historyczne są dopiero zapełniane, więc ich status prognozy nie decyduje o wpuszczeniu wiersza.
+
+**Grupy liczone tylko z wierszy ważnych.** Duplikat już jest w cash flow, a odrzut nigdy nie wejdzie —
+wliczanie ich do sumy grupy kazałoby filtrowi istotności ważyć pieniądze, których nie ma w grze, a to
+właśnie filtr decyduje, o które grupy pytamy ownera.
+
+**Jedno konto zapisane na trzy sposoby i wszystkie trzy to ono** — 26-cyfrowy NRB, to samo zacytowane
+przez eksport z arkusza, i 28-znakowy IBAN. Porównanie po literach i cyfrach, z prefiksem kraju
+zdejmowanym, gdy niesie go tylko jedna strona; ta sama normalizacja, którą
+`CashFlowSkeletonView.isSameAccount` robi dla rachunku wyciągu.
+
+**Z2: trzy świadome powtórzenia starego kodu, każde z własnym testem** — skala `Money` nietknięta
+(`1234.50`, nie `1234.5`), **`dueDate == paidDate`** (wyciąg nie zna terminu płatności, a wymyślenie go
+byłoby wymyśleniem danych) oraz `bankTransactionId`, który — jak mówi komentarz w starym handlerze —
+„był dostępny cały czas i po prostu nigdy nie przekraczał granicy".
+
+**Jeden wiersz, który padł, to jeden wiersz** — pętla leci dalej, a `failed` niepuste daje `PARTIAL`,
+czyli sesję `PARTIALLY_IMPORTED`: wynik, który owner może doatestować, a nie powód do cofania 380
+dobrych wierszy. **Odmowa całego importu to co innego:** `CASHFLOW_CLOSED` czytane z `ErrorCode` kończy
+krok jako `REJECTED` natychmiast — 381 prób przeciwko cash flow, który odmówił pierwszej, to czysta
+strata.
+
+**Postęp wreszcie ma konsumenta.** Stary moduł emituje `ImportProgressEvent` co dziesięć transakcji na
+topic **bez ani jednego konsumenta w reaktorze**; tutaj co `progressEvery` wierszy powstaje
+`StepReply(PARTIAL)`, które conductor księguje na sesji — czyli to, co renderuje ekran.
+
+**Data wiersza to UTC-północ, nie strefa serwera.** Wiersz kanoniczny niesie `LocalDate` i nic więcej,
+więc każda strefa wybrana tutaj jest wymysłem — a wymyślenie strefy **serwera** to dokładnie sposób, w
+jaki jeden CSV dawał inne dane per wdrożenie, przesuwając transakcję do innego miesiąca przy granicy.
+Która z dwóch dat rządzi miesiącem, rozstrzyga **M9**.
+
+**Co zostało M4:** pomiar na pliku złotym (38 grup) i asercje bezwzględne. Agregacja, próbki ograniczone
+do trzech i `valueShare` sumujący się do 1 są już zrobione, bo bez nich `RowsValidated` nie miałby czym
+wypełnić swojego najważniejszego pola.
+
+### 2026-12-19 — drzwi do ingestion v2 (S5)
+
+Cały reaktor zielony: **2554 testy, 8:28 min**. Conductor: **818 testów**.
+
+Trzy endpointy pod `/api/v2/ingestion`: `POST` (202 + `sessionId`), `GET /{sessionId}` (cały stan
+procesu), `GET ?cashFlowId=` (lista). Plus `IngestionDto` z siedmioma rekordami, dwa zapytania CQRS i
+`IngestionSessionNotFoundException`.
+
+**Dwa żądania zamiast siedmiu, i jedno z nich to GET.** Stary moduł wymaga siedmiu wywołań w ustalonej
+kolejności, każde o innym kształcie odpowiedzi, a przeglądarka musi wiedzieć, którą z trzech dróg
+wybrać. Tutaj proces zna własną kolejność, a ekran renderuje `phase`.
+
+**404, nie 403, dla cudzej sesji** — ta sama konwencja co `/exchange-connection`. 403 potwierdziłoby,
+że sesja istnieje, a to odpowiedź, do której nikt pytający o cudzy wyciąg nie ma prawa. Dlatego
+„nie ma" i „nie twoja" to **jeden wyjątek**, nie dwa: inaczej kod statusu rozróżniałby je za nas.
+Lista działa inaczej i to też jest decyzja: cudzy cash flow zwraca **pustą listę**, bo lista nie jest
+zasobem, którego można komuś odmówić.
+
+**Właścicielstwo jest częścią pytania, nie kontrolą po fakcie.** `GetIngestionSessionQuery` niesie
+`askedBy`, a filtrowanie po właścicielu siedzi w handlerze — handler, który zwracałby sesję i zostawiał
+porównanie kontrolerowi, byłby o jedno zapomniane porównanie od wycieku cudzego wyciągu.
+
+**202, bo praca się jeszcze nie wydarzyła.** Import jedzie poza żądaniem, więc owner może zamknąć kartę
+i wrócić do sesji z listy. Test sprawdza jedno i drugie: faza to `PARSED`, a pierwsza komenda jest
+**wysłana**, nie zakończona. Stary `start_import` robi odwrotnie — import w wątku żądania.
+
+**Plik przychodzi bajtami i conductor parsuje go w procesie** — celowo **nie** woła adaptera po plik.
+Ta aplikacja już raz tworzyła kategorie, wołając własne endpointy po loopbacku wewnątrz jednego JVM, i
+to jest nazwana pułapka. UI ma plik albo z transformacji, którą właśnie uruchomił, albo z publicznego
+`GET /api/v1/bank-data-adapter/{id}/download`.
+
+**Prefiks `/api/v2` nie kosztował nic** — potwierdzone pomiarem jeszcze w K3: zero kolizji w repo,
+`anyRequest().authenticated()` chroni go bez zmiany w `SecurityConfiguration`, CORS zarejestrowany na
+`/**`, `ErrorHttpHandler` globalny. Każdy `BusinessException` rzucony przez te endpointy mapuje się sam,
+bez jednej linii w shared-kernelu.
+
+**Sesja jest zasobem**, więc `/{sessionId}`, a nie zagnieżdżenie pod cash flow: id jest globalnie
+unikalne, a pięć poziomów ścieżki to właśnie to, co czyni adresy v1 trudnymi do zapamiętania. Konwencja
+`cf={id}` zostaje w v1.
+
+**Czego S5 nie zrobiło, świadomie:** `POST /decisions` (**S9**), `/balance` (**S18**), `/compensate`
+(**W2**), `/abandon` (**S15**), `GET /rows` (**S11**). Trzy endpointy, nie siedem. Konsekwencja warta
+zapisania: **odrzuty per wiersz są dziś w odpowiedzi kroku, nie w widoku sesji** — ekran sukcesu
+potrzebuje ich przez `GET /rows`, czyli przez S11.
+
+**Nadal nie działa w aplikacji.** `vidulum-app/pom.xml` wciąż nie wymienia ani jednego modułu rodziny,
+więc endpointy nie istnieją w uruchomionym procesie. To jest **T11**, które S5 właśnie odblokowało — i
+od tego momentu jest to ostatnia rzecz dzieląca ten kod od pierwszego prawdziwego wgrania pliku.
+
+### 2026-12-20 — saga dostaje własne słowo (refaktor nazw, bez nowego zadania)
+
+Rodzina zielona: **1037 testów, 17 s** (`clean test -f vidulum-app-ingestion/pom.xml`). Żadne
+zadanie nie zmieniło statusu — to porządkowanie nazw w tym, co już stoi.
+
+**`StepCommand` → `SagaInstruction`, a dwanaście rekordów straciło sufiks `Command`.** Powód jest
+policzalny: `Command` z `shared.cqrs` jest w **181 plikach**, więc typ `StepCommand` stojący obok
+`RecordStepReplyCommand` kazał czytelnikowi rozróżniać dwie zupełnie różne mechaniki po przedrostku.
+Teraz gramatyka niesie to, co musiałby nieść sufiks: `ValidateRows → RowsValidated`,
+`ProvisionCategories → CategoriesProvisioned`, `ConfirmBalance → BalanceConfirmed`.
+
+Rozpoznanie u innych (zapisane w `00-index.md`) pokazało, że **nikt nie rozwiązał tego sufiksem, bo
+nikt nie miał dwóch `Command`-ów naraz**: Eventuate Tram nie ma CQRS-owego `Command`, MassTransit
+odpowiada „maszyna stanów ma tylko zdarzenia", a Temporal zmienił słownik i mówi *activities*. To
+ostatnie podejście zostało wzięte: zmienić słowo, nie kwalifikować kolizję.
+
+**Pakiety: polecenie mieszka razem ze swoim gniazdem.** `api/saga/validate_rows/` trzyma
+`ValidateRows` i `ValidateRowsHandler` — ten sam układ co `cashflow/app/commands/<use case>/`.
+Wcześniej dwanaście poleceń leżało w jednym `api/command/`, a dwanaście gniazd w `api/handler/`, więc
+żeby zobaczyć jeden krok, trzeba było otworzyć dwa katalogi.
+
+**`SagaInstructionHandler` — marker gniazd, bez ani jednej metody.** Dwanaście gniazd rozszerzało goły
+`ModuleEventHandler`, czyli ten sam marker co `TradeConfirmedHandler` w tradingu — więc „do czego saga
+wysyła pracę" nie dało się zapytać inaczej niż przez nazwę pakietu. Dwie rzeczy, które to naprawiło:
+
+- **`StepReplyHandler` go celowo nie nosi.** Dwanaście gniazd to workerzy przyjmujący polecenia, a
+  tamto jeden conductor przyjmujący odpowiedzi — **strzałka leci w drugą stronę**. Jeden marker nad
+  obojgiem zatarłby kierunek, czyli jedyną rzecz, którą marker miał tu powiedzieć.
+- **Test kontraktowy pytał nieprecyzyjnie i od razu to pokazał.** `handlers()` zbierało podtypy
+  `ModuleEventHandler` i złapało sam marker, przez co trzy asercje upadły na „SagaInstructionHandler
+  nie deklaruje TOPIC". Poprawka nie polegała na dopisaniu wyjątku z nazwą: gniazdo to typ, który
+  **ma co odpowiadać**, więc filtr brzmi `getDeclaredMethods().length > 0`. Marker nie deklaruje
+  metody — to właśnie czyni go markerem.
+
+Doszedł `everyInstructionSocketCarriesTheSagaMarkerAndTheReplySocketDoesNot` (stąd 54 → 55 testów w
+`conductor-api`): każde gniazdo odpowiadające na `SagaInstruction` musi nosić marker, a
+`StepReplyHandler` musi go **nie** nosić. Bez tej drugiej połowy trzynaste gniazdo dałoby się dodać
+bez powiedzenia, w którą stronę patrzy.
+
+**Czego rename nie wolno było zrobić hurtem.** Zamiana identyfikatora `command` → `instruction` w
+całej rodzinie weszła w trzy miejsca, w których „command" znaczyło CQRS, i trzeba było ją cofnąć:
+proza o `CommandGateway` w `StepReplyListener`, zdanie „A CQRS command" w `StartIngestionCommand`
+i `RecordStepReplyCommand`, oraz **parametry handlerów CQRS** (`handle(StartIngestionCommand command)`).
+Te ostatnie są istotą rozróżnienia — gdyby zostały jako `instruction`, refaktor skasowałby dokładnie
+tę granicę, dla której go zrobiono.
+
+### 2026-12-20 — saga oddaje budowanie poleceń i pytania o sesję (refaktor, bez nowego zadania)
+
+Rodzina zielona: **1054 testy, 16 s**. Conductor 825 → **842** (nowy `SagaInstructionsTest`). Żadne
+zadanie nie zmieniło statusu.
+
+`IngestionSaga` miała 656 linii, ale 47% z tego to dokumentacja, więc „plik jest duży" nie było
+argumentem. Pomiar, który nim był: **trzy wyczerpujące `switch` po `IngestionStep` w jednej klasie**,
+odpowiadające na trzy różne pytania — co dalej (`afterSuccess`), jak wygląda ładunek
+(`instructionFor`), czy da się odtworzyć z sesji (`rebuildableFromTheSession`). Trzy osie zmian.
+
+**`SagaInstructions` zabiera dwie z trzech** (209 linii, 109 kodu). Widoczna konsekwencja: saga nie
+importuje już **ani jednego z dwunastu rekordów poleceń** — tylko `SagaInstruction`. Importów 48 → 28,
+switchy po `IngestionStep` 3 → 1. Dodanie pola do polecenia dotyka teraz jednego pliku.
+
+**Cztery projekcje wróciły na `IngestionSessionEntity`** — `unresolvedGroupKeys()`, `settledGroups()`,
+`importedCashChangeIds()`, `resolvePass()`. Były statykami biorącymi sesję jako jedyny argument i nie
+czytającymi niczego poza jej własnymi listami: podręcznikowa *feature envy*, przy ośmiu takich
+metodach-pytaniach już na encji. `resolvePass()` musiał tam trafić niezależnie, bo **czytają go obie
+strony** — saga, żeby wiedzieć, czy model dostał swoją kolej, i fabryka, bo numer przebiegu wchodzi w
+id polecenia.
+
+**Czego nie zrobiono i dlaczego.** Podział na trzynaście klas „krok = klasa", do którego prowadzi
+naiwne czytanie OCP, został odrzucony pomiarem: `IngestionStep` to **enum**, są po nim cztery
+wyczerpujące switche w module, a `StepProtocolContractTest` iteruje `values()` — czternasty krok **ma**
+wysypać kompilację w czterech miejscach. Polimorfizm zamienia cztery błędy kompilacji na cztery po
+cichu niezarejestrowane klasy, czyli dokładnie w trzy równoległe maszyny stanów modułu, który to
+zastępuje. Dodatkowo `forStep` rzuca dla VALIDATE, LEARN i PARSE (niosą dane, których sesja nie
+trzyma) — pod hierarchią `StepHandler` to byłby *refused bequest*, naruszenie LSP. Jawny predykat
+sprawdzany w miejscu wywołania jest ściśle lepszy.
+
+**Nowy test pilnuje ryzyka, które wytworzył sam podział.** `forStep` i `rebuildableFromTheSession` to
+dwa switche po jednym enumie, które **muszą się zgadzać**; dopóki stały obok swojego jedynego
+wywołania, rozjechanie było mało prawdopodobne, teraz **rozjechanie się kompiluje** i wychodzi jako
+`IllegalArgumentException` przy ponowieniu, czyli na produkcji. `SagaInstructionsTest` przechodzi
+`IngestionStep.values()` i żąda zgodności w obie strony.
+
+**I ten test od razu coś znalazł.** Pierwsze uruchomienie padło na CONFIRM_BALANCE: predykat mówi
+„odtwarzalne", ale `ConfirmBalance` odrzuca puste `asOf`, więc krok jest odtwarzalny **tylko na sesji,
+która niesie saldo wyciągu** — bo tylko taka go w ogóle wysłała (`statementCarriesBalance()`). To jest
+druga połowa niezmiennika, której sam predykat nie mówi; fixture ją teraz ustawia i javadoc testu
+tłumaczy czemu.
+
+**Koszt nazwany, nie ukryty:** cztery metody doszły na klasę z `@Document` i `@Version`. Jeśli ktoś
+kiedyś zechce sagę wolną od adnotacji Mongo, ta migracja jest o cztery metody większa. Przy braku
+użytkowników produkcyjnych i braku migracji w tym repo to tania opcja do wykupienia później.
+
+**Co zostało z analizy na potem:** `StepFailurePolicy` (razem z K13, bo wtedy nastawy i tak wychodzą
+na zewnątrz), `phaseFor` z `RecordStepReplyCommandHandler` do sagi — **nie** na enum, bo
+`IngestionStep` siedzi w `conductor-api`, a `IngestionPhase` w `domain`, więc `step.phase()`
+otworzyłoby krawędź kontrakt → implementacja. Dalej `ReplyRelevance` i `StepIds`.
+
+### 2026-12-20 — wejście filtra wraca do filtra, a warstwa 3 okazała się dwiema (refaktor)
+
+Rodzina zielona: **1060 testów, 16 s**. Conductor 842 → **848**. Żadne zadanie nie zmieniło statusu.
+
+**`openGroupRecordsOf` wyszło z sagi do `policy/OpenGroupRecords`.** 23 linie, druga najdłuższa metoda
+w klasie, z jednym wywołaniem i jednym celem: podać coś `MaterialityFilter`. To nie był helper sagi,
+tylko **kształt wejścia filtra** napisany po stronie wołającego. Gorzej — jego druga gałąź jest
+decyzją, nie konwersją: *„sesja, która nie zapisała jeszcze swoich grup, i tak musi dać się zapytać"*
+rozstrzyga, **co filtr w ogóle zobaczy**, a plik filtra nie wspominał o tym słowem. Żeby ustalić, kiedy
+ta gałąź w ogóle strzela, trzeba było przeczytać `RecordStepReplyCommandHandler` i zobaczyć, że
+`saga.next()` leci **przed** `absorb()`. To, że wymagało to trzeciego pliku, było całym argumentem.
+
+Bierze `session.getGroups()`, nie sesję — inaczej niż zapowiadałem w analizie. Przeciążenie
+`apply(session, open, now)` byłoby ładniejsze w wywołaniu, ale wpuściłoby `IngestionSessionEntity`
+(`@Document`, `@Version`) do `policy/`, które dziś o Mongo nie wie nic. Jeden argument więcej w zamian
+za pakiet bez perzystencji.
+
+Nowy `OpenGroupRecordsTest` (6 testów) pokrywa **obie** gałęzie. Dopóki to była prywatna statyka,
+gałąź awaryjna nie odpalała w żadnym teście — sesje w testach sagi zawsze miały zapisane grupy.
+
+**Warstwa 3 rozpadła się na dwie.** Sekcja „which step comes next?" trzymała 163 linie i dwa tematy:
+porażkę (`afterFailure`, `retry`, `compensate`, `carryOnWithoutTheModel` — czyta `maxAttempts`, nie wie
+nic o kolejności) i sukces (`afterSuccess` i dalej — **jest** kolejnością, nie patrzy na numer próby).
+`next()` już je rozróżniał (`FAILED` i `SUCCEEDED` idą do innych metod), więc jeden nagłówek nad obiema
+przeczył wejściu do klasy. Teraz są cztery warstwy, javadoc klasy mówi to samo co sekcje, a
+`StepFailurePolicy` przy K13 będzie **przeniesieniem**, nie szukaniem granicy pod presją.
+
+**Znalezisko przy okazji, dopisane do S8:** `MaterialityFilter` czyta `group.suggestion()` w dwóch
+miejscach, a `GroupRecord.suggestion` **nie wypełnia nikt** — trzy miejsca konstrukcji podają `null`,
+`resolvedWith` przepisuje to dalej, `absorb` ma `case GroupsClassified ignored -> { }`, żaden test go
+nie ustawia. Nie defekt, bo workerów jest 3 z 12 i CLASSIFY nie ma kto obsłużyć; ale gdy L1 powstanie,
+próg pewności 50 nie odsieje niczego, a cicha ścieżka „rozstrzygnij z podpowiedzi AI" nie wykona się
+nigdy. **Pole czytane przez politykę i wypełniane przez nikogo jest dokładnie tym, co ukrywa podział
+na dwa pakiety** — i dlatego wyszło przy przenosinach, a nie przy czytaniu któregokolwiek z plików
+osobno.
+
+**Czego nadal nie zrobiono, świadomie:** `ReplyRelevance` (56 linii, które tłumaczą cztery zwyczajne
+sytuacje z brokerem — przeniesione, przestają być widoczne tam, gdzie czyta się `next()`) i `StepIds`
+(10 linii delegatów). Oba czekają na powód mocniejszy niż statystyka.
+
 ## Graf zależności
 
 ```mermaid
@@ -2331,7 +2664,7 @@ flowchart LR
     K4["K4 Agregator vidulum-app-ingestion i mie…"]:::done
     K5["K5 ingestion-canonical: słownik wiersza…"]:::done
     K6["K6 ingestion-intake: parser CSV bez Spri…"]:::done
-    K7["K7 Protokół: StepCommand, StepReply, typ…"]:::done
+    K7["K7 Protokół: SagaInstruction, StepReply,…"]:::done
     K8["K8 Dwanaście komend i dwanaście gniazd h…"]:::done
     K9["K9 Osiem ErrorCode w shared-kernel jedny…"]:::done
     K10["K10 Testy kontraktowe protokołu"]:::done
@@ -2345,8 +2678,8 @@ flowchart LR
     L3["L3 Odwzorowanie odpowiedzi silnika na gr…"]:::p1
     L4["L4 Porażka klasyfikacji nie zabiera impo…"]:::p1
     M1["M1 Kontrakt magazynu wierszy, tylko do c…"]:::done
-    M2["M2 Encja wiersza, indeksy, TTL, cleaner"]:::p0
-    M3["M3 Walidacja wiersza w jednej, zamrożone…"]:::p0
+    M2["M2 Encja wiersza, indeksy, TTL, cleaner"]:::done
+    M3["M3 Walidacja wiersza w jednej, zamrożone…"]:::done
     M4["M4 Grupowanie wierszy i udział w wartości"]:::p0
     M5["M5 Zastosowanie rozstrzygnięcia, oznacze…"]:::p0
     M6["M6 Chunkowanie komendy walidacji"]:::p1
@@ -2369,7 +2702,7 @@ flowchart LR
     S2["S2 IngestionSaga jako czysta funkcja"]:::done
     S3["S3 StepDispatcher in-process i przełączn…"]:::done
     S4["S4 Start sesji: pre-flight, parsowanie,…"]:::done
-    S5["S5 REST v2: start, widok sesji, lista"]:::p0
+    S5["S5 REST v2: start, widok sesji, lista"]:::done
     S6["S6 Odbiór odpowiedzi kroków i idempotenc…"]:::done
     S7["S7 Jedna aktywna sesja na cash flow w fa…"]:::done
     S8["S8 AutonomyPolicy i filtr istotności"]:::p1
@@ -2421,8 +2754,8 @@ flowchart LR
     X7["X7 Rachunek bankowy w kontrakcie cashflow"]:::done
     X8["X8 Endpoint atestacji miesiąca — opcjona…"]:::p3
     X9["X9 confirmBalance w cashflow-api"]:::p1
-    Z1["Z1 Tworzenie kategorii jako osobny, niep…"]:::p0
-    Z2["Z2 Import wierszy do cash flow z postępem"]:::p0
+    Z1["Z1 Tworzenie kategorii jako osobny, niep…"]:::done
+    Z2["Z2 Import wierszy do cash flow z postępem"]:::done
     Z3["Z3 Wycofanie importu z prawdziwymi liczb…"]:::p1
     Z4["Z4 Pierwszy import end-to-end bez pytań…"]:::p0
 
