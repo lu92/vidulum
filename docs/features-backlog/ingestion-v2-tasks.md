@@ -58,8 +58,8 @@ Przeliczane skryptem. Nie edytuj ręcznie.
 
 | | P0 | P1 | P2 | P3 | razem |
 |---|---|---|---|---|---|
-| `finished` | 25 | 0 | 0 | 0 | **25** |
-| `open` | 13 | 42 | 15 | 5 | **75** |
+| `finished` | 26 | 0 | 0 | 0 | **26** |
+| `open` | 12 | 42 | 15 | 5 | **74** |
 | **razem** | 38 | 42 | 15 | 5 | **100** |
 
 ## Gotowe do wzięcia
@@ -73,12 +73,12 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **M5** | P0 | Zastosowanie rozstrzygnięcia, oznaczenie importu, kasowanie | W2 |
 | **M7** | P0 | Waluta wiersza wobec waluty cash flow | — |
 | **M8** | P0 | Wyciąg musi należeć do tego cash flow | — |
-| **S12** | P0 | Kafka: topici komend, topic odpowiedzi, dispatcher | T1, T9, W4, Z4 |
 | **S13** | P0 | Tabela przejść sagi jako dokument, nie tylko nazwy testów | — |
+| **T1** | P0 | Moduł testów integracyjnych i jego baza | T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T12 |
 | **K15** | P1 | Money.plus i minus nie pilnują waluty | — |
 | **L1** | P1 | Worker klasyfikacji i mapowanie na kontrakt silnika | L2, L3, L4 |
 | **M14** | P1 | Pusty kontrahent: opłata banku nie ma drugiej strony | — |
-| **M6** | P1 | Chunkowanie komendy walidacji | T9 |
+| **M6** | P1 | Chunkowanie polecenia walidacji | T9 |
 | **R1** | P1 | Moduł rozstrzygania i trwałe mapowania | R2, R6, R7, T8 |
 | **S11** | P1 | Podgląd wierszy sesji przez staging-api | — |
 | **S15** | P1 | Endpoint przerwania sesji | U7 |
@@ -91,6 +91,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **Z3** | P1 | Wycofanie importu z prawdziwymi liczbami | W2 |
 | **M9** | P2 | Która data rządzi miesiącem transakcji | — |
 | **W1** | P2 | Ponowienia, backoff i rozróżnienie FAILED/REJECTED | W3 |
+| **W4** | P2 | DLQ dla poleceń i odpowiedzi | X3 |
 | **W5** | P2 | Częściowy import i raport odrzutów | U6 |
 | **W6** | P2 | Retencja: dane znikają, rekord procesu zostaje | — |
 
@@ -107,7 +108,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **K5** | P0 | **finished** | ingestion-canonical: słownik wiersza i GroupKey | K4 | K6, K8, K11, S19, T10 |
 | **K6** | P0 | **finished** | ingestion-intake: parser CSV bez Springa | K5 | S4 |
 | **K7** | P0 | **finished** | Protokół: SagaInstruction, StepReply, typy wartości | K4 | K8, K13, K14, M1, R1, S1 |
-| **K8** | P0 | **finished** | Dwanaście komend i dwanaście gniazd handlerów | K5, K7 | K10, K11, L1, M3, M5, R2, S2, S12, Z1 |
+| **K8** | P0 | **finished** | Dwanaście poleceń sagi i dwanaście gniazd | K5, K7 | K10, K11, L1, M3, M5, R2, S2, S12, Z1 |
 | **K9** | P0 | **finished** | Osiem ErrorCode w shared-kernel jednym commitem | K3 | K15, M7 |
 | **K10** | P0 | **finished** | Testy kontraktowe protokołu | K8 | — |
 | **K11** | P0 | `open` | GroupKey zgodny z ContextMapping silnika | K5, K8 | L3, M4 |
@@ -131,7 +132,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **S9** | P1 | `open` | Decyzje usera w jednym żądaniu | S5, S8 | R6, S10, T4, U4 |
 | **S10** | P1 | `open` | TTL decyzji: polityka zamiast utraty uploadu | S9 | U7 |
 | **S11** | P1 | `open` | Podgląd wierszy sesji przez staging-api | M2, S5 | — |
-| **S12** | P0 | `open` | Kafka: topici komend, topic odpowiedzi, dispatcher | K8, S3, S6 | T1, T9, W4, Z4 |
+| **S12** | P0 | **finished** | Kafka: topici poleceń, topic odpowiedzi, dispatcher | K8, S3, S6 | T1, T9, W4, Z4 |
 | **S13** | P0 | `open` | Tabela przejść sagi jako dokument, nie tylko nazwy testów | S2 | — |
 | **S15** | P1 | `open` | Endpoint przerwania sesji | S5 | U7 |
 | **S16** | P1 | `open` | Jaki procent wartości pokryły zadane pytania | S8 | U4 |
@@ -149,7 +150,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **M3** | P0 | **finished** | Walidacja wiersza w jednej, zamrożonej kolejności | K8, M2 | M4, M6, M7, M8, M9, M14, T1, T5, U3 |
 | **M4** | P0 | `open` | Grupowanie wierszy i udział w wartości | K11, M3 | M12, Z4 |
 | **M5** | P0 | `open` | Zastosowanie rozstrzygnięcia, oznaczenie importu, kasowanie | K8, M2 | W2 |
-| **M6** | P1 | `open` | Chunkowanie komendy walidacji | M3 | T9 |
+| **M6** | P1 | `open` | Chunkowanie polecenia walidacji | M3 | T9 |
 | **M7** | P0 | `open` | Waluta wiersza wobec waluty cash flow | K9, M3, X7 | — |
 | **M8** | P0 | `open` | Wyciąg musi należeć do tego cash flow | M3, X7 | — |
 | **M9** | P2 | `open` | Która data rządzi miesiącem transakcji | M3 | — |
@@ -196,7 +197,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **W1** | P2 | `open` | Ponowienia, backoff i rozróżnienie FAILED/REJECTED | S6 | W3 |
 | **W2** | P2 | `open` | Łańcuch kompensacji per faza | M5, R7, S2, Z3 | T6, U6, X2 |
 | **W3** | P2 | `open` | Odzysk po awarii: krok bez odpowiedzi | W1 | T7 |
-| **W4** | P2 | `open` | DLQ dla komend i odpowiedzi | S12 | X3 |
+| **W4** | P2 | `open` | DLQ dla poleceń i odpowiedzi | S12 | X3 |
 | **W5** | P2 | `open` | Częściowy import i raport odrzutów | S5, Z2 | U6 |
 | **W6** | P2 | `open` | Retencja: dane znikają, rekord procesu zostaje | M2, S1 | — |
 
@@ -352,17 +353,25 @@ SagaInstruction z instructionId i attempt, jedna koperta StepReply dla wszystkic
 **Pliki:** `vidulum-app-ingestion/ingestion-conductor-api/`
 **Specyfikacja:** [03](ingestion-conductor-design/03-ingestion-conductor-api.md)
 
-### K8 · Dwanaście komend i dwanaście gniazd handlerów
+### K8 · Dwanaście poleceń sagi i dwanaście gniazd
 
-**PR:** `feat(ingestion): komendy kroków i gniazda dla workerów`  
+**PR:** `feat(ingestion): polecenia kroków i gniazda dla workerów`  
 **Priorytet:** P0 · **Status:** **finished** · **Zależy od:** K5, K7 · **Odblokowuje:** K10, K11, L1, M3, M5, R2, S2, S12, Z1
 
-Komenda na krok plus interfejs handlera ze stałymi TOPIC i CONTAINER_FACTORY — wzorzec TradeConfirmedHandler. Conductor deklaruje gniazda, workerzy je implementują; kształtem to ModuleSpi, nie ModuleApi.
+Polecenie na krok plus interfejs gniazda ze stałymi TOPIC i CONTAINER_FACTORY — wzorzec TradeConfirmedHandler. Conductor deklaruje gniazda, workerzy je implementują; kształtem to ModuleSpi, nie ModuleApi.
 
 **Definicja ukończenia:**
-- **12** par komenda/handler. Tytuł mówił „jedenaście" do 2026-12-18 — liczba sprzed dopisania `CONFIRM_BALANCE` (S18/S19, 2026-10-24). `PARSE` świadomie nie ma ani komendy, ani gniazda: intake jest liściem bez Springa, więc conductor woła go w procesie. §10 dokumentu nadrzędnego wymienia dokładnie te 12
+- **12** par polecenie/gniazdo. Tytuł mówił „jedenaście" do 2026-12-18 — liczba sprzed dopisania `CONFIRM_BALANCE` (S18/S19, 2026-10-24). `PARSE` świadomie nie ma ani polecenia, ani gniazda: intake jest liściem bez Springa, więc conductor woła go w procesie. §10 dokumentu nadrzędnego wymienia dokładnie te 12
 - topici unikalne i zgodne z konwencją ingestion.cmd.*
 - żadnej koperty z Map<String,String>
+- **nazwy poprawione 2026-12-20:** `StepCommand` → `SagaInstruction`, rekordy bez sufiksu
+  (`ValidateRows`, nie `ValidateRowsCommand`), polecenie mieszka w pakiecie razem ze swoim gniazdem
+  (`api/saga/validate_rows/`). Powód policzalny: `Command` z `shared.cqrs` jest w 181 plikach, więc to
+  saga dostała własne słowo, nie CQRS techniczny sufiks. Konwencja w `00-index.md` jest **odwrócona**
+  wobec pierwotnej
+- **gniazda noszą własny marker:** `SagaInstructionHandler extends ModuleEventHandler`, bez ani jednej
+  metody — żeby „do czego saga wysyła pracę" było jednym `Ctrl+H`, a nie zgadywaniem po przyrostku.
+  `StepReplyHandler` celowo go **nie** nosi: strzałka leci w drugą stronę
 
 **Pliki:** `vidulum-app-ingestion/ingestion-conductor-api/`
 **Specyfikacja:** [03](ingestion-conductor-design/03-ingestion-conductor-api.md)
@@ -386,11 +395,16 @@ ErrorHttpHandler siedzi w shared-kernelu i mapuje BusinessException.getErrorCode
 **PR:** `test(ingestion): testy kontraktowe protokołu sagi`  
 **Priorytet:** P0 · **Status:** **finished** · **Zależy od:** K8 · **Odblokowuje:** —
 
-Refleksyjne i serializacyjne: każda komenda jest rekordem implementującym SagaInstruction, topici unikalne, StepOutcome wyczerpuje kroki, Money przechodzi round-trip Jacksona ze skalą, ZonedDateTime ze strefą i godziną.
+Refleksyjne i serializacyjne: każde polecenie jest rekordem implementującym SagaInstruction, topici unikalne, StepOutcome wyczerpuje kroki, Money przechodzi round-trip Jacksona ze skalą, ZonedDateTime ze strefą i godziną.
 
 **Definicja ukończenia:**
 - 16 przypadków — dowiezione razem z K7/K8 2026-12-18: 23 metody testowe (46 przypadków po rozwinięciu parametrów) pokrywające **wszystkie 16** nazwanych w specyfikacji 03, plus siedem, które wyszły z czterech znalezionych defektów kontraktu
 - round-trip 1234.50 zachowuje equals, nie tylko compareTo — i przy okazji zmierzone, że ratuje go **typ pola**, a nie `USE_BIG_DECIMAL_FOR_FLOATS`; co naprawdę ginie, to strefa czasowa, i trzeba trzech ustawień (Dziennik 2026-12-18)
+- dopisane 2026-12-20: `everyInstructionSocketCarriesTheSagaMarkerAndTheReplySocketDoesNot` — **obie
+  połowy**, bo bez tej drugiej trzynaste gniazdo dałoby się dodać bez powiedzenia, w którą stronę
+  patrzy. Przy okazji wyszło, że `handlers()` szukało gniazd po podtypach `ModuleEventHandler` i
+  złapało sam marker; poprawka to nie wyjątek z nazwą klasy, tylko „gniazdo ma co odpowiadać"
+  (`getDeclaredMethods().length > 0`) — marker nie deklaruje metody i to właśnie czyni go markerem
 
 **Pliki:** `vidulum-app-ingestion/ingestion-conductor-api/src/test/`
 **Specyfikacja:** [03](ingestion-conductor-design/03-ingestion-conductor-api.md)
@@ -437,6 +451,10 @@ Na 247 KB projektu nazwany jest jeden klucz: vidulum.ingestion.step.transport. B
 - tabela klucz → typ → domyślna → kto czyta
 - AutonomyPolicy ma @ConfigurationProperties z tymi samymi nazwami
 - test: domyślne w yml zgadzają się z domyślnymi w kodzie
+- doszły dwa klucze w S12 (2026-12-20): `vidulum.ingestion.step.partitions` (domyślnie 1) i
+  `vidulum.ingestion.step.replicas` (domyślnie 1), czytane przez `IngestionKafkaConfig`. Partycje są
+  jedyne, bo klucz `sessionId` jest już na każdym rekordzie — podniesienie liczby nie przestawia
+  kolejności w sesji. **Retencji topiców nadal nie ma** i to zostaje tutaj
 
 **Pliki:** `vidulum-app-ingestion/ingestion-conductor/`, `vidulum-app/src/main/resources/application.yml`
 **Specyfikacja:** [04](ingestion-conductor-design/04-ingestion-conductor.md)
@@ -498,6 +516,17 @@ next(session, reply, now) → NextAction (Dispatch | Ask | Finish | Compensate |
 - test parametryzowany po IngestionPhase.values() × StepStatus.values() — rozszerzony o `IngestionStep.values()`, bo sama para (faza, status) nie wyznacza decyzji: decyduje **krok**, którego odpowiedź dotyczy. **672 kombinacje**, żadna nie zwraca null ani nie rzuca
 - RESOLVE pomija CLASSIFY, gdy open jest puste — i to jest oszczędność, nie skrót: przy pustym `open` model **nie jest pytany ani razu**
 - ponad DoD: `MaterialityFilter` musiał powstać tutaj, bo bez niego gałąź `Ask` nie ma czego zwrócić. Wyczerpująca tabela jego granic (89/90, 49/50, powód per grupa) zostaje w **S8**
+- **rozdzielone 2026-12-20, 656 → 497 linii.** Pomiarem nie była wielkość pliku (47 % to dokumentacja),
+  tylko **trzy wyczerpujące `switch` po `IngestionStep` w jednej klasie** — co dalej, jaki ładunek, czy
+  da się odtworzyć z sesji. Dwa z trzech wyszły do `SagaInstructions`, przez co saga nie importuje już
+  żadnego z dwunastu rekordów poleceń (48 → 28 importów); cztery projekcje sesji wróciły na
+  `IngestionSessionEntity`, a wejście filtra do `policy/OpenGroupRecords`. Zostało to, co ma zostać:
+  kolejność procesu w jednym switchu
+- **czego świadomie nie zrobiono:** klasy per krok. `IngestionStep` to `enum`, są po nim cztery
+  wyczerpujące switche w module i test iterujący `values()` — czternasty krok **ma** wysypać
+  kompilację w czterech miejscach, a polimorfizm zamienia to na cztery po cichu niezarejestrowane
+  klasy. Dodatkowo `forStep` rzuca dla VALIDATE, LEARN i PARSE, więc pod hierarchią byłby to
+  *refused bequest* (Dziennik 2026-12-20)
 
 **Pliki:** `vidulum-app-ingestion/ingestion-conductor/.../saga/`
 **Specyfikacja:** [04](ingestion-conductor-design/04-ingestion-conductor.md) §A
@@ -512,7 +541,7 @@ vidulum.ingestion.step.transport = kafka | in-process, domyślnie in-process —
 **Definicja ukończenia:**
 - dwie implementacje, dokładnie jedna jako bean — sprawdzone `ApplicationContextRunner`-em na prawdziwym kontekście, nie refleksją po adnotacji (adnotacja niczego nie dowodzi: 28 adnotacji indeksu w tym repo nie tworzyło żadnego indeksu)
 - domyślna jest lokalna — i `matchIfMissing` siedzi **na niej**, nigdy na zdalnej
-- ponad DoD: nieznana wartość property zostawia aplikację **bez** dyspozytora zamiast po cichu wybrać jedną z dwóch; 12 komend ma 12 tras, a brak workera na classpathie kończy się głośnym wyjątkiem z nazwą kroku i sesji
+- ponad DoD: nieznana wartość property zostawia aplikację **bez** dyspozytora zamiast po cichu wybrać jedną z dwóch; 12 poleceń ma 12 tras, a brak workera na classpathie kończy się głośnym wyjątkiem z nazwą kroku i sesji
 
 **Pliki:** `vidulum-app-ingestion/ingestion-conductor/.../saga/`
 **Specyfikacja:** [04](ingestion-conductor-design/04-ingestion-conductor.md)
@@ -527,7 +556,7 @@ exists + skeletonOf przed założeniem sesji (404/409 natychmiast), parsowanie p
 **Definicja ukończenia:**
 - brak cash flow → 404, sesja nie powstaje — **ani jednego zapisu**, bo 404 zostawiające niedoszłą sesję jest gorsze niż samo 404
 - ten sam plik dwa razy → ten sam sessionId, i sprawdzane **przed** strażnikiem jednej sesji: ponowne wgranie tego samego pliku to podwójne kliknięcie, nie konflikt
-- ponad DoD: rekord kroku zapisywany **przed** wysłaniem komendy, żeby awaria między jednym a drugim zostawiła krok bez odpowiedzi — wznawialny przez W3, zamiast zgubionej komendy
+- ponad DoD: rekord kroku zapisywany **przed** wysłaniem polecenia, żeby awaria między jednym a drugim zostawiła krok bez odpowiedzi — wznawialny przez W3, zamiast zgubionego polecenia
 
 **Pliki:** `vidulum-app-ingestion/ingestion-conductor/.../app/commands/`
 **Specyfikacja:** [04](ingestion-conductor-design/04-ingestion-conductor.md) §D
@@ -541,7 +570,7 @@ POST /api/v2/ingestion (202 + sessionId), GET /api/v2/ingestion/{id} z pełnym s
 
 **Definicja ukończenia:**
 - jeden GET pokazuje fazy, kroki, czasy, liczniki, decyzje, odrzuty — plus grupy, politykę, kontrolę salda i `failure`, bo ekran porażki renderuje się z tej samej odpowiedzi
-- 202 wraca przed wykonaniem pracy — asercja na fazie `PARSED` i na tym, że pierwsza komenda jest wysłana, a nie zakończona
+- 202 wraca przed wykonaniem pracy — asercja na fazie `PARSED` i na tym, że pierwsze polecenie jest wysłane, a nie zakończona
 - ponad DoD: sesja innego usera to **404, nie 403** (403 potwierdziłoby, że istnieje), a lista cudzego cash flow jest po prostu pusta — lista nie jest zasobem, którego można komuś odmówić
 - UWAGA: odrzuty per wiersz są dziś w `RowsValidated`, czyli w odpowiedzi kroku, a nie w widoku sesji. Wystawienie ich przez `GET /rows` to **S11**
 
@@ -558,7 +587,7 @@ Odpowiedź po instructionId zamyka krok; duplikat jest ignorowany, odpowiedź na
 **Definicja ukończenia:**
 - trzy testy ignorowania — nieznana sesja (konsument nie wywala się), duplikat, odpowiedź na nieaktualną próbę (po `stepId`, bo `instructionId` jest z założenia ten sam przy ponowieniu)
 - historia kroków przeżywa ponowienia (trzy StepRecord, nie jeden)
-- ponad DoD: księgowanie wyniku na sesji jako **wyczerpujący switch po `StepOutcome`**, więc czternasty wynik nie przejdzie bez decyzji, gdzie trafiają jego liczby; plus `SagaLoopClosesTest` — dowód, że pętla naprawdę się zamyka od pierwszej komendy do `IMPORTED`
+- ponad DoD: księgowanie wyniku na sesji jako **wyczerpujący switch po `StepOutcome`**, więc czternasty wynik nie przejdzie bez decyzji, gdzie trafiają jego liczby; plus `SagaLoopClosesTest` — dowód, że pętla naprawdę się zamyka od pierwszego polecenia do `IMPORTED`
 
 **Pliki:** `vidulum-app-ingestion/ingestion-conductor/.../saga/`
 **Specyfikacja:** [04](ingestion-conductor-design/04-ingestion-conductor.md) §A
@@ -646,16 +675,34 @@ Podgląd wierszy z filtrem statusu, stronicowany, czytany przez IngestionRowsApi
 **Pliki:** `vidulum-app-ingestion/ingestion-conductor/.../IngestionRestController.java`
 **Specyfikacja:** [10](ingestion-conductor-design/10-granice-artefaktow.md) §4
 
-### S12 · Kafka: topici komend, topic odpowiedzi, dispatcher
+### S12 · Kafka: topici poleceń, topic odpowiedzi, dispatcher
 
 **PR:** `feat(ingestion): transport kafkowy sagi z kluczem sessionId`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** K8, S3, S6 · **Odblokowuje:** T1, T9, W4, Z4
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** K8, S3, S6 · **Odblokowuje:** T1, T9, W4, Z4
 
 Topic na krok plus jeden topic odpowiedzi, klucz sessionId dla kolejności per sesja, KafkaStepDispatcher i konfiguracja konsumentów z groupId nazwanym po module.
 
 **Definicja ukończenia:**
-- ten sam przepływ przechodzi na obu transportach
-- klucz = sessionId na każdym rekordzie
+- ~~ten sam przepływ przechodzi na obu transportach~~ → **przeniesione do T9**, bo dowód wymaga brokera,
+  a moduł conductora nie ma Testcontainers. T9 ma to już w opisie; S12 dowozi kod obu transportów i
+  dowodzi lokalnej połowy. Zależność jest w tę stronę, że T1 (moduł testów) czeka na S12, więc test
+  nie mógł powstać wcześniej niż to, co testuje
+- klucz = sessionId na każdym rekordzie — **sprawdzone dla wszystkich 12 kroków**
+  (`KafkaStepDispatcherTest`), bo przy jednej partycji brak klucza niczego nie zmienia i wyszedłby
+  dopiero przy jej podniesieniu, po cichu i tylko dla sesji, która trafi na rebalans
+- ponad DoD: **13 topiców jako `KafkaAdmin.NewTopics`, nie `List<NewTopic>`** — ta druga nie jest przez
+  `KafkaAdmin` zbierana, więc topici po prostu by nie powstały (broker ma
+  `KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'false'`), a pierwszym objawem byłby timeout producenta. Pierwsza
+  wersja zwracała dokładnie tę listę; wyłapane czytaniem jara, nie testem na brokerze
+- ponad DoD: **fabryki kontenerów deklaruje ten moduł, który subskrybuje** — staging swoją, writer dwie
+  swoje. Nazwę daje gniazdo z kontraktu, konfigurację (typ na topicu, `groupId`, współbieżność) ten, kto
+  czyta. Conductor trzymający je byłby tą jedyną krawędzią, dla której istnieje wiring przez
+  `ObjectProvider`, i nie przeżyłby rozdzielenia workerów na obrazy
+- ponad DoD: **`autoStartup` zamiast warunku na klasie listenera.** Gniazdo musi być beanem w **obu**
+  transportach, bo dyspozytor in-process rozwiązuje je po typie — a `@ConditionalOnProperty` na
+  listenerze zabrałby właśnie ten bean. Brak nazwanej fabryki wysypuje start niezależnie od tego, czy
+  kontener wystartuje, więc fabryki są bezwarunkowe, a nie polluje się dzięki
+  `SagaInstructionHandler.ACTIVE_ON_KAFKA`
 
 **Pliki:** `vidulum-app-ingestion/ingestion-conductor/.../infrastructure/`
 **Specyfikacja:** [projekt](2026-10-24-data-ingestion-conductor-saga.md) §10
@@ -823,8 +870,8 @@ Duplikat po bankTransactionId, potem okno importu cashflow, i TYLKO jeśli przes
 
 **Definicja ukończenia:**
 - duplicateOfCashChangeId to id ISTNIEJĄCEGO cash change
-- cztery pytania zewnętrzne na 402 wiersze, nie 1608 — wyszły **trzy**, bo czwarte (konta własne) przeniosło się do komendy: `UserFinancialProfileApi.list()` jest per-wywołujący i worker w tle nie ma JWT. Test liczy wywołania i pilnuje, że liczba pytań nie rośnie z liczbą wierszy
-- owner z komendy, nie ze skeletonu — sprawdzane atrapą, która rzuca, gdyby ktoś sięgnął po `skeleton.owner()`
+- cztery pytania zewnętrzne na 402 wiersze, nie 1608 — wyszły **trzy**, bo czwarte (konta własne) przeniosło się do polecenia: `UserFinancialProfileApi.list()` jest per-wywołujący i worker w tle nie ma JWT. Test liczy wywołania i pilnuje, że liczba pytań nie rośnie z liczbą wierszy
+- owner z polecenia, nie ze skeletonu — sprawdzane atrapą, która rzuca, gdyby ktoś sięgnął po `skeleton.owner()`
 - ponad DoD: grupy liczone **tylko z wierszy ważnych**, bo duplikat już jest w cash flow, a odrzut nigdy nie wejdzie — liczenie ich ważyłoby pieniądze, których nie ma w grze, a to wejście filtra istotności
 
 **Pliki:** `vidulum-app-ingestion/ingestion-staging/.../commands/`
@@ -847,7 +894,7 @@ GroupSummary z licznikiem, sumą, trzema próbkami i valueShare — wejście fil
 
 ### M5 · Zastosowanie rozstrzygnięcia, oznaczenie importu, kasowanie
 
-**PR:** `feat(ingestion): trzy komendy magazynu — apply, mark, discard`  
+**PR:** `feat(ingestion): trzy polecenia magazynu — apply, mark, discard`  
 **Priorytet:** P0 · **Status:** `open` · **Zależy od:** K8, M2 · **Odblokowuje:** W2
 
 ApplyResolutionHandler przenosi rozstrzygnięcie grupy na jej wiersze jednym zapytaniem zbiorczym, MarkImportedHandler zapisuje pary rowId → cashChangeId, DiscardRowsHandler kasuje wiersze tylko swojej sesji.
@@ -860,12 +907,12 @@ ApplyResolutionHandler przenosi rozstrzygnięcie grupy na jej wiersze jednym zap
 **Pliki:** `vidulum-app-ingestion/ingestion-staging/.../commands/`
 **Specyfikacja:** [05](ingestion-conductor-design/05-ingestion-staging.md) §D
 
-### M6 · Chunkowanie komendy walidacji
+### M6 · Chunkowanie polecenia walidacji
 
 **PR:** `feat(ingestion): dzielenie ValidateRows na części`  
 **Priorytet:** P1 · **Status:** `open` · **Zależy od:** M3 · **Odblokowuje:** T9
 
-Jedyna komenda z danymi wierszowymi: 402 wiersze to ~160 KB i mieści się w domyślnym max.message.bytes, ale wyciąg 5000-wierszowy już nie. Chunki po 1000 wierszy, jedna odpowiedź po ostatnim.
+Jedyne polecenie z danymi wierszowymi: 402 wiersze to ~160 KB i mieści się w domyślnym max.message.bytes, ale wyciąg 5000-wierszowy już nie. Chunki po 1000 wierszy, jedna odpowiedź po ostatnim.
 
 **Definicja ukończenia:**
 - trzy chunki → 402 dokumenty i jedna odpowiedź
@@ -1028,6 +1075,12 @@ ClassifyGroups nosi KLUCZE grup, a worker dociąga ich wiersze przez staging-api
 - jedno wywołanie suggestFor na całą partię
 - wiersze tylko grup otwartych
 - moduł bez spring-ai i bez webmvc
+- **rozstrzygnąć, dokąd trafia podpowiedź** (druga strona znaleziska z **S8**, ZMIERZONE 2026-12-20):
+  dziś `absorb` ma `case GroupsClassified ignored -> { }`, `GroupRecord` nie ma `suggestedWith(...)`, a
+  wszystkie trzy miejsca konstrukcji podają `suggestion = null` — więc `MaterialityFilter` czyta pole,
+  którego nie wypełnia nikt, i próg pewności 50 nie odsiewa niczego. Podpowiedzi docierają dziś tylko
+  do kroku RESOLVE, przez `suggestionsIn(reply)`. **Albo** ten worker kończy się zapisem podpowiedzi na
+  grupie, **albo** S8 przestaje jej szukać — nie oba
 
 **Pliki:** `vidulum-app-ingestion/ingestion-classification/`
 **Specyfikacja:** [06](ingestion-conductor-design/06-ingestion-classification.md)
@@ -1040,7 +1093,7 @@ ClassifyGroups nosi KLUCZE grup, a worker dociąga ich wiersze przez staging-api
 Odpowiedź za pieniądze zapisana raz: ponowienie kroku po awarii nie płaci drugi raz. Hash z cashFlowId, kluczy grup, języka i drzewa kategorii. Koszt raportowany w odpowiedzi, nie zapisywany w sesji — lekcja F67.
 
 **Definicja ukończenia:**
-- drugie wywołanie tej samej komendy nie dotyka kontraktu
+- drugie wykonanie tego samego polecenia nie dotyka kontraktu
 - cleaner czyści cache, inaczej przebieg udaje determinizm
 
 **Pliki:** `vidulum-app-ingestion/ingestion-classification/`
@@ -1079,7 +1132,7 @@ Timeout i 429 to FAILED retryable z backoffem; limit kosztu to REJECTED bez pona
 **PR:** `feat(ingestion): mapowania kategorii jako własność jednego modułu`  
 **Priorytet:** P1 · **Status:** `open` · **Zależy od:** K7 · **Odblokowuje:** R2, R6, R7, T8
 
-CategoryMapping z @Version, repozytorium, cleaner. Pom ma cashflow-api wyłącznie dla typów Type i CategoryName — ani jednego wywołania metody, bo drzewo kategorii przychodzi w komendzie jako CategorySnapshot.
+CategoryMapping z @Version, repozytorium, cleaner. Pom ma cashflow-api wyłącznie dla typów Type i CategoryName — ani jednego wywołania metody, bo drzewo kategorii przychodzi w poleceniu jako CategorySnapshot.
 
 **Definicja ukończenia:**
 - cleaner dopisany, remove() nie dropCollection
@@ -1150,7 +1203,7 @@ Kolejność listy JEST kontraktem, więc validated() rzuca, gdy dziecko stoi prz
 **PR:** `feat(ingestion): LEARN — mapowanie i wzorzec z decyzji usera`  
 **Priorytet:** P1 · **Status:** `open` · **Zależy od:** R1, S9 · **Odblokowuje:** R8
 
-Odpowiedź z remember=true staje się mapowaniem ORAZ wzorcem (PatternSource.USER). Druga identyczna decyzja poprawia, nie duplikuje; ponowienie komendy nie zapisuje dwa razy.
+Odpowiedź z remember=true staje się mapowaniem ORAZ wzorcem (PatternSource.USER). Druga identyczna decyzja poprawia, nie duplikuje; ponowienie polecenia nie zapisuje dwa razy.
 
 **Definicja ukończenia:**
 - 5 decyzji → 5 mapowań i 5 wzorców
@@ -1261,12 +1314,12 @@ Sesje w stanie niekończowym, których bieżący krok nie dostał odpowiedzi w d
 **Pliki:** `vidulum-app-ingestion/ingestion-conductor/.../saga/`
 **Specyfikacja:** [projekt](2026-10-24-data-ingestion-conductor-saga.md) §13
 
-### W4 · DLQ dla komend i odpowiedzi
+### W4 · DLQ dla poleceń i odpowiedzi
 
 **PR:** `feat(ingestion): dead letter topic dla wiadomości trujących`  
 **Priorytet:** P2 · **Status:** `open` · **Zależy od:** S12 · **Odblokowuje:** X3
 
-DefaultErrorHandler z DeadLetterPublishingRecoverer na topicach komend i odpowiedzi. Bez tego komenda zgubiona po dziewięciu próbach to dokładnie ten kształt defektu, który raz już cicho zabił projekcję prognozy, a każdy zapis był 2xx.
+DefaultErrorHandler z DeadLetterPublishingRecoverer na topicach poleceń i odpowiedzi. Bez tego polecenie zgubione po dziewięciu próbach to dokładnie ten kształt defektu, który raz już cicho zabił projekcję prognozy, a każdy zapis był 2xx.
 
 **Definicja ukończenia:**
 - wiadomość nieparsowalna ląduje w .dlt, konsument nie pętli się
@@ -1323,12 +1376,15 @@ Bez src/main, Testcontainers, własny IngestionTestApplication, trzech aktorów 
 **PR:** `test(ingestion): IngestionBoundariesArchTest — 13 reguł bez listy wyjątków`  
 **Priorytet:** P0 · **Status:** `open` · **Zależy od:** T1 · **Odblokowuje:** —
 
-Conductor nie zależy od implementacji workera i nie zna AI, tylko writer pisze do cash flow, tylko staging pisze wiersze, klasyfikacja jest liściem, każdy @KafkaListener implementuje ModuleEventHandler, każda komenda jest rekordem, brak cykli. Moduł jest nowy, więc nie ma długu do zmierzenia.
+Conductor nie zależy od implementacji workera i nie zna AI, tylko writer pisze do cash flow, tylko staging pisze wiersze, klasyfikacja jest liściem, każdy @KafkaListener implementuje gniazdo, każde polecenie jest rekordem, brak cykli. Moduł jest nowy, więc nie ma długu do zmierzenia.
 
 **Definicja ukończenia:**
 - 13 reguł, zero zwolnień
 - trzy reguły na poziomie wywołań metod, nie pakietów
 - dowód negatywny dla reguły liścia
+- reguła gniazd ma od 2026-12-20 precyzyjniejszy haczyk: `SagaInstructionHandler` (marker bez metod)
+  zamiast gołego `ModuleEventHandler`, który nosi też gniazda tradingu. `StepReplyHandler` celowo go
+  nie ma — reguła musi dopuszczać oba rodzaje gniazd, nie jeden
 
 **Pliki:** `vidulum-ingestion-tests/src/test/`
 **Specyfikacja:** [projekt](2026-10-24-data-ingestion-conductor-saga.md) §15
@@ -1424,7 +1480,7 @@ Asercja na indexOps(...).getIndexInfo(), nie na adnotacji — bo adnotacja nicze
 **PR:** `test(ingestion): klucz partycji, chunkowanie, ten sam przepływ bez Kafki`  
 **Priorytet:** P1 · **Status:** `open` · **Zależy od:** M6, S12, T1 · **Odblokowuje:** —
 
-Każdy rekord kluczowany sessionId, komenda walidacji dzielona dla wyciągu 5000-wierszowego, i ten sam przepływ przechodzi na transporcie in-process — to ten test pilnuje, że testy komponentowe modułów nie kłamią. Plus: brak topicu faktów, dopóki nie ma konsumenta.
+Każdy rekord kluczowany sessionId, polecenie walidacji dzielone dla wyciągu 5000-wierszowego, i ten sam przepływ przechodzi na transporcie in-process — to ten test pilnuje, że testy komponentowe modułów nie kłamią. Plus: brak topicu faktów, dopóki nie ma konsumenta.
 
 **Definicja ukończenia:**
 - klucz = sessionId na każdym rekordzie
@@ -1744,7 +1800,7 @@ MakeMonthlyAttestationCommand i MonthAttestedEvent są w kodzie od dawna, ale na
 - endpoint przyjmuje period i saldo z ostatniego wiersza wyciągu
 - niezgodność zwraca RÓŻNICĘ i kandydatów na przyczynę: wiersze w obcej walucie, odrzucone, prowizoryczne
 - po zgodności miesiąc jest ATTESTED i przestaje przyjmować import
-- to ożywia komendę bez nadawcy — ta sama klasa zaległości co forget przed R7
+- to ożywia polecenie bez nadawcy — ta sama klasa zaległości co forget przed R7
 
 **Pliki:** `vidulum-app-cashflow/cashflow/`
 **Specyfikacja:** [13](ingestion-conductor-design/13-import-ciagly.md)
@@ -2648,6 +2704,84 @@ osobno.
 sytuacje z brokerem — przeniesione, przestają być widoczne tam, gdzie czyta się `next()`) i `StepIds`
 (10 linii delegatów). Oba czekają na powód mocniejszy niż statystyka.
 
+### 2026-12-20 — javadoc dogonił kod, i jeden link był zepsuty, nie tylko nieaktualny
+
+Po czterech przenosinach w jednym dniu opis `IngestionSaga` mówił o układzie, którego już nie ma.
+
+**Wiszący `{@link}`.** `retry()` linkowało do `{@link #rebuildableFromTheSession}` — metody, która
+wyszła do `SagaInstructions`. **Javadoc nie jest generowany w buildzie, więc nic tego nie zgłaszało.**
+Sprawdzone narzędziem, nie okiem: `javac -Xdoclint:reference,syntax` nad źródłami modułu. Przy okazji
+wypadły dwa inne wiszące odniesienia, też po wcześniejszych zmianach nazw w tej sesji:
+`DomainIngestionSessionRepository` linkował do `findActiveFor` (dziś `activeSessionIdFor`), a
+`IngestionDto` miał `@param rejectedRows` na komponencie, **którego ten rekord nigdy nie miał** — treść
+była dobra, więc została akapitem mówiącym, że odrzutów per wiersz tu celowo nie ma i ekran dostaje je
+przez `GET /rows` (**S11**), zamiast udawać parametr.
+
+**Brakowało mapy współpracowników.** Javadoc mówił, czego saga nie ma („no repository, no Kafka, no
+clock"), a nie mówił, o co pyta innych — podczas gdy w kodzie stoi już `SagaInstructions.forStep(...)`
+i `OpenGroupRecords.of(...)`. Doszła sekcja z trzema pozycjami, każda z własnym powodem do zmiany.
+
+**`afterSuccess` opisywał nieprawdę.** „Every arm is one line, and the ones that are not — RESOLVE,
+MARK_IMPORTED, UNIMPORT" — po wyjęciu fabryki ramię IMPORT skróciło się do jednej linii i **jedynym
+dłuższym jest UNIMPORT**. Dwa twierdzenia były zlepione w jedno: dwanaście z trzynastu ramion to jedna
+linia, a **trzy** oddają sterowanie nazwanej metodzie — i to są dokładnie te, gdzie odpowiedź od
+czegoś zależy.
+
+**Tablica też się rozjechała.** Cztery tytuły zadań mówiły „komenda" o poleceniu sagi — czyli dokładnie
+tym słowem, które przestało je oznaczać: **K8**, **S12**, **M6**, **W4**, plus 21 wystąpień w opisach.
+Tytuły są etykietami węzłów w grafie, więc graf przerysował się razem z nimi. Zależności **nie zmieniły
+się ani razu** — cztery przenosiny wewnątrz jednego modułu nie ruszyły kolejności prac.
+
+Do DoD dopisane: **K8** (marker gniazd i konwencja nazw), **K10** (nowy test kontraktowy i czemu
+`handlers()` pytało nieprecyzyjnie), **S2** (co z sagi wyszło, 656 → 497 linii, i czego świadomie nie
+zrobiono), **L1** (druga strona znaleziska o `suggestion`, pierwsza jest w **S8**), **T2** (reguła
+gniazd dostaje precyzyjniejszy haczyk).
+
+### 2026-12-20 — transport kafkowy: trzynaście topiców i klucz, który dziś nic nie robi (S12)
+
+Rodzina zielona: **1080 testów, 14 s**. Conductor 848 → **868** (`KafkaStepDispatcherTest`,
+`IngestionKafkaConfigTest`). S12 zrobione, czym **odblokowane jest T1**, a za nim jedenaście zadań — w
+tym **T11**, ostatnia rzecz dzieląca ten kod od pierwszego prawdziwego wgrania pliku.
+
+**Dwa błędy złapane przed brokerem, oba przez sprawdzenie zamiast założenia.**
+
+Pierwszy: topici zwracane jako `List<NewTopic>`. `KafkaAdmin` zbiera beany przypisywalne do `NewTopic`
+albo do `KafkaAdmin.NewTopics` — lista nie pasuje do żadnego i **zostałaby po cichu pominięta**. Przy
+`KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'false'` znaczy to trzynaście nieistniejących topiców, a pierwszym
+objawem byłby timeout producenta. Wyłapane przez `javap` na jarze spring-kafka, bo javadoc
+`KafkaAdminConfig` w shared-kernelu ostrzega dokładnie przed tym kształtem awarii — i miał rację.
+
+Drugi: `@KafkaListener` na gniazdach nie miał żadnej bramki, więc w trybie in-process kontener i tak
+by się rejestrował i szukał nieistniejącej fabryki. Rozwiązania, które **nie** działają, warto zapisać,
+bo są pierwsze pod ręką: `@ConditionalOnProperty` na listenerze zabiera bean, którego dyspozytor
+in-process potrzebuje (rozwiązuje gniazdo po typie), a pominięcie fabryki wysypuje start niezależnie od
+tego, czy kontener wystartuje. Działa trzecia droga: **fabryki bezwarunkowe** (konstrukcja
+`ConsumerFactory` nie dotyka brokera) plus `autoStartup` sterowane jednym tekstowym stałą
+`SagaInstructionHandler.ACTIVE_ON_KAFKA` — drugi pożytek z markera dodanego tego samego dnia.
+
+**Klucz `sessionId` jest asertowany właśnie dlatego, że dziś nic nie robi.** Każdy topic ma jedną
+partycję, jak wszystkie w tym repozytorium, więc brak klucza nie zmieniłby niczego — aż do dnia, w
+którym ktoś podniesie liczbę partycji. Wtedy zmieniłby wszystko, po cichu i tylko dla sesji, która
+trafi na rebalans. `KafkaStepDispatcherTest` sprawdza klucz dla **wszystkich dwunastu** kroków i
+porównuje go z `instruction.sessionId()`, nie ze stałą w teście — pierwsza wersja porównywała ze stałą
+i padła na współdzielonym fixturze, co było podpowiedzią, że asercja była napisana o jedną rzecz za
+daleko.
+
+**Fabryki kontenerów deklaruje ten, kto subskrybuje.** Conductor nazywa topic i fabrykę (stałe w
+kontrakcie), ale konfigurację — typ na topicu, `groupId`, współbieżność — pisze worker: staging jedną,
+cashflow-writer dwie. Conductor trzymający dwanaście fabryk byłby tą jedyną krawędzią, dla której
+istnieje wiring przez `ObjectProvider`, i nie przeżyłby rozdzielenia workerów na osobne obrazy.
+
+**Typy nazwane po stronie konsumenta, nagłówki wyłączone.** `JsonSerializer.ADD_TYPE_INFO_HEADERS` na
+`false` i `new JsonDeserializer<>(X.class, false)` — jeden topic niesie jeden typ, więc nagłówek
+`__TypeId__` kupowałby tylko zależność deserializera od tego, że pakiety producenta są zaufane. To ta
+sama zasada co przy `TransactionClassification`: przez granicę tekstową przechodzi słownictwo, nie typ.
+
+**Czego S12 nie zrobiło:** DoD „ten sam przepływ na obu transportach" **przeniesione do T9**, bo dowód
+wymaga brokera, a conductor nie ma Testcontainers. Kolejność jest wymuszona: T1 czeka na S12, więc test
+nie mógł powstać wcześniej niż to, co testuje. Nadal nie ma też DLQ (**W4**) ani retencji topiców
+(**K13**, gdzie dopisane są dwa nowe klucze: `partitions` i `replicas`).
+
 ## Graf zależności
 
 ```mermaid
@@ -2665,7 +2799,7 @@ flowchart LR
     K5["K5 ingestion-canonical: słownik wiersza…"]:::done
     K6["K6 ingestion-intake: parser CSV bez Spri…"]:::done
     K7["K7 Protokół: SagaInstruction, StepReply,…"]:::done
-    K8["K8 Dwanaście komend i dwanaście gniazd h…"]:::done
+    K8["K8 Dwanaście poleceń sagi i dwanaście gn…"]:::done
     K9["K9 Osiem ErrorCode w shared-kernel jedny…"]:::done
     K10["K10 Testy kontraktowe protokołu"]:::done
     K11["K11 GroupKey zgodny z ContextMapping siln…"]:::p0
@@ -2682,7 +2816,7 @@ flowchart LR
     M3["M3 Walidacja wiersza w jednej, zamrożone…"]:::done
     M4["M4 Grupowanie wierszy i udział w wartości"]:::p0
     M5["M5 Zastosowanie rozstrzygnięcia, oznacze…"]:::p0
-    M6["M6 Chunkowanie komendy walidacji"]:::p1
+    M6["M6 Chunkowanie polecenia walidacji"]:::p1
     M7["M7 Waluta wiersza wobec waluty cash flow"]:::p0
     M8["M8 Wyciąg musi należeć do tego cash flow"]:::p0
     M9["M9 Która data rządzi miesiącem transakcji"]:::p2
@@ -2709,7 +2843,7 @@ flowchart LR
     S9["S9 Decyzje usera w jednym żądaniu"]:::p1
     S10["S10 TTL decyzji: polityka zamiast utraty…"]:::p1
     S11["S11 Podgląd wierszy sesji przez staging-a…"]:::p1
-    S12["S12 Kafka: topici komend, topic odpowiedz…"]:::p0
+    S12["S12 Kafka: topici poleceń, topic odpowied…"]:::done
     S13["S13 Tabela przejść sagi jako dokument, ni…"]:::p0
     S15["S15 Endpoint przerwania sesji"]:::p1
     S16["S16 Jaki procent wartości pokryły zadane…"]:::p1
@@ -2742,7 +2876,7 @@ flowchart LR
     W1["W1 Ponowienia, backoff i rozróżnienie FA…"]:::p2
     W2["W2 Łańcuch kompensacji per faza"]:::p2
     W3["W3 Odzysk po awarii: krok bez odpowiedzi"]:::p2
-    W4["W4 DLQ dla komend i odpowiedzi"]:::p2
+    W4["W4 DLQ dla poleceń i odpowiedzi"]:::p2
     W5["W5 Częściowy import i raport odrzutów"]:::p2
     W6["W6 Retencja: dane znikają, rekord proces…"]:::p2
     X1["X1 recategorize: dziś NIE MA jak poprawi…"]:::p1

@@ -84,12 +84,19 @@ class StepTransportConfigTest {
                 .run(raised -> assertThat(raised).hasSingleBean(IngestionSaga.class));
     }
 
+    /**
+     * Named as production names it, because the dispatcher asks for it by name.
+     *
+     * <p>Not cosmetic: an application with several modules has several {@code KafkaTemplate}s, and
+     * {@code <String, Object>} matches any of them by type. A stub called anything else would pass here
+     * and leave the real wiring unproven.
+     */
     @Configuration
     static class KafkaTemplateStub {
 
-        @Bean
+        @Bean(name = "ingestionStepKafkaTemplate")
         @SuppressWarnings("unchecked")
-        KafkaTemplate<String, Object> kafkaTemplate() {
+        KafkaTemplate<String, Object> ingestionStepKafkaTemplate() {
             return mock(KafkaTemplate.class);
         }
     }

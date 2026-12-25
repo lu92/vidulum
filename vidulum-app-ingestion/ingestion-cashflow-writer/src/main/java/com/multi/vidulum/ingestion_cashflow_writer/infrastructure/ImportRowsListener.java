@@ -2,6 +2,7 @@ package com.multi.vidulum.ingestion_cashflow_writer.infrastructure;
 
 import com.multi.vidulum.ingestion_cashflow_writer.app.ImportRowsService;
 import com.multi.vidulum.ingestion_conductor.api.StepReplyPublisher;
+import com.multi.vidulum.ingestion_conductor.api.saga.SagaInstructionHandler;
 import com.multi.vidulum.ingestion_conductor.api.saga.import_rows.ImportRows;
 import com.multi.vidulum.ingestion_conductor.api.saga.import_rows.ImportRowsHandler;
 import lombok.RequiredArgsConstructor;
@@ -20,7 +21,8 @@ public class ImportRowsListener implements ImportRowsHandler {
 
     @Override
     @KafkaListener(topics = TOPIC, containerFactory = CONTAINER_FACTORY,
-            groupId = "ingestion-cashflow-writer")
+            groupId = "ingestion-cashflow-writer",
+            autoStartup = SagaInstructionHandler.ACTIVE_ON_KAFKA)
     public void onImportRows(ImportRows instruction) {
         log.debug("importing rows of session {} into cash flow {}",
                 instruction.sessionId(), instruction.cashFlowId().id());
