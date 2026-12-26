@@ -58,8 +58,8 @@ Przeliczane skryptem. Nie edytuj ręcznie.
 
 | | P0 | P1 | P2 | P3 | razem |
 |---|---|---|---|---|---|
-| `finished` | 26 | 0 | 0 | 0 | **26** |
-| `open` | 12 | 42 | 15 | 5 | **74** |
+| `finished` | 27 | 0 | 0 | 0 | **27** |
+| `open` | 11 | 42 | 15 | 5 | **73** |
 | **razem** | 38 | 42 | 15 | 5 | **100** |
 
 ## Gotowe do wzięcia
@@ -74,7 +74,8 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **M7** | P0 | Waluta wiersza wobec waluty cash flow | — |
 | **M8** | P0 | Wyciąg musi należeć do tego cash flow | — |
 | **S13** | P0 | Tabela przejść sagi jako dokument, nie tylko nazwy testów | — |
-| **T1** | P0 | Moduł testów integracyjnych i jego baza | T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T12 |
+| **T11** | P0 | Bootstrap: wiring, zależności, cleanery | — |
+| **T2** | P0 | Reguły architektoniczne rodziny, zero zwolnień | — |
 | **K15** | P1 | Money.plus i minus nie pilnują waluty | — |
 | **L1** | P1 | Worker klasyfikacji i mapowanie na kontrakt silnika | L2, L3, L4 |
 | **M14** | P1 | Pusty kontrahent: opłata banku nie ma drugiej strony | — |
@@ -85,6 +86,9 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **S17** | P1 | Tryb sesji: backfill czy dowgranie | S18, S20, U8, X8 |
 | **S19** | P1 | Osiemnasta kolumna: saldo po operacji | S18 |
 | **S8** | P1 | AutonomyPolicy i filtr istotności | S9, S16 |
+| **T10** | P1 | Test słownika klasyfikacji wobec adaptera | — |
+| **T12** | P1 | Zegar testowy rodziny: stały i przesuwalny | — |
+| **T5** | P1 | Walidacja i odmowy na działającym serwerze | X4, X6 |
 | **U1** | P1 | Ekran startu i trzy odmowy wejściowe | — |
 | **U2** | P1 | Warstwa pollingu i jedno źródło stanu | U3, U4, U5, U6, U7 |
 | **X9** | P1 | confirmBalance w cashflow-api | S18 |
@@ -205,7 +209,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 
 | # | prio | status | zadanie | zależy od | odblokowuje |
 |---|---|---|---|---|---|
-| **T1** | P0 | `open` | Moduł testów integracyjnych i jego baza | K12, M3, S12, Z2 | T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T12 |
+| **T1** | P0 | **finished** | Moduł testów integracyjnych i jego baza | K12, M3, S12, Z2 | T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T12 |
 | **T2** | P0 | `open` | Reguły architektoniczne rodziny, zero zwolnień | T1 | — |
 | **T3** | P0 | `open` | Przepływ udany: AUTOPILOT na 402 wierszach | T1, Z4 | X1, X4 |
 | **T4** | P1 | `open` | Przepływ z decyzjami: ≤7 pytań, jedno żądanie | R4, S9, T1 | X4 |
@@ -1359,14 +1363,28 @@ Wiersze mają TTL 24 h, sesja żyje do okna audytu po stanie końcowym, a EXPIRE
 ### T1 · Moduł testów integracyjnych i jego baza
 
 **PR:** `test(ingestion): vidulum-ingestion-tests z bazą, aktorami i atrapą klasyfikatora`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** K12, M3, S12, Z2 · **Odblokowuje:** T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T12
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** K12, M3, S12, Z2 · **Odblokowuje:** T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T12
 
 Bez src/main, Testcontainers, własny IngestionTestApplication, trzech aktorów HTTP i deterministyczna atrapa TransactionCategorizationApi. Zegar na 2026-01-15, NIE na 2022-01-01 — bo plik testowy ma transakcje z 2023–2025, a ImportWindow odrzuca przyszłość, więc test przechodziłby nie testując niczego.
 
 **Definicja ukończenia:**
-- moduł nie ma src/main
-- żaden test nie woła prawdziwego modelu
-- kontenery współdzielone, pełny przebieg < 5 min
+- moduł nie ma src/main — **spełnione**, 10 plików Java i jeden yml, wszystko w `src/test`
+- żaden test nie woła prawdziwego modelu — **mocniej niż DoD**: spring-ai nie jest na classpathie tego
+  modułu w ogóle (`dependency:list | grep -c spring-ai` = 0), bo zależność idzie na **kontrakt**
+  kategoryzacji, a implementację zastępuje `DeterministicCategorizationApi`. Skutek uboczny:
+  `application-test.yml` z cashflow-tests **nie nadawał się do skopiowania** — wyklucza osiem
+  autokonfiguracji spring-ai, a Boot wywraca się, gdy wykluczana klasa nie istnieje na classpathie
+- kontenery współdzielone, pełny przebieg < 5 min — **11 s** przy jednej klasie testowej; współdzielenie
+  jest statycznym inicjalizatorem, nie `@Container`, więc dwunasta klasa nie podniesie dwunastego Mongo.
+  Realna granica 5 min będzie mierzalna dopiero przy T3–T12
+- ponad DoD: baza jedzie na **transporcie kafkowym**, nie in-process — patrz dziennik, to nie jest
+  wybór kosmetyczny
+- ponad DoD: **`Endpoints`** — wszystkie URL-e aktorów w jednym pliku, zamiast literałów w trzech
+  klasach. Kopia, nie import: ścieżki stoją na `@RequestMapping` w **trzech różnych artefaktach**, a dwa
+  z nich (`/cash-flow`, `/cash-flow-forecast`) nie należą do tej rodziny — sięganie po nie importem
+  dałoby zależność kompilacyjną od cudzego kontrolera dla jednego stringa. URL jest kontraktem
+  tekstowym, jak nazwa topicu i nagłówek CSV, więc kopia po obu stronach **plus test**:
+  `EndpointsStillExistTest` woła każdą ścieżkę i wywraca się na 404
 
 **Pliki:** `vidulum-ingestion-tests/`
 **Specyfikacja:** [09](ingestion-conductor-design/09-ingestion-tests.md)
@@ -1385,6 +1403,8 @@ Conductor nie zależy od implementacji workera i nie zna AI, tylko writer pisze 
 - reguła gniazd ma od 2026-12-20 precyzyjniejszy haczyk: `SagaInstructionHandler` (marker bez metod)
   zamiast gołego `ModuleEventHandler`, który nosi też gniazda tradingu. `StepReplyHandler` celowo go
   nie ma — reguła musi dopuszczać oba rodzaje gniazd, nie jeden
+- miejsce i narzędzie gotowe od T1: `archunit-junit5` jest w pomie `vidulum-ingestion-tests`, a reguły
+  mają tam stanąć, bo tylko ten moduł widzi całą rodzinę naraz
 
 **Pliki:** `vidulum-ingestion-tests/src/test/`
 **Specyfikacja:** [projekt](2026-10-24-data-ingestion-conductor-saga.md) §15
@@ -1512,7 +1532,16 @@ Sześć zależności compile w vidulum-app (bez nich moduły się zbudują, ale 
 
 **Definicja ukończenia:**
 - kontroler v2 obecny w kontekście
-- cztery cleanery widoczne jako beany
+- ~~cztery cleanery widoczne jako beany~~ → **dwa**, i to jest stan faktyczny, nie obniżenie poprzeczki
+  (ZMIERZONE 2026-12-26): `IngestionSessionDataCleaner` w conductorze i `IngestionRowDataCleaner` w
+  stagingu. Pozostałe dwa miały należeć do `ingestion-classification` i `ingestion-category-resolution`,
+  a te nie mają jeszcze ani jednej klasy — więc liczba rośnie razem z **L2** i **R1**, nie tutaj
+- **jedna pułapka już zdjęta przez T1:** brakowało beana `CanonicalCsvParser` (intake jest celowo bez
+  Springa, więc parser nie ma adnotacji), co wywalało start kontekstu na `StartIngestionCommandHandler`.
+  Powstał `IngestionConductorConfig`, więc T11 tego już nie odkryje — a odkryłoby, bo pierwszy prawdziwy
+  kontekst nad tą rodziną padł dokładnie na to
+- do sprawdzenia przy okazji: `bank-data-ingestion` deklaruje dwa startery spring-ai i nie importuje z
+  nich ani jednej klasy — ta sama nieużywana zależność, którą T1 usunęło z `vidulum-cashflow`
 
 **Pliki:** `vidulum-app/pom.xml`, `vidulum-app/src/test/java/com/multi/vidulum/BootstrapWiresEveryModuleTest.java`
 **Specyfikacja:** [10](ingestion-conductor-design/10-granice-artefaktow.md) §8
@@ -2782,6 +2811,85 @@ wymaga brokera, a conductor nie ma Testcontainers. Kolejność jest wymuszona: T
 nie mógł powstać wcześniej niż to, co testuje. Nadal nie ma też DLQ (**W4**) ani retencji topiców
 (**K13**, gdzie dopisane są dwa nowe klucze: `partitions` i `replicas`).
 
+### 2026-12-26 — moduł testów integracyjnych, i trzy rzeczy, które wyszły dopiero z uruchomienia (T1)
+
+**Cały reaktor zielony: 33 moduły, 11:04 min, zero niepowodzeń** — w tym `vidulum-cashflow-tests`
+(5:18) i `vidulum-app` (1:54), czyli te, których dotknęła zmiana poma opisana niżej.
+`vidulum-ingestion-tests`: **6 testów, 11 s**. T1 zrobione, **jedenaście zadań odblokowanych**.
+
+Moduł stoi na poziomie roota, obok `vidulum-cashflow-tests`, i to jest cały powód jego istnienia: test
+przepływu potrzebuje *działającego* cash flow, czyli implementacji, a workerzy zależą wyłącznie od
+kontraktów — i to jest ta własność, która czyni ich wymienialnymi. Zawartość: `IngestionTestApplication`,
+baza z kontenerami, trzech aktorów HTTP, atrapa klasyfikatora, zegar na **2026-01-15**.
+
+**Trzy rzeczy wyszły dopiero z uruchomienia. Kompilacja przechodziła przy każdej z nich.**
+
+**① Nikt nie konstruował `CanonicalCsvParser`.** `ingestion-intake` jest celowo bez Springa, więc parser
+nie ma adnotacji — a pierwszy prawdziwy kontekst nad tą rodziną padł na `StartIngestionCommandHandler`
+z „no qualifying bean". Testy komponentowe rodziny tego nie widziały, bo budują parser ręcznie, i tak
+właśnie powinien robić test komponentowy. Powstał `IngestionConductorConfig` z dwoma beanami: parserem
+i sagą — ta druga przeniesiona ze `StepTransportConfig`, której nazwa przestała o niej mówić prawdę.
+**To samo wysypałoby T11**, jedno zadanie później.
+
+**② `vidulum-cashflow` ciągnął spring-ai, nie używając go ani razu.** Zależność w tym module poszła
+świadomie na *kontrakt* kategoryzacji, żeby spring-ai nie wszedł — i kontekst padł na
+„OpenAI API key must be set", bo `OpenAiAudioSpeechModel` próbował się zbudować. Pomiar:
+`vidulum-cashflow/pom.xml` deklarował oba startery i **nie importował z nich ani jednej klasy**.
+Usunięte. Wszyscy czterej faktyczni użytkownicy (`vidulum-app`, `bank-data-adapter`,
+`bank-data-ai-categorization`, `vidulum-cashflow-tests`) deklarują je u siebie, więc nikt nie liczył na
+przechodniość — potwierdzone pełnym reaktorem. Przy okazji poprawione zdanie w CLAUDE.md, że
+`bank-data-ai-categorization` to **jedyny** moduł ze spring-ai: deklarowało go sześć pomów, a używają
+cztery. `bank-data-ingestion` ma tę samą nieużywaną zależność i **nadal ją ma** — nie dotyczy T1.
+
+**③ In-process znaczy synchronicznie, i to nie jest szczegół.** Pierwszy przebieg testu bazy dał **500**
+zamiast 202. Łańcuch to `dispatch → metoda workera → publikacja odpowiedzi → handler → saga → dispatch`,
+wszystko na wątku żądania, więc **cała saga wykonuje się wewnątrz POST-a**, a lokalny dyspozytor głośno
+odmawia przy braku workera („nothing answers RESOLVE in this process"). Ten wyjątek wrócił jako
+odpowiedź HTTP. Obie połowy są poprawne i żadnej nie wolno zmieniać: głośna odmowa bije ciche gubienie
+wiadomości, a dziewięciu z dwunastu workerów naprawdę jeszcze nie ma.
+
+Wniosek jest inny i siedzi teraz w javadocu bazy: **obietnica „202, praca wydarzy się później" jest
+prawdziwa wyłącznie na transporcie kafkowym**, gdzie dispatch to publikacja i nic więcej. Dlatego test
+bazy jedzie na Kafce — i przy okazji sprawdza wiring z **S12** naprawdę: topici utworzone, producent
+skonfigurowany, listener odpowiedzi podpięty, instrukcja RESOLVE leży na swoim topicu i czeka na
+workera, dokładnie tak jak projekt mówi, że ma czekać do czasu **W3**.
+
+**Decyzje, których spec 09 nie przesądzała:**
+
+- **Fixture czytane tam, gdzie są** (`../vidulum-cashflow-tests/.../canonical`), bo `GoldenCanonicalFileTest`
+  w intake już tak robi. 300 KB CSV w dwóch miejscach to 300 KB, które mogą się rozjechać — jeden wyciąg
+  zregenerowany, drugi nie, i dwa moduły mówią co innego o „tym samym" fixturze
+- **Zegar tylko stały.** `MutableClock` i wybór profilem to **T12**; granica zadania została tam, gdzie ją
+  ma tablica, z uzasadnieniem w javadocu
+- **Atrapy auth skopiowane, nie współdzielone** — `cashflow-tests` i `wealth-tests` mają własne
+  `InMemoryAuthenticatableUserRepository`, bo `DomainUserRepository` siedzi w `vidulum-app`. Test-jar
+  między dwoma modułami testowymi byłby dziwniejszym sprzężeniem niż czterdzieści powtórzonych linii
+- **Puste moduły wymienione w pomie** (`classification`, `category-resolution`) mimo zera klas: aplikacja
+  testowa skanuje `com.multi.vidulum`, więc dzień, w którym któryś dostanie listenera, wiąże go tutaj sam.
+  Pominięcie ich znaczyłoby przepływ cicho jadący bez kroku, który miał ćwiczyć
+
+**Adresy endpointów jako stałe, i dlaczego z testem.** Trzej aktorzy mieli URL-e jako literały;
+poszły do `Endpoints` — kopia, nie import, bo ścieżki stoją na `@RequestMapping` w **trzech różnych
+artefaktach**, a dwa z nich (`/cash-flow`, `/cash-flow-forecast`) nie należą do tej rodziny. Import
+dałby zależność kompilacyjną od cudzego kontrolera dla jednego stringa. Ciała żądań zostają typowanymi
+rekordami: zmiana kształtu ciała ma wywalić kompilację, nie porównanie stringów.
+
+Kopia przez granicę tekstową wymaga testu, więc `EndpointsStillExistTest` woła każdą ścieżkę i wywraca
+się **tylko na 404** — „czy trasa istnieje" to inne pytanie niż „czy się zachowuje", a asercja statusu
+per endpoint duplikowałaby scenariusze, które te statusy posiadają.
+
+**Pierwszy wariant tego testu był błędny i to jest lekcja, nie anegdota.** Użył zmyślonego
+`CF99999999` na założeniu, że zmapowana trasa odpowiada *o brakującym zasobie*, a nie o brakującej
+trasie — i padł na `GET /cash-flow/cf=…` oraz na prognozie, bo **dla tych dwóch odpowiedzią na brak
+zasobu jest właśnie 404**. Założenie było fałszywe dokładnie dla tych endpointów, dla których musiało
+być prawdziwe. Teraz każda ścieżka budowana jest z istniejącego cash flow, więc 404 znaczy już tylko
+jedno.
+
+**Czego T1 świadomie nie zrobiło:** żadnego scenariusza. Przepływ ruszony dziś dochodzi do RESOLVE i
+staje, więc test czekający na `IMPORTED` wisiałby cały timeout i obwinił ten moduł za pracę, której nie
+ma. Scenariusze to T2–T12, a napisane jest to w javadocu bazy, żeby następna osoba nie zaczęła od
+scenariusza, którego nie da się uruchomić.
+
 ## Graf zależności
 
 ```mermaid
@@ -2851,7 +2959,7 @@ flowchart LR
     S18["S18 Wyrównanie salda na koniec każdego wg…"]:::p1
     S19["S19 Osiemnasta kolumna: saldo po operacji"]:::p1
     S20["S20 Pokrycie danych: luki, nachodzenie, z…"]:::p1
-    T1["T1 Moduł testów integracyjnych i jego ba…"]:::p0
+    T1["T1 Moduł testów integracyjnych i jego ba…"]:::done
     T2["T2 Reguły architektoniczne rodziny, zero…"]:::p0
     T3["T3 Przepływ udany: AUTOPILOT na 402 wier…"]:::p0
     T4["T4 Przepływ z decyzjami: ≤7 pytań, jedno…"]:::p1

@@ -13,7 +13,6 @@ import com.multi.vidulum.ingestion_conductor.api.saga.provision_categories.Provi
 import com.multi.vidulum.ingestion_conductor.api.saga.resolve_categories.ResolveCategoriesHandler;
 import com.multi.vidulum.ingestion_conductor.api.saga.validate_rows.ValidateRowsHandler;
 import com.multi.vidulum.ingestion_conductor.saga.InProcessStepDispatcher;
-import com.multi.vidulum.ingestion_conductor.saga.IngestionSaga;
 import com.multi.vidulum.ingestion_conductor.saga.KafkaStepDispatcher;
 import com.multi.vidulum.ingestion_conductor.saga.StepDispatcher;
 import org.springframework.beans.factory.ObjectProvider;
@@ -86,11 +85,5 @@ public class StepTransportConfig {
     StepDispatcher kafkaStepDispatcher(
             @Qualifier("ingestionStepKafkaTemplate") KafkaTemplate<String, Object> kafkaTemplate) {
         return new KafkaStepDispatcher(kafkaTemplate);
-    }
-
-    /** The saga has no state and no collaborators worth configuring - one instance is enough. */
-    @Bean
-    IngestionSaga ingestionSaga() {
-        return new IngestionSaga();
     }
 }

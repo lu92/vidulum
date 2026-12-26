@@ -131,16 +131,15 @@
         </dependency>
 
         <!-- Spring AI -->
-        <dependency>
-            <groupId>org.springframework.ai</groupId>
-            <artifactId>spring-ai-starter-model-anthropic</artifactId>
-        </dependency>
-
-        <dependency>
-            <groupId>org.springframework.ai</groupId>
-            <artifactId>spring-ai-starter-model-openai</artifactId>
-        </dependency>
-
+        <!--
+            No spring-ai. It used to declare both starters and import nothing from either, which made
+            every module depending on this one inherit two AI auto-configurations that then demanded an
+            API key at startup. Found by vidulum-ingestion-tests (T1): its context chose the
+            categorisation CONTRACT and stubbed the implementation precisely to stay clear of spring-ai,
+            and raised OpenAiAudioSpeechModel anyway. Everyone who actually uses spring-ai declares it -
+            vidulum-app, bank-data-adapter, bank-data-ai-categorization, vidulum-cashflow-tests - so
+            nothing relied on getting it through here.
+        -->
         <!-- Lombok -->
 
         <!-- Test -->
