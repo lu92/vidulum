@@ -19,4 +19,20 @@ import com.multi.vidulum.shared.module.ModuleEventHandler;
  * vocabulary, which is what {@code ModuleBoundariesArchTest} keys on.
  */
 public interface SagaInstructionHandler extends ModuleEventHandler {
+
+    /**
+     * Whether a socket's Kafka container should start polling, as a placeholder a listener can use.
+     *
+     * <p>A socket is a bean in <b>both</b> transports - the in-process dispatcher resolves it by type -
+     * but its container must only poll when the family is configured for Kafka. {@code autoStartup} is
+     * the attribute that separates those two, because the alternatives do not work: a
+     * {@code @ConditionalOnProperty} on the listener would also remove the handler the in-process
+     * dispatcher needs, and omitting the container factory bean fails at startup whether or not the
+     * container ever starts.
+     *
+     * <p>Text, not Spring - this artifact declares no framework dependency and this is a string like
+     * {@code TOPIC}. The property it reads belongs to the conductor, which is also what declares the
+     * topic names here.
+     */
+    String ACTIVE_ON_KAFKA = "#{'${vidulum.ingestion.step.transport:in-process}' == 'kafka'}";
 }

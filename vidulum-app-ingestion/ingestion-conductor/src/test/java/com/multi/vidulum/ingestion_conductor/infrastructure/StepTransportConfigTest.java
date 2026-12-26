@@ -26,7 +26,8 @@ import static org.mockito.Mockito.mock;
 class StepTransportConfigTest {
 
     private final ApplicationContextRunner context = new ApplicationContextRunner()
-            .withUserConfiguration(StepTransportConfig.class, KafkaTemplateStub.class);
+            .withUserConfiguration(StepTransportConfig.class, IngestionConductorConfig.class,
+                    KafkaTemplateStub.class);
 
     /**
      * The one that matters.
@@ -77,6 +78,13 @@ class StepTransportConfigTest {
                 .run(raised -> assertThat(raised).doesNotHaveBean(StepDispatcher.class));
     }
 
+    /**
+     * The saga is wired whichever transport is chosen, because it does not know about transports.
+     *
+     * <p>Its bean moved to {@link IngestionConductorConfig} when that class was created - both configs
+     * are raised here so the assertion keeps meaning what it meant: choosing a transport decides
+     * nothing about the decision function.
+     */
     @Test
     void shouldAlwaysWireTheSaga() {
         context.run(raised -> assertThat(raised).hasSingleBean(IngestionSaga.class));
@@ -84,12 +92,19 @@ class StepTransportConfigTest {
                 .run(raised -> assertThat(raised).hasSingleBean(IngestionSaga.class));
     }
 
+    /**
+     * Named as production names it, because the dispatcher asks for it by name.
+     *
+     * <p>Not cosmetic: an application with several modules has several {@code KafkaTemplate}s, and
+     * {@code <String, Object>} matches any of them by type. A stub called anything else would pass here
+     * and leave the real wiring unproven.
+     */
     @Configuration
     static class KafkaTemplateStub {
 
-        @Bean
+        @Bean(name = "ingestionStepKafkaTemplate")
         @SuppressWarnings("unchecked")
-        KafkaTemplate<String, Object> kafkaTemplate() {
+        KafkaTemplate<String, Object> ingestionStepKafkaTemplate() {
             return mock(KafkaTemplate.class);
         }
     }

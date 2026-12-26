@@ -2,6 +2,7 @@ package com.multi.vidulum.ingestion_cashflow_writer.infrastructure;
 
 import com.multi.vidulum.ingestion_cashflow_writer.app.ProvisionCategoriesService;
 import com.multi.vidulum.ingestion_conductor.api.StepReplyPublisher;
+import com.multi.vidulum.ingestion_conductor.api.saga.SagaInstructionHandler;
 import com.multi.vidulum.ingestion_conductor.api.saga.provision_categories.ProvisionCategories;
 import com.multi.vidulum.ingestion_conductor.api.saga.provision_categories.ProvisionCategoriesHandler;
 import lombok.RequiredArgsConstructor;
@@ -30,7 +31,8 @@ public class ProvisionCategoriesListener implements ProvisionCategoriesHandler {
 
     @Override
     @KafkaListener(topics = TOPIC, containerFactory = CONTAINER_FACTORY,
-            groupId = "ingestion-cashflow-writer")
+            groupId = "ingestion-cashflow-writer",
+            autoStartup = SagaInstructionHandler.ACTIVE_ON_KAFKA)
     public void onProvisionCategories(ProvisionCategories instruction) {
         log.debug("provisioning {} categories for session {}",
                 instruction.plan() == null ? 0 : instruction.plan().size(), instruction.sessionId());

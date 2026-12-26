@@ -110,7 +110,7 @@ vidulum/
 │   ├── user-financial-profile/  #   Owned accounts, self-transfer detection
 │   ├── bank-data-ai-categorization-api/ # CONTRACT: TransactionCategorizationApi - suggestFor,
 │   │                            #   matchLearned, learn, forget (F66)
-│   ├── bank-data-ai-categorization/ # Engine + its memory of patterns. ONLY module with spring-ai
+│   ├── bank-data-ai-categorization/ # Engine + its memory of patterns. One of four with spring-ai
 │   ├── bank-data-adapter/       #   AI CSV transformation; calls ingestion's endpoint by URL
 │   ├── bank-data-ingestion/     #   Six sections, no app/domain/infrastructure (F67): canonical ·
 │   │                            #   intake · staging · mappings · importing · classification.

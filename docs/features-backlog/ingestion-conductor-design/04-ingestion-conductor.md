@@ -53,7 +53,7 @@ ingestion_conductor/
 │   ├── IngestionSessionMongoRepository, IngestionSessionRepositoryImpl
 │   ├── entity/IngestionSessionEntity       @Document + @Version
 │   ├── IngestionSessionDataCleaner         remove(), NIE dropCollection
-│   └── IngestionKafkaConfig                topici komend + topic odpowiedzi + DLQ
+│   └── IngestionKafkaConfig                13 topiców, producent, konsument odpowiedzi (DLQ → W4)
 ├── app/commands/…                          6 komend CQRS
 └── app/queries/…                           2 zapytania
 ```

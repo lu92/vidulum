@@ -13,10 +13,10 @@ import com.multi.vidulum.ingestion_conductor.api.saga.provision_categories.Provi
 import com.multi.vidulum.ingestion_conductor.api.saga.resolve_categories.ResolveCategoriesHandler;
 import com.multi.vidulum.ingestion_conductor.api.saga.validate_rows.ValidateRowsHandler;
 import com.multi.vidulum.ingestion_conductor.saga.InProcessStepDispatcher;
-import com.multi.vidulum.ingestion_conductor.saga.IngestionSaga;
 import com.multi.vidulum.ingestion_conductor.saga.KafkaStepDispatcher;
 import com.multi.vidulum.ingestion_conductor.saga.StepDispatcher;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -73,16 +73,17 @@ public class StepTransportConfig {
                 discardRows);
     }
 
-    /** What production sets. Topic creation, partitions, retention and the DLQ are tasks S12 and W4. */
+    /**
+     * What production sets. Topics and partitions come from {@link IngestionKafkaConfig}; the DLQ is W4.
+     *
+     * <p>The template is asked for <b>by name</b>: an application with several modules has several
+     * {@code KafkaTemplate}s, and {@code <String, Object>} is the one shape that would match any of
+     * them by type.
+     */
     @Bean
     @ConditionalOnProperty(name = TRANSPORT_PROPERTY, havingValue = KafkaStepDispatcher.TRANSPORT)
-    StepDispatcher kafkaStepDispatcher(KafkaTemplate<String, Object> kafkaTemplate) {
+    StepDispatcher kafkaStepDispatcher(
+            @Qualifier("ingestionStepKafkaTemplate") KafkaTemplate<String, Object> kafkaTemplate) {
         return new KafkaStepDispatcher(kafkaTemplate);
-    }
-
-    /** The saga has no state and no collaborators worth configuring - one instance is enough. */
-    @Bean
-    IngestionSaga ingestionSaga() {
-        return new IngestionSaga();
     }
 }

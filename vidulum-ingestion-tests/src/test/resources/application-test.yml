@@ -1,0 +1,39 @@
+# The ingestion family's test profile.
+#
+# Deliberately NOT a copy of vidulum-cashflow-tests' version. That one excludes a page of spring-ai
+# auto-configurations, and Boot fails to start when an excluded class is not on the classpath at all -
+# which is the case here, because this module depends on the categorisation CONTRACT and stubs the
+# implementation. No spring-ai, nothing to exclude.
+
+vidulum:
+  ingestion:
+    step:
+      # In process by default, exactly as production defaults. T9 flips this to kafka on its own class
+      # and proves the two transports agree; everything else runs without a broker round trip per step.
+      transport: in-process
+
+spring:
+  lifecycle:
+    # Testcontainers shut down faster when the context does not wait on a graceful phase.
+    timeout-per-shutdown-phase: 5s
+  kafka:
+    listener:
+      immediate-stop: true
+    consumer:
+      properties:
+        max.poll.interval.ms: 10000
+        session.timeout.ms: 10000
+        heartbeat.interval.ms: 3000
+    producer:
+      properties:
+        delivery.timeout.ms: 10000
+        request.timeout.ms: 5000
+        linger.ms: 0
+
+logging:
+  level:
+    com.multi.vidulum.ingestion_conductor: DEBUG
+    com.multi.vidulum.ingestion_staging: DEBUG
+    com.multi.vidulum.ingestion_cashflow_writer: DEBUG
+    org.apache.kafka: WARN
+    org.mongodb.driver: WARN

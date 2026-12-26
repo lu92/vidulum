@@ -4,6 +4,7 @@ import com.multi.vidulum.ingestion_conductor.api.StepReply;
 import com.multi.vidulum.ingestion_conductor.api.StepReplyPublisher;
 import com.multi.vidulum.ingestion_conductor.app.commands.record_step_reply.RecordStepReplyCommand;
 import com.multi.vidulum.ingestion_conductor.app.commands.record_step_reply.RecordStepReplyCommandHandler;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -37,7 +38,8 @@ public class StepReplyTransportConfig {
     /** Keyed by session, like the instructions, so one session's replies keep their order. */
     @Bean
     @ConditionalOnProperty(name = StepTransportConfig.TRANSPORT_PROPERTY, havingValue = "kafka")
-    StepReplyPublisher kafkaStepReplyPublisher(KafkaTemplate<String, Object> kafkaTemplate) {
+    StepReplyPublisher kafkaStepReplyPublisher(
+            @Qualifier("ingestionStepKafkaTemplate") KafkaTemplate<String, Object> kafkaTemplate) {
         return reply -> kafkaTemplate.send(StepReply.TOPIC, reply.sessionId(), reply);
     }
 }
