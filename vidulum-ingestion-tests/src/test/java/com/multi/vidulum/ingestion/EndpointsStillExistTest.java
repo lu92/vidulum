@@ -50,6 +50,7 @@ class EndpointsStillExistTest extends IngestionIntegrationTest {
     void shouldAnswerSomethingOtherThan404ForEveryPathAnActorBuilds() {
         registerAndAuthenticate();
         String cashFlowId = aCashFlowThatExists();
+        awaitTheForecastProjection(cashFlowId);
 
         List<Call> calls = List.of(
                 new Call(HttpMethod.GET, Endpoints.Ingestion.ofCashFlow(cashFlowId)),
@@ -70,6 +71,22 @@ class EndpointsStillExistTest extends IngestionIntegrationTest {
                             call.method(), call.path())
                     .isNotEqualTo(HttpStatus.NOT_FOUND);
         });
+    }
+
+    /**
+     * The forecast is a projection, so "the cash flow exists" is not yet "its forecast exists".
+     *
+     * <p>Learnt the hard way: this test asserted a non-404 for every path on a cash flow created a
+     * moment earlier, and the forecast answered 404 - correctly. It is a separate read model fed over
+     * Kafka by the {@code cash_flow} topic, so there is a window in which the cash flow is there and its
+     * forecast is not. Waiting for it is what a UI does too; asserting without waiting made this test
+     * flaky rather than wrong-headed, which is worse.
+     */
+    private void awaitTheForecastProjection(String cashFlowId) {
+        org.awaitility.Awaitility.await("the forecast projection of " + cashFlowId)
+                .atMost(java.time.Duration.ofSeconds(30))
+                .pollInterval(java.time.Duration.ofMillis(200))
+                .until(() -> forecast.get(cashFlowId).getStatusCode() != HttpStatus.NOT_FOUND);
     }
 
     /** A cash flow with historical months, because that is the only kind an import can go into. */

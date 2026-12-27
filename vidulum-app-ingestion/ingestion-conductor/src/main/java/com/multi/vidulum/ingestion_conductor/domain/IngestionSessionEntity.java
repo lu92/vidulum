@@ -17,6 +17,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
 import com.multi.vidulum.common.CashChangeId;
 import com.multi.vidulum.common.Money;
 import com.multi.vidulum.ingestion_canonical.GroupKey;
+import com.multi.vidulum.ingestion_conductor.api.value.CategoryPlan;
 import com.multi.vidulum.ingestion_conductor.api.value.Resolution;
 
 import java.time.Instant;
@@ -110,6 +111,9 @@ public class IngestionSessionEntity {
     private Compensations compensations = Compensations.nothingYet();
 
     private BalanceCheck balanceCheck;
+
+    /** What RESOLVE decided has to exist in the cash flow - see recordCategoryPlan. */
+    private CategoryPlan categoryPlan;
 
     /**
      * The balance the statement itself declared, when it carried one.
@@ -303,6 +307,19 @@ public class IngestionSessionEntity {
         this.lastModifiedAt = now;
     }
 
+    /**
+     * The categories the cash flow still has to be given before a row can go in.
+     *
+     * <p>Kept on the session because it is decided by RESOLVE and used by PROVISION_CATEGORIES, two
+     * steps apart - and <b>nothing carried it between them</b> until Z4 ran end to end and watched
+     * {@code provisioning 0 categories} go by while the resolver had just planned several. The payload
+     * of PROVISION_CATEGORIES was a hard-coded {@code null}.
+     */
+    public void recordCategoryPlan(CategoryPlan planned, Instant now) {
+        this.categoryPlan = planned == null ? CategoryPlan.empty() : planned;
+        this.lastModifiedAt = now;
+    }
+
     public void recordBalanceCheck(BalanceCheck check, Instant now) {
         this.balanceCheck = check;
         this.lastModifiedAt = now;
@@ -326,7 +343,7 @@ public class IngestionSessionEntity {
                 .toList();
     }
 
-    /** The decisions to write onto the rows: 38 groups become 381 categorised rows. */
+    /** The decisions to write onto the rows: 22 groups become 381 categorised rows. */
     public Map<GroupKey, Resolution> settledGroups() {
         Map<GroupKey, Resolution> settled = new LinkedHashMap<>();
         for (GroupRecord group : groups) {

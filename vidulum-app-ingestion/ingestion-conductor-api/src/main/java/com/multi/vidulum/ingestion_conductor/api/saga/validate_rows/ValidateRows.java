@@ -17,9 +17,9 @@ import java.util.List;
  * The only instruction that carries the rows themselves.
  *
  * <p>Row data travels by reference and group data by value: this instruction brings the rows in, and from
- * then on only the {@code sessionId} travels - because there are ~38 groups where there are 402 rows.
+ * then on only the {@code sessionId} travels - because there are 22 groups where there are 402 rows.
  * It is also the only instruction split into chunks, since 402 rows do not fit a broker's message limit
- * as comfortably as 38 groups do.
+ * as comfortably as 22 groups do.
  *
  * <p>The account and currency ride along so that staging can refuse a statement belonging to another
  * account (M8) and a row in a currency the cash flow does not hold (M7) - both read off the skeleton

@@ -28,4 +28,30 @@
         Specification: docs/features-backlog/ingestion-conductor-design/07-ingestion-category-resolution.md
     </description>
 
+    <dependencies>
+        <!--
+            Enough for the fallback resolver Z4 needs: the group vocabulary, the step protocol, and
+            Spring to be a bean in. No Mongo - this worker remembers nothing yet; durable mappings and
+            the six-priority ladder are R1 and R2, and they are what will add a repository here.
+        -->
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-ingestion-canonical</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-ingestion-conductor-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-classic</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.kafka</groupId>
+            <artifactId>spring-kafka</artifactId>
+        </dependency>
+    </dependencies>
+
 </project>

@@ -390,9 +390,11 @@ class RecordStepReplyComponentTest {
     private static List<GroupRecord> groupRecords() {
         return List.of(
                 new GroupRecord("MERCHANT|A|Zakupy|OUTFLOW", Type.OUTFLOW, 3,
-                        Money.of(new BigDecimal("100.00"), "PLN"), List.of(), 0.5, null, null, null),
+                        Money.of(new BigDecimal("100.00"), "PLN"), List.of(), 0.5,
+                        "A", "Zakupy", "MERCHANT", false, null, null, null),
                 new GroupRecord("CLASS|BANK_FEE", Type.OUTFLOW, 3,
-                        Money.of(new BigDecimal("40.00"), "PLN"), List.of(), 0.2, null, null, null));
+                        Money.of(new BigDecimal("40.00"), "PLN"), List.of(), 0.2,
+                        null, "Uncategorized", "BANK_FEE", false, null, null, null));
     }
 
     private static final double[] SHARES = {0.36, 0.17, 0.12, 0.09, 0.08, 0.04, 0.02, 0.01};
@@ -445,7 +447,8 @@ class RecordStepReplyComponentTest {
         List<GroupRecord> groups = new ArrayList<>();
         for (int i = 0; i < SHARES.length; i++) {
             groups.add(new GroupRecord("MERCHANT|M" + i + "|Zakupy|OUTFLOW", Type.OUTFLOW, 3,
-                    Money.of(new BigDecimal("100.00"), "PLN"), List.of(), SHARES[i], null, null, null));
+                    Money.of(new BigDecimal("100.00"), "PLN"), List.of(), SHARES[i],
+                    "M" + i, "Zakupy", "MERCHANT", false, null, null, null));
         }
         session.recordGroups(groups, NOW);
         session.beginStep(stepId(session, IngestionStep.RESOLVE, 2, 1), IngestionStep.RESOLVE, 1,

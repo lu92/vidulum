@@ -110,4 +110,39 @@ public class IngestionRowEntity {
     public boolean isImported() {
         return cashChangeId != null;
     }
+
+    /**
+     * The category this row is going in under, decided for its whole group.
+     *
+     * <p>A method rather than a setter, and the difference is the guard: only a <b>valid</b> row has a
+     * category coming. A duplicate is already in the cash flow and a rejected row is never going in, so
+     * resolving either would put a decision on something nobody is going to import - and the counters
+     * that say how many rows were resolved would stop matching the rows that were.
+     */
+    public void resolveWith(Resolution settled) {
+        if (status != ValidationStatus.VALID) {
+            return;
+        }
+        this.resolution = settled;
+    }
+
+    /**
+     * Which cash change this row became.
+     *
+     * <p>Written after the import, not before: the id is the cash flow's to mint. Idempotent on
+     * purpose - marking a row that is already marked changes nothing, which is what lets MARK_IMPORTED
+     * be retried after a timeout without the saga having to remember how far it got.
+     */
+    public void markImported(String mintedCashChangeId) {
+        if (mintedCashChangeId == null || mintedCashChangeId.isBlank()) {
+            return;
+        }
+        this.cashChangeId = mintedCashChangeId;
+        this.importError = null;
+    }
+
+    /** Why this row did not go in, when the cash flow refused it rather than the validator. */
+    public void failedToImport(String reason) {
+        this.importError = reason;
+    }
 }

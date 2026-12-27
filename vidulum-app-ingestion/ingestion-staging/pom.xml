@@ -48,6 +48,18 @@
         <!-- The import window, the duplicates and the month statuses: three questions per upload, not
              three per row. NOT user-financial-profile-api - that contract is caller-scoped, so the
              owner's accounts arrive in the command instead (see ValidateRowsCommand). -->
+        <!--
+            The parser, for tests only. M4's numbers - 402 rows, N groups, shares summing to one - are a
+            measurement on a real statement, and a statement has to be parsed before it can be grouped.
+            Test scope: this module never parses anything in production, it is handed rows.
+        -->
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-ingestion-intake</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+
         <dependency>
             <groupId>com.multi</groupId>
             <artifactId>vidulum-cashflow-api</artifactId>

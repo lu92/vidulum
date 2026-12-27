@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * What validation made of the rows.
  *
- * <p><b>{@link #groups()} is the real product of this step</b>, not the counters: ~38 groups is what
+ * <p><b>{@link #groups()} is the real product of this step</b>, not the counters: 22 groups is what
  * turns the rest of the pipeline from per-row into per-group work.
  *
  * <p>The three counters always satisfy {@code total == valid + duplicate + rejected} - an invariant

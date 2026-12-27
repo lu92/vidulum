@@ -49,7 +49,8 @@ public final class OpenGroupRecords {
         return open.stream()
                 .map(summary -> new GroupRecord(summary.key().value(), summary.type(),
                         summary.rowCount(), summary.total(), summary.samples(), summary.valueShare(),
-                        null, null, null))
+                        summary.merchant(), summary.bankCategory(), summary.classificationWord(),
+                        summary.selfTransfer(), null, null, null))
                 .toList();
     }
 }

@@ -95,7 +95,7 @@ class OpenGroupRecordsTest {
     private static GroupRecord recorded(GroupKey key, Resolution resolution) {
         return new GroupRecord(key.value(), Type.OUTFLOW, 3,
                 Money.of(new BigDecimal("100.00"), "PLN"), List.of("a", "b", "c"), 0.4,
-                resolution, null, null);
+                "ŻABKA", "Zakupy", "MERCHANT", false, resolution, null, null);
     }
 
     private static GroupSummary summary(GroupKey key, double share) {

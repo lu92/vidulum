@@ -640,7 +640,8 @@ class IngestionSagaTest {
         for (int i = 0; i < count; i++) {
             groups.add(new GroupRecord("MERCHANT|M" + i + "|Zakupy|OUTFLOW", Type.OUTFLOW, 3,
                     Money.of(new BigDecimal("100.00"), "PLN"), List.of("a", "b", "c"),
-                    i < SHARES.length ? SHARES[i] : 0.001, null, null, null));
+                    i < SHARES.length ? SHARES[i] : 0.001,
+                    "M" + i, "Zakupy", "MERCHANT", false, null, null, null));
         }
         return groups;
     }
