@@ -59,8 +59,8 @@ Przeliczane skryptem. Nie edytuj ręcznie.
 | | P0 | P1 | P2 | P3 | razem |
 |---|---|---|---|---|---|
 | `finished` | 31 | 0 | 0 | 0 | **31** |
-| `open` | 7 | 42 | 15 | 5 | **69** |
-| **razem** | 38 | 42 | 15 | 5 | **100** |
+| `open` | 7 | 42 | 17 | 5 | **71** |
+| **razem** | 38 | 42 | 17 | 5 | **102** |
 
 ## Gotowe do wzięcia
 
@@ -221,6 +221,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **T10** | P1 | `open` | Test słownika klasyfikacji wobec adaptera | K5, T1 | — |
 | **T11** | P0 | `open` | Bootstrap: wiring, zależności, cleanery | S5, T1 | — |
 | **T12** | P1 | `open` | Zegar testowy rodziny: stały i przesuwalny | T1 | — |
+| **T13** | P2 | `open` | Atrapy kontraktu cash flow: najpierw jedna, potem żadna | X10 | — |
 
 ### U — Interfejs użytkownika
 
@@ -244,12 +245,13 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **X1** | P1 | `open` | recategorize: dziś NIE MA jak poprawić kategorii importu | T3 | — |
 | **X2** | P1 | `open` | deleteImported w cashflow-api → kompensacja selektywna | W2 | — |
 | **X3** | P3 | `open` | Topic faktów i pierwszy konsument w reaktorze | W4 | — |
-| **X4** | P3 | `open` | Parytet z v1 i wyłączenie bank-data-ingestion | T3, T4, T5, T6 | X5 |
+| **X4** | P3 | `open` | Parytet z v1 i wyłączenie bank-data-ingestion | T3, T4, T5, T6 | X5, X10 |
 | **X5** | P3 | `open` | Dokumentacja: CLAUDE.md i przewodnik manualny | X4 | — |
 | **X6** | P3 | `open` | Lista kontrolna parytetu v1 do v2 | T5 | — |
 | **X7** | P0 | **finished** | Rachunek bankowy w kontrakcie cashflow | K3 | M7, M8, X9 |
 | **X8** | P3 | `open` | Endpoint atestacji miesiąca — opcjonalny po S18 | S17 | — |
 | **X9** | P1 | `open` | confirmBalance w cashflow-api | X7 | S18 |
+| **X10** | P2 | `open` | Porządek w CashFlowModuleApi: jedna nazwa, cztery klastry | X4 | T13 |
 
 ## Opisy zadań
 
@@ -476,6 +478,14 @@ Na 247 KB projektu nazwany jest jeden klucz: vidulum.ingestion.step.transport. B
   `vidulum.ingestion.step.replicas` (domyślnie 1), czytane przez `IngestionKafkaConfig`. Partycje są
   jedyne, bo klucz `sessionId` jest już na każdym rekordzie — podniesienie liczby nie przestawia
   kolejności w sesji. **Retencji topiców nadal nie ma** i to zostaje tutaj
+- **przy okazji wyjąć `StepFailurePolicy` z sagi** (cięcie C z analizy SOLID, Dziennik 2026-12-20):
+  `afterFailure` + `retry` + `compensate` + `carryOnWithoutTheModel`, razem ze stałymi
+  `DEFAULT_MAX_ATTEMPTS` i `ROLLBACK_WINDOW`. Tutaj, a nie wcześniej, bo **to zadanie i tak zmienia tym
+  nastawom właściciela** — wyjmowanie ich osobno znaczy przenoszenie dwa razy. Granica jest ostra i
+  mierzalna: ścieżka porażki czyta `maxAttempts` i nie wie nic o kolejności kroków, a ścieżka sukcesu
+  **jest** kolejnością i nigdy nie patrzy na numer próby. `IngestionSaga` ma te dwie rzeczy rozdzielone
+  już na warstwy 3 i 4, więc to przeniesienie, nie szukanie szwu. Precedens obok: `MaterialityFilter`
+  wyszedł z tej samej klasy tym samym szwem
 
 **Pliki:** `vidulum-app-ingestion/ingestion-conductor/`, `vidulum-app/src/main/resources/application.yml`
 **Specyfikacja:** [04](ingestion-conductor-design/04-ingestion-conductor.md)
@@ -1018,6 +1028,12 @@ Zmierzone na wyciągu Pekao: 492 autoryzacje kartą, 43 rozliczenia i 45 storn, 
 - suma i licznik grupy liczone po zwinięciu; owner widzi tyle transakcji, ile zrobił zakupów
 - wiersze zwinięte zostają w magazynie i nadal wchodzą do cash flow — zwijamy GRUPOWANIE, nie dane
 - test na fixture Pekao: 43 pary rozliczenie/storno rozpoznane, 2 storna bez pary zostają osobno
+- **rozstrzygnąć, co liczy `counters.resolved()`** (ZMIERZONE 2026-12-27, Z4): to pole znaczy **grupy**
+  po kroku RESOLVE i **wiersze** po APPLY_RESOLUTION — dwa znaczenia w jednym polu, pisane przez dwa
+  różne ramiona `absorb()`. Wyszło, gdy test end-to-end asertował „22 grupy rozstrzygnięte" i dostał
+  402. Tutaj, bo to zadanie i tak przelicza liczniki grup po zwinięciu par, więc dotyka tego samego
+  miejsca. Albo dwa pola o jednoznacznych nazwach, albo jedno z udokumentowanym znaczeniem — byle nie
+  to, co jest teraz: ekran, który renderuje „rozstrzygnięto N", pokazuje raz grupy, raz wiersze
 
 **Pliki:** `vidulum-app-ingestion/ingestion-staging/`
 **Specyfikacja:** [11](ingestion-conductor-design/11-znaleziska-z-danych.md)
@@ -1810,7 +1826,7 @@ Dziewięć zdarzeń obserwacyjnych (start, kroki, decyzje, import, porażka, kom
 ### X4 · Parytet z v1 i wyłączenie bank-data-ingestion
 
 **PR:** `chore: wyłączenie bank-data-ingestion po osiągnięciu parytetu`  
-**Priorytet:** P3 · **Status:** `open` · **Zależy od:** T3, T4, T5, T6 · **Odblokowuje:** X5
+**Priorytet:** P3 · **Status:** `open` · **Zależy od:** T3, T4, T5, T6 · **Odblokowuje:** X5, X10
 
 Stary modul żyje na /api/v1 przez cały czas migracji — to on jest warunkiem nietykalności adaptera. Po parytecie: usunięcie modułu, jego testów z cashflow-tests i zależności z bootstrapu. Bez użytkowników produkcyjnych to usunięcie, nie migracja.
 
@@ -1897,6 +1913,98 @@ Kontrola salda po każdym wgraniu wymaga metody, której nie ma: kontrakt nie pr
 
 **Pliki:** `vidulum-app-cashflow/cashflow-api/`, `vidulum-app-cashflow/cashflow/`
 **Specyfikacja:** [13](ingestion-conductor-design/13-import-ciagly.md)
+
+### X10 · Porządek w CashFlowModuleApi: jedna nazwa, cztery klastry
+
+**PR:** `refactor(cashflow-api): jedna nazwa dla id źródłowego i kontrakt podzielony po konsumentach`  
+**Priorytet:** P2 · **Status:** `open` · **Zależy od:** X4 · **Odblokowuje:** T13
+
+Kontrakt ma dziewięć metod, a ZMIERZONA średnia użycia to **2,7 metody na konsumenta** — stąd atrapa `CashFlowApiDouble`, w której siedem z dziewięciu metod rzuca wyjątkiem. To objaw, nie przyczyna. **Po X4 znika v1**, jedyny konsument sześciu metod naraz, i kontrakt zostaje z siedmioma metodami w czterech czystych klastrach — dlatego porządek robi się wtedy, a nie wcześniej: dzielenie dziś objęłoby metody, które za chwilę stracą wywołania.
+
+Macierz z 2026-12-27 (`bank-data-ingestion` znika w X4):
+
+| konsument | metody |
+|---|---|
+| ~~bank-data-ingestion~~ | skeletonOf, exists, createCategory, importHistorical, rollbackImport, alreadyImported |
+| recurring-rules | skeletonOf, appendExpected, deleteExpected, countCashChangesByStatus |
+| ingestion-staging | skeletonOf, alreadyImported |
+| ingestion-cashflow-writer | createCategory, importHistorical |
+| ingestion-conductor | skeletonOf |
+| bank-data-adapter | exists |
+
+**Definicja ukończenia:**
+- **jedna nazwa dla jednej rzeczy:** `sourceId` → `bankTransactionId`. Ta nazwa występuje w DWÓCH typach
+  (`ImportedTransaction`, `ImportedTransactions.bySourceId`) i nigdzie indziej w repo, a ten SAM kontrakt
+  po stronie zapisu mówi `bankTransactionId` (`HistoricalCashChange`). Uogólnienie „id systemu
+  źródłowego" było sensowne, ale zastosowane w jednym miejscu z dwunastu jest synonimem, nie
+  uogólnieniem. Ujednolicać na `bankTransactionId`, bo to słowo jest już kontraktem **tekstowym** w
+  kolumnie kanonicznego CSV i w payloadzie na topicu — tych dwóch nie zmienia się tanio
+- **usunąć `exists`:** zbędne wobec `skeletonOf`, które rzuca `CashFlowNotFoundException` dla
+  nieistniejącego cash flow. Conductor już go nie woła; po X4 zostaje jeden konsument
+  (`bank-data-adapter`)
+- **odciążyć parę:** `sourceId` jest JEDNOCZEŚNIE kluczem mapy i polem wartości —
+  `bySourceId.get("TXN1").sourceId()` musi zwrócić `"TXN1"`, ale nic tego nie pilnuje. Typ
+  `ImportedTransactions` zostaje (niesie indeks, dzięki czemu `contains` ma sens), ale wartością może
+  być samo `CashChangeId`
+- **podzielić po klastrach:** `skeletonOf` / import (`createCategory`, `importHistorical`,
+  `alreadyImported`, `rollbackImport`) / zmiany oczekiwane (`appendExpected`, `deleteExpected`,
+  `countCashChangesByStatus`). **Interfejsy w jednym artefakcie, nie trzy nowe moduły** — precedens jest
+  obok: `cashflow-api` trzyma już dwa kontrakty (`CashFlowModuleApi` + `forecast/CashFlowForecastApi`).
+  Granicę wymusić regułą ArchUnit w **T2** („żadna klasa w `ingestion_staging` nie referuje
+  `CashFlowImportApi`"), tak jak repo pilnuje krawędzi `market → wealth`
+- atrapy w testach przestają mieć czego odmawiać — szczegóły i kolejność w **T13**
+- `BootstrapWiresEveryModuleTest` („dokładnie jeden bean i nie HTTP-owy") do przepisania na asercję per
+  interfejs — jeden bean implementuje wszystkie, a Spring wstrzykuje po typie
+
+**Czego NIE robić — zweryfikowane i odrzucone (Dziennik 2026-12-27):**
+- ~~filtr po `CashChangeStatus`~~ — `bankTransactionId` ustawia wyłącznie import, import tworzy zmianę
+  od razu jako `CONFIRMED`, odrzucenie wymaga `onlyWhenIsPending`, a `ARCHIVED` nie ustawia nikt.
+  **Każdy wpis ma status `CONFIRMED`**, więc filtr przefiltrowałby zbiór o jednej wartości. Przypadek
+  „wiersz wszedł i zniknął" obsługuje `rollbackImport`, który **usuwa** zmiany z agregatu zamiast je
+  oznaczać
+- ~~`alreadyImported(id, Collection<String> ids)`~~ — oba transporty i tak pobierają cały dokument
+  (zmiany to osadzona tablica), a transport HTTP dzieli to żądanie ze `skeletonOf`. Zawężenie nie usuwa
+  ani jednego bajtu z sieci, a kosztuje 402 id w żądaniu. Stałoby się sensowne dopiero, gdyby
+  `alreadyImported` dostało własny endpoint
+- ~~mapa po miesiącach~~ — konsument nie umie policzyć klucza: **M9** (która data rządzi miesiącem) jest
+  otwarte, w Pekao 24 wiersze mają operację i księgowanie w RÓŻNYCH miesiącach, a proponowana reguła ma
+  wyjątek zależny od stanu cash flow, którego staging nie zna. Pytanie „czy już to mam" dotyczy
+  tożsamości operacji, nie jej miesiąca
+
+**Pliki:** `vidulum-app-cashflow/cashflow-api/`, `vidulum-app-cashflow/cashflow/`
+**Specyfikacja:** —
+
+### T13 · Atrapy kontraktu cash flow: najpierw jedna, potem żadna
+
+**PR:** `test(ingestion): jedna atrapa CashFlowModuleApi, a po podziale kontraktu żadna`  
+**Priorytet:** P2 · **Status:** `open` · **Zależy od:** X10 · **Odblokowuje:** —
+
+`CashFlowApiDouble` to abstrakcyjna atrapa, w której **siedem z dziewięciu** metod rzuca
+`UnsupportedOperationException`, a abstrakcyjne zostają te dwa pytania, które staging naprawdę zadaje.
+Te odmowy nie są wypełniaczem — zapisują granicę modułu wykonywalnie: tworzenie kategorii należy do
+writera, wycofanie do conductora, a test, który w którąś wejdzie, ma się wywrócić z nazwą metody zamiast
+cicho przejść na nullu, jak zrobiłby to mock albo `return null`.
+
+**Ale to jest objaw, nie rozwiązanie.** Atrapa symuluje granicę, której kontrakt nie wyraża — i znika
+sama, gdy **X10** podzieli kontrakt po klastrach, bo moduł zależny od węższego interfejsu nie ma czego
+odmawiać.
+
+**Definicja ukończenia:**
+- **krok 1, nie wymaga niczego i warto go zrobić wcześniej:** `CountingCashFlowApi` w
+  `ValidateRowsComponentTest` rozszerza `CashFlowApiDouble` zamiast powtarzać te same siedem odmów.
+  Dziś są **dwie atrapy jednego kontraktu**, a javadoc tej pierwszej twierdzi, że jest współdzielona —
+  i kłamie, bo używa jej jeden test. Rzecz nie jest teoretyczna: `CashFlowModuleApi` zmieniła sygnaturę
+  **dwa razy w trakcie pisania jednego testu** (2026-12-27: `alreadyImported` straciło argument,
+  `createCategory` zyskało `boolean provisional`), a przy dwóch atrapach jedna z nich zawsze dowiaduje
+  się o tym później
+- **krok 2, po X10:** `CashFlowApiDouble` skasowane. Test, który potrzebuje tylko `skeletonOf`,
+  implementuje interfejs z `skeletonOf` — bez ani jednej odmowy, bo nie ma czego odmawiać
+- żaden test nie implementuje metody, której jego moduł nie ma prawa wołać
+- granica, którą dziś trzyma atrapa, ma po X10 swoją regułę w **T2** — bo test, który zniknie, przestaje
+  jej pilnować
+
+**Pliki:** `vidulum-app-ingestion/ingestion-staging/src/test/`
+**Specyfikacja:** —
 
 ## Dziennik
 
@@ -3204,6 +3312,7 @@ flowchart LR
     T10["T10 Test słownika klasyfikacji wobec adap…"]:::p1
     T11["T11 Bootstrap: wiring, zależności, cleane…"]:::p0
     T12["T12 Zegar testowy rodziny: stały i przesu…"]:::p1
+    T13["T13 Atrapy kontraktu cash flow: najpierw…"]:::p2
     U1["U1 Ekran startu i trzy odmowy wejściowe"]:::p1
     U2["U2 Warstwa pollingu i jedno źródło stanu"]:::p1
     U3["U3 Ekran przetwarzania z krokami i odrzu…"]:::p1
@@ -3229,6 +3338,7 @@ flowchart LR
     X7["X7 Rachunek bankowy w kontrakcie cashflow"]:::done
     X8["X8 Endpoint atestacji miesiąca — opcjona…"]:::p3
     X9["X9 confirmBalance w cashflow-api"]:::p1
+    X10["X10 Porządek w CashFlowModuleApi: jedna n…"]:::p2
     Z1["Z1 Tworzenie kategorii jako osobny, niep…"]:::done
     Z2["Z2 Import wierszy do cash flow z postępem"]:::done
     Z3["Z3 Wycofanie importu z prawdziwymi liczb…"]:::p1
@@ -3347,6 +3457,7 @@ flowchart LR
     S5 --> T11
     T1 --> T11
     T1 --> T12
+    X10 --> T13
     S5 --> U1
     S7 --> U1
     S5 --> U2
@@ -3392,6 +3503,7 @@ flowchart LR
     K3 --> X7
     S17 --> X8
     X7 --> X9
+    X4 --> X10
     K8 --> Z1
     M1 --> Z1
     M2 --> Z2
