@@ -29,6 +29,7 @@ import com.multi.vidulum.ingestion_conductor.domain.IngestionPhase;
 import com.multi.vidulum.ingestion_conductor.domain.IngestionSessionEntity;
 import com.multi.vidulum.ingestion_conductor.domain.RowCounters;
 import com.multi.vidulum.ingestion_conductor.saga.IngestionSaga;
+import com.multi.vidulum.ingestion_conductor.saga.SagaInstructions;
 import com.multi.vidulum.ingestion_conductor.saga.NextAction;
 import com.multi.vidulum.ingestion_conductor.saga.StepDispatcher;
 import com.multi.vidulum.shared.cqrs.commands.CommandHandler;
@@ -107,10 +108,36 @@ public class RecordStepReplyCommandHandler implements CommandHandler<RecordStepR
         return null;
     }
 
+    /**
+     * The instruction, built again now that the reply has been written down.
+     *
+     * <p><b>Found by Z4, and it was silent.</b> {@code saga.next} runs <i>before</i>
+     * {@link #absorb}, because deciding whether a reply even concerns the running step has to happen
+     * before anything is written. But the saga builds the next instruction while deciding - and an
+     * instruction built from the session reads the session. So {@code APPLY_RESOLUTION} was built from
+     * {@code settledGroups()} <b>before</b> the resolutions in the RESOLVE reply had been written onto
+     * those groups, and went out with an empty map: 402 rows resolved to nothing, and the import
+     * carried on and succeeded with every row uncategorised.
+     *
+     * <p>Rebuilding here rather than reordering {@code handle}, because the order there is correct and
+     * load-bearing: ignore first, write second, send last. What was wrong is only <i>when</i> the
+     * payload is composed, and {@link SagaInstructions#rebuildableFromTheSession} already names exactly
+     * the steps whose payload comes from the session - VALIDATE and LEARN carry data the session never
+     * holds, so for those the instruction the saga built is the only one there is.
+     */
+    private static SagaInstruction rebuiltFromTheWrittenSession(IngestionSessionEntity session,
+                                                                SagaInstruction instruction) {
+        if (!SagaInstructions.rebuildableFromTheSession(instruction.step())) {
+            return instruction;
+        }
+        return SagaInstructions.forStep(session, instruction.step(), instruction.attempt());
+    }
+
     /** Turns the decision into writes and at most one send. */
     private void apply(IngestionSessionEntity session, NextAction action, Instant now) {
         switch (action) {
-            case NextAction.Dispatch dispatch -> send(session, dispatch.instruction(), now);
+            case NextAction.Dispatch dispatch -> send(session, rebuiltFromTheWrittenSession(
+                    session, dispatch.instruction()), now);
 
             case NextAction.Ask ask -> {
                 session.recordDecisions(asDecisionRecords(ask, now), now);
@@ -219,6 +246,9 @@ public class RecordStepReplyCommandHandler implements CommandHandler<RecordStepR
             }
 
             case CategoriesResolved resolved -> {
+                // The plan is as much a decision as the resolutions are, and PROVISION_CATEGORIES is
+                // two steps away - the session is what carries it there.
+                session.recordCategoryPlan(resolved.plan(), now);
                 resolved.resolved().forEach((key, resolution) ->
                         session.getGroups().stream()
                                 .filter(group -> group.groupKey().equals(key.value()))
@@ -290,7 +320,9 @@ public class RecordStepReplyCommandHandler implements CommandHandler<RecordStepR
         List<GroupRecord> records = new ArrayList<>();
         for (GroupSummary group : groups) {
             records.add(new GroupRecord(group.key().value(), group.type(), group.rowCount(),
-                    group.total(), group.samples(), group.valueShare(), null, null, null));
+                    group.total(), group.samples(), group.valueShare(), group.merchant(),
+                    group.bankCategory(), group.classificationWord(), group.selfTransfer(),
+                    null, null, null));
         }
         return records;
     }

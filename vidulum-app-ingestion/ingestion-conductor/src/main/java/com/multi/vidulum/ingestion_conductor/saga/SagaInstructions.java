@@ -51,8 +51,12 @@ import java.util.List;
  *
  * <p>Deliberately stateless statics with no collaborator: building a payload reads the session and
  * nothing else. A class with a constructor here would suggest there is something to configure.
+ *
+ * <p>Public because the booking handler rebuilds an instruction after writing the reply down - see
+ * {@code rebuiltFromTheWrittenSession}. It started package-private; the day a second caller appeared was
+ * also the day the reason for it became visible, so the widening is recorded rather than quiet.
  */
-final class SagaInstructions {
+public final class SagaInstructions {
 
     private static final int DEFAULT_BATCH_SIZE = 100;
     private static final int DEFAULT_PROGRESS_EVERY = 50;
@@ -63,12 +67,12 @@ final class SagaInstructions {
     // ——————————————————————————————————————————————————— identity
 
     /** Stable across retries, distinct per occurrence - see the note on {@link IngestionSaga}. */
-    static String instructionId(IngestionSessionEntity session, IngestionStep step, int occurrence) {
+    public static String instructionId(IngestionSessionEntity session, IngestionStep step, int occurrence) {
         return session.getSessionId() + ":" + step + ":" + occurrence;
     }
 
     /** New for every attempt, so each one gets its own record. */
-    static String stepId(IngestionSessionEntity session, IngestionStep step, int occurrence,
+    public static String stepId(IngestionSessionEntity session, IngestionStep step, int occurrence,
                          int attempt) {
         return instructionId(session, step, occurrence) + "#" + attempt;
     }
@@ -86,7 +90,7 @@ final class SagaInstructions {
      * <p>Everything after VALIDATE travels by reference, which is why this one cannot be rebuilt from
      * the session and has to be built where the rows still are.
      */
-    static ValidateRows validateRows(IngestionSessionEntity session, List<CanonicalRow> rows,
+    public static ValidateRows validateRows(IngestionSessionEntity session, List<CanonicalRow> rows,
                                      OwnedAccounts ownedAccounts) {
         return new ValidateRows(session.getSessionId(),
                 instructionId(session, IngestionStep.VALIDATE, 1), 1,
@@ -95,13 +99,13 @@ final class SagaInstructions {
     }
 
     /** The pairs come from the IMPORT reply, so this is built where that reply is read. */
-    static MarkImported markImported(IngestionSessionEntity session, List<ImportedPair> pairs) {
+    public static MarkImported markImported(IngestionSessionEntity session, List<ImportedPair> pairs) {
         return new MarkImported(session.getSessionId(),
                 instructionId(session, IngestionStep.MARK_IMPORTED, 1), 1, pairs);
     }
 
     /** Only the groups the free ladder could not settle - never the whole statement. */
-    static ClassifyGroups classifyGroups(IngestionSessionEntity session, List<GroupSummary> open) {
+    public static ClassifyGroups classifyGroups(IngestionSessionEntity session, List<GroupSummary> open) {
         return new ClassifyGroups(session.getSessionId(),
                 instructionId(session, IngestionStep.CLASSIFY, 1), 1,
                 CashFlowId.of(session.getCashFlowId()), session.getDetectedLanguage(),
@@ -115,18 +119,13 @@ final class SagaInstructions {
      * <p>Pass one gets no suggestions even if some were given, because pass one <i>is</i> the free
      * ladder; suggestions only exist after CLASSIFY has run.
      */
-    static ResolveCategories resolveCategories(IngestionSessionEntity session, int pass, int attempt,
+    public static ResolveCategories resolveCategories(IngestionSessionEntity session, int pass, int attempt,
                                                List<Suggestion> suggestions) {
         return new ResolveCategories(session.getSessionId(),
                 instructionId(session, IngestionStep.RESOLVE, pass), attempt,
                 CashFlowId.of(session.getCashFlowId()), pass,
-                session.getGroups().stream().map(SagaInstructions::summaryOf).toList(),
+                session.getGroups().stream().map(GroupRecord::asSummary).toList(),
                 CategorySnapshot.empty(), pass == 1 ? List.of() : suggestions);
-    }
-
-    private static GroupSummary summaryOf(GroupRecord group) {
-        return new GroupSummary(new GroupKey(group.groupKey()), group.type(), group.rowCount(),
-                group.total(), group.samples(), null, null, null, false, group.valueShare());
     }
 
     // ——————————————————————————————————————————————————— everything rebuildable from the session
@@ -142,7 +141,7 @@ final class SagaInstructions {
      * @throws IllegalArgumentException for the three steps that carry data the session does not keep -
      *                                 callers check {@link #rebuildableFromTheSession} first
      */
-    static SagaInstruction forStep(IngestionSessionEntity session, IngestionStep step, int attempt) {
+    public static SagaInstruction forStep(IngestionSessionEntity session, IngestionStep step, int attempt) {
         String instructionId = instructionId(session, step, occurrenceOf(session, step));
         CashFlowId cashFlowId = CashFlowId.of(session.getCashFlowId());
 
@@ -156,8 +155,11 @@ final class SagaInstructions {
             case APPLY_RESOLUTION -> new ApplyResolution(session.getSessionId(), instructionId,
                     attempt, session.settledGroups());
 
+            // The plan comes from the session, which RESOLVE wrote it onto. It was a hard-coded null
+            // until Z4 ran: the resolver planned categories, nothing carried them two steps across, and
+            // the writer was asked to provision nothing while the import went ahead regardless.
             case PROVISION_CATEGORIES -> new ProvisionCategories(session.getSessionId(),
-                    instructionId, attempt, cashFlowId, null);
+                    instructionId, attempt, cashFlowId, session.getCategoryPlan());
 
             case IMPORT -> new ImportRows(session.getSessionId(), instructionId, attempt,
                     cashFlowId, DEFAULT_BATCH_SIZE, DEFAULT_PROGRESS_EVERY);
@@ -199,7 +201,7 @@ final class SagaInstructions {
      * asymmetry is real and checking it at the call site keeps it visible. Hiding it behind a handler
      * hierarchy would make three of thirteen refuse a method the others promise.
      */
-    static boolean rebuildableFromTheSession(IngestionStep step) {
+    public static boolean rebuildableFromTheSession(IngestionStep step) {
         return switch (step) {
             case VALIDATE, LEARN, PARSE -> false;
             case RESOLVE, CLASSIFY, APPLY_RESOLUTION, PROVISION_CATEGORIES, IMPORT, MARK_IMPORTED,

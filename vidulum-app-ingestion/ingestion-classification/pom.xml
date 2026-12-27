@@ -29,4 +29,22 @@
         Specification: docs/features-backlog/ingestion-conductor-design/06-ingestion-classification.md
     </description>
 
+    <dependencies>
+        <!--
+            The two vocabularies this module exists to translate between. K11 asserts that they agree;
+            L3 does the translating. Nothing else yet - no Spring, no staging-api, no conductor-api -
+            because the worker itself is L1 and a pom should say what a module already is.
+        -->
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-ingestion-canonical</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-bank-data-ai-categorization-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+    </dependencies>
+
 </project>

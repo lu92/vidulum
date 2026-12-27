@@ -35,5 +35,6 @@ logging:
     com.multi.vidulum.ingestion_conductor: DEBUG
     com.multi.vidulum.ingestion_staging: DEBUG
     com.multi.vidulum.ingestion_cashflow_writer: DEBUG
+    com.multi.vidulum.ingestion_category_resolution: DEBUG
     org.apache.kafka: WARN
     org.mongodb.driver: WARN

@@ -137,7 +137,7 @@ którą dzisiejszy `StageTransactionsCommandHandler` ma i którą trzeba przenie
 
 | test | given → then |
 |---|---|
-| `shouldGroupGoldenFileIntoAsManyGroupsAsThereAreKeys` | plik złoty (K12) → liczba `GroupSummary` **równa liczbie unikalnych kluczy** policzonych z wiersza po wierszu; konkretna liczba (szacunek: ~38) wpisana po pierwszym przebiegu, nie z góry |
+| `shouldGroupGoldenFileIntoAsManyGroupsAsThereAreKeys` | plik złoty (K12) → liczba `GroupSummary` **równa liczbie unikalnych kluczy** policzonych z wiersza po wierszu; konkretna liczba wpisana po pierwszym przebiegu, nie z góry — **ZMIERZONE w M4: 22** (szacunek mówił ~38) |
 | `shouldSumValueSharesToOne` | `Σ valueShare` ≈ 1.0 |
 | `shouldCapSamplesAtThree` | grupa 34-wierszowa → `samples.size() == 3` |
 | `shouldGroupAutoCategorizableByClassification` | 18 wierszy `BANK_FEE` o różnych nazwach → jedna grupa |

@@ -58,8 +58,8 @@ Przeliczane skryptem. Nie edytuj ręcznie.
 
 | | P0 | P1 | P2 | P3 | razem |
 |---|---|---|---|---|---|
-| `finished` | 27 | 0 | 0 | 0 | **27** |
-| `open` | 11 | 42 | 15 | 5 | **73** |
+| `finished` | 31 | 0 | 0 | 0 | **31** |
+| `open` | 7 | 42 | 15 | 5 | **69** |
 | **razem** | 38 | 42 | 15 | 5 | **100** |
 
 ## Gotowe do wzięcia
@@ -68,16 +68,16 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 
 | # | prio | zadanie | odblokowuje |
 |---|---|---|---|
-| **K11** | P0 | GroupKey zgodny z ContextMapping silnika | L3, M4 |
 | **K13** | P0 | Katalog kluczy konfiguracyjnych z wartościami domyślnymi | — |
-| **M5** | P0 | Zastosowanie rozstrzygnięcia, oznaczenie importu, kasowanie | W2 |
 | **M7** | P0 | Waluta wiersza wobec waluty cash flow | — |
 | **M8** | P0 | Wyciąg musi należeć do tego cash flow | — |
 | **S13** | P0 | Tabela przejść sagi jako dokument, nie tylko nazwy testów | — |
 | **T11** | P0 | Bootstrap: wiring, zależności, cleanery | — |
 | **T2** | P0 | Reguły architektoniczne rodziny, zero zwolnień | — |
+| **T3** | P0 | Przepływ udany: AUTOPILOT na 402 wierszach | X1, X4 |
 | **K15** | P1 | Money.plus i minus nie pilnują waluty | — |
 | **L1** | P1 | Worker klasyfikacji i mapowanie na kontrakt silnika | L2, L3, L4 |
+| **M12** | P1 | Autoryzacja, storno i rozliczenie to jedna płatność | — |
 | **M14** | P1 | Pusty kontrahent: opłata banku nie ma drugiej strony | — |
 | **M6** | P1 | Chunkowanie polecenia walidacji | T9 |
 | **R1** | P1 | Moduł rozstrzygania i trwałe mapowania | R2, R6, R7, T8 |
@@ -115,7 +115,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **K8** | P0 | **finished** | Dwanaście poleceń sagi i dwanaście gniazd | K5, K7 | K10, K11, L1, M3, M5, R2, S2, S12, Z1 |
 | **K9** | P0 | **finished** | Osiem ErrorCode w shared-kernel jednym commitem | K3 | K15, M7 |
 | **K10** | P0 | **finished** | Testy kontraktowe protokołu | K8 | — |
-| **K11** | P0 | `open` | GroupKey zgodny z ContextMapping silnika | K5, K8 | L3, M4 |
+| **K11** | P0 | **finished** | GroupKey zgodny z ContextMapping silnika | K5, K8 | L3, M4 |
 | **K12** | P0 | **finished** | Fixture kanoniczny dla dwóch banków | K3 | T1 |
 | **K13** | P0 | `open` | Katalog kluczy konfiguracyjnych z wartościami domyślnymi | K7 | — |
 | **K14** | P0 | **finished** | Dopełnienie pól typów wyników kroków | K7 | — |
@@ -152,8 +152,8 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **M1** | P0 | **finished** | Kontrakt magazynu wierszy, tylko do czytania | K7 | L1, M2, Z1 |
 | **M2** | P0 | **finished** | Encja wiersza, indeksy, TTL, cleaner | M1 | M3, M5, S11, T8, W6, Z2 |
 | **M3** | P0 | **finished** | Walidacja wiersza w jednej, zamrożonej kolejności | K8, M2 | M4, M6, M7, M8, M9, M14, T1, T5, U3 |
-| **M4** | P0 | `open` | Grupowanie wierszy i udział w wartości | K11, M3 | M12, Z4 |
-| **M5** | P0 | `open` | Zastosowanie rozstrzygnięcia, oznaczenie importu, kasowanie | K8, M2 | W2 |
+| **M4** | P0 | **finished** | Grupowanie wierszy i udział w wartości | K11, M3 | M12, Z4 |
+| **M5** | P0 | **finished** | Zastosowanie rozstrzygnięcia, oznaczenie importu, kasowanie | K8, M2 | W2, Z4 |
 | **M6** | P1 | `open` | Chunkowanie polecenia walidacji | M3 | T9 |
 | **M7** | P0 | `open` | Waluta wiersza wobec waluty cash flow | K9, M3, X7 | — |
 | **M8** | P0 | `open` | Wyciąg musi należeć do tego cash flow | M3, X7 | — |
@@ -168,7 +168,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **Z1** | P0 | **finished** | Tworzenie kategorii jako osobny, nieprzemilczany krok | K8, M1 | Z2, Z3 |
 | **Z2** | P0 | **finished** | Import wierszy do cash flow z postępem | M2, Z1 | T1, U5, W5, Z4 |
 | **Z3** | P1 | `open` | Wycofanie importu z prawdziwymi liczbami | Z1 | W2 |
-| **Z4** | P0 | `open` | Pierwszy import end-to-end bez pytań (AUTOPILOT) | M4, S12, Z2 | T3 |
+| **Z4** | P0 | **finished** | Pierwszy import end-to-end bez pytań (AUTOPILOT) | M4, M5, S12, Z2 | T3 |
 
 ### L — Klasyfikacja
 
@@ -416,15 +416,32 @@ Refleksyjne i serializacyjne: każde polecenie jest rekordem implementującym Sa
 ### K11 · GroupKey zgodny z ContextMapping silnika
 
 **PR:** `test(ingestion): zgodność GroupKey z kluczem odpowiedzi silnika`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** K5, K8 · **Odblokowuje:** L3, M4
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** K5, K8 · **Odblokowuje:** L3, M4
 
 Silnik kategoryzacji grupuje po effectiveMerchant() i odpowiada ContextMapping kluczowanym parą (pattern, bankCategory). Komponent merchanta w GroupKey musi być tym samym, inaczej odwzorowanie odpowiedzi na grupy jest stratne.
 
 **Definicja ukończenia:**
-- test wiąże klucz grupy z kluczem ContextMapping
-- AutoCategorizableSuggestion ↔ CLASS|WORD
+- test wiąże klucz grupy z kluczem ContextMapping — **spełnione**: `(pattern, bankCategory, type)`
+  odtwarza `MERCHANT|…`, pusta kategoria banku to po obu stronach ten sam `""`, a separator w patternie
+  nie podrabia komponentów
+- AutoCategorizableSuggestion ↔ CLASS|WORD — **spełnione i wyczerpująco**: `@EnumSource` z wykluczeniem
+  `MERCHANT` i `UNKNOWN`, plus osobny test, że ta lista wykluczeń znaczy dokładnie to samo co
+  `isAutoCategorizeable()`. Pierwsza wersja pomijała te dwa słowa wczesnym `return`, przez co dwa
+  przebiegi **nic nie asertowały** — zielone i ślepe
+- ponad DoD: **druga połowa, ta która się nie zgadza.** ZMIERZONE w kodzie silnika:
+  `PatternDeduplicator` grupuje po `normalizer.normalize(effectiveMerchant())`, a `GroupKey.ofMerchant`
+  bierze `effectiveMerchant()` surowo. `TransactionNameNormalizer` podnosi do wielkich liter i wycina
+  numery kont, daty, adresy, miasta, kody pocztowe i godziny. **Normalizator siedzi w implementacji, nie
+  w kontrakcie**, więc ingestion nie potrafi odtworzyć patternu — i to jest zmierzony powód, dla którego
+  **L3 ma dopasowywać odpowiedź do kluczy, które już trzyma, a nie przeliczać klucz**, tolerancyjnie i
+  raportując sugestię bez pasującej grupy
+- **plik nie tam, gdzie zapowiadało zadanie:** test stoi w `ingestion-classification`, nie w
+  `ingestion-canonical`. Tylko ten moduł ma powód widzieć **oba** słowniki, bo to on tłumaczy między
+  nimi (L3). Canonical jest liściem z dwiema zależnościami i dokładanie mu kontraktu silnika, choćby w
+  zakresie `test`, poszerzyłoby go dla testu o cudzy typ. Przy okazji moduł dostał swoje pierwsze dwie
+  zależności — te same, których i tak potrzebują L1 i L3
 
-**Pliki:** `vidulum-app-ingestion/ingestion-canonical/src/test/`
+**Pliki:** `vidulum-app-ingestion/ingestion-classification/src/test/`
 **Specyfikacja:** [10](ingestion-conductor-design/10-granice-artefaktow.md) §4
 
 ### K12 · Fixture kanoniczny dla dwóch banków
@@ -884,14 +901,25 @@ Duplikat po bankTransactionId, potem okno importu cashflow, i TYLKO jeśli przes
 ### M4 · Grupowanie wierszy i udział w wartości
 
 **PR:** `feat(ingestion): grupy jako jednostka pracy pipeline'u`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** K11, M3 · **Odblokowuje:** M12, Z4
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** K11, M3 · **Odblokowuje:** M12, Z4
 
 GroupSummary z licznikiem, sumą, trzema próbkami i valueShare — wejście filtra istotności. Wiersze auto-kategorizowalne grupują się po słowie klasyfikacji, nie po merchancie; kierunki są rozdzielone.
 
 **Definicja ukończenia:**
-- 402 wiersze → 38 grup na pliku złotym
-- suma valueShare ≈ 1.0
-- duplikaty i odrzuty poza sumami grup
+- 402 wiersze → **22 grupy** na pliku złotym. Zadanie mówiło 38; **K12 zmierzyło 22 już w październiku** (Dziennik), licząc unikalne klucze przy generowaniu fixture'a, a M4 dostaje te same 22 **przepuszczając wyciąg przez kod produkcyjny** — dwie niezależne drogi do jednej liczby
+- suma valueShare ≈ 1.0 — **spełnione** z tolerancją 1e-6, plus asercja, że każdy udział leży w (0,1]
+- duplikaty i odrzuty poza sumami grup — **spełnione**, i sprawdzone od drugiej strony: ten sam wyciąg
+  wgrany do cash flow, który już go ma, daje 402 duplikaty, zero ważnych wierszy i **zero grup** — nic
+  nie jest na szali, więc nie ma o co pytać
+- ponad DoD: **agregacja i próbki były już w kodzie** od S6; M4 to pomiar, który pokazał, że działają na
+  prawdziwych danych. Doszły: suma `rowCount` po grupach równa liczbie ważnych wierszy (żaden wiersz w
+  dwóch grupach ani w żadnej), klucze `CLASS|` bez duplikatów i zawsze dwuczłonowe, klucze `MERCHANT|`
+  zawsze czteroczłonowe z kierunkiem na końcu zgodnym z `type()`
+- ponad DoD: wyciągnięte wspólne atrapy — `CashFlowApiDouble` (siedem metod, których staging **nie
+  wolno** wołać, odmawiających głośno) i `InMemoryIngestionRows` (pełne osiem metod kontraktu). Drugi
+  komplet atrap w drugim pliku to ten kształt defektu, w którym jedna z nich odpowiada dalej po zmianie
+  kontraktu — a przy pisaniu tego testu interfejs repozytorium trzy razy pod rząd miał metodę, której
+  atrapa nie znała
 
 **Pliki:** `vidulum-app-ingestion/ingestion-staging/.../commands/`
 **Specyfikacja:** [05](ingestion-conductor-design/05-ingestion-staging.md) §C
@@ -899,14 +927,18 @@ GroupSummary z licznikiem, sumą, trzema próbkami i valueShare — wejście fil
 ### M5 · Zastosowanie rozstrzygnięcia, oznaczenie importu, kasowanie
 
 **PR:** `feat(ingestion): trzy polecenia magazynu — apply, mark, discard`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** K8, M2 · **Odblokowuje:** W2
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** K8, M2 · **Odblokowuje:** W2, Z4
 
 ApplyResolutionHandler przenosi rozstrzygnięcie grupy na jej wiersze jednym zapytaniem zbiorczym, MarkImportedHandler zapisuje pary rowId → cashChangeId, DiscardRowsHandler kasuje wiersze tylko swojej sesji.
 
 **Definicja ukończenia:**
-- 38 grup → 381 wierszy z resolution
-- wiersze innej sesji nietknięte
-- nieznany rowId pomijany bez wyjątku
+- 22 grupy → wiersze z resolution — **spełnione i zmierzone end-to-end w Z4: 402 z 402**
+- wiersze innej sesji nietknięte — **spełnione**, osobny test na każdy z trzech kroków
+- nieznany rowId pomijany bez wyjątku — **spełnione**; krok nadal kończy się sukcesem, bo w momencie
+  MARK_IMPORTED pieniądze są już w cash flow i porażka kazałaby sadze kompensować udany import
+- ponad DoD: wszystkie trzy kroki **idempotentne** — ponowienie po timeoucie niczego nie podwaja
+- ponad DoD: `resolveWith` odmawia duplikatom i odrzutom (nie wchodzą, więc decyzja o nich byłaby
+  decyzją o niczym), a `markImported` i `discard` są bezpieczne przy powtórzeniu
 
 **Pliki:** `vidulum-app-ingestion/ingestion-staging/.../commands/`
 **Specyfikacja:** [05](ingestion-conductor-design/05-ingestion-staging.md) §D
@@ -1056,14 +1088,30 @@ Sprawdzenie isInSetup przed czymkolwiek (po atestacji odmowa z powodem ATTESTED)
 ### Z4 · Pierwszy import end-to-end bez pytań (AUTOPILOT)
 
 **PR:** `feat(ingestion): 402 wiersze wchodzą bez jednej decyzji usera`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** M4, S12, Z2 · **Odblokowuje:** T3
+**Priorytet:** P0 · **Status:** **finished** · **Zależy od:** M4, M5, S12, Z2 · **Odblokowuje:** T3
 
 Zszycie fazy P1: start → walidacja → grupowanie → plan z fallbackiem → provisioning → import, wszystko poza wątkiem HTTP. Dowód, że szkielet działa, zanim dojdzie klasyfikacja i decyzje.
 
 **Definicja ukończenia:**
-- jedno żądanie usera, faza IMPORTED
-- 381 cash changes i 11 kategorii w cash flow
-- import nie jedzie w wątku żądania
+- jedno żądanie usera, faza IMPORTED — **spełnione**, `FirstImportEndToEndTest` na Kafce: 402 wiersze,
+  22 grupy, każda z decyzją, zero pytań, CLASSIFY nigdy nie odpalone
+- cash changes w cash flow — **spełnione**: liczba równa `counters.imported()`, czytana z widoku cash
+  flow, nie z sesji
+- **kategorie: są 4, nie 11** — i to jest liczba zmierzona, nie szacunek.
+  `Opłaty i prowizje/OUTFLOW`, `Przelewy wychodzące/OUTFLOW`, `Przelewy przychodzące/INFLOW`,
+  `Płatności kartą/OUTFLOW`, wszystkie **nazwane słowami banku**, zero `Uncategorized` z fallbacku.
+  Fallback oparty na kategorii banku może dać tylko tyle kategorii, ile bank użył, a ten wyciąg używa
+  czterech — jedenaście było szacunkiem z projektu, tak samo jak 38 grup okazało się 22. Jedenaście
+  wymaga bogatszej drabinki (**R2**), nie innego fallbacku
+- import nie jedzie w wątku żądania — **spełnione na Kafce**; in-process dispatch to wywołanie metody,
+  więc tam cała saga wykonuje się wewnątrz POST-a i 202 nie jest prawdą (opisane w javadocu bazy)
+- **zamknięte: `GroupRecord` niesie teraz to, czym grupa jest** — doszły `merchant`, `bankCategory`,
+  `classificationWord` i `selfTransfer`, a `summaryOf` zniknęło na rzecz `GroupRecord.asSummary()`, bo
+  mapowanie pisane gdzie indziej to lista argumentów, którą ktoś musi trzymać w kolejności — i tak
+  właśnie cztery z nich stały się `null`. **Odrzucony wariant:** czytanie tych pól z klucza
+  (`MERCHANT|merchant|bankCategory|TYPE`). `GroupKey` **sanityzuje** separator w komponencie właśnie po
+  to, żeby nazwa kontrahenta nie podrobiła struktury klucza; parsowanie klucza z powrotem odwraca tę
+  ochronę i dwaj kontrahenci różniący się tylko znakiem `|` czytaliby się jako jeden
 
 **Pliki:** `—`
 **Specyfikacja:** [projekt](2026-10-24-data-ingestion-conductor-saga.md) §21
@@ -1168,7 +1216,7 @@ Self-transfer, dopasowanie bezpośrednie, wzorzec wyuczony, mapowanie, słowo kl
 Pierwszy przebieg używa wyłącznie tego, co darmowe, i oddaje open[] — czyli model jest pytany tylko o to, czego drabina nie rozstrzygnęła. Dziś user woła /ai-categorize dla całej sesji, zawsze, nie wiedząc, czy model jest potrzebny.
 
 **Definicja ukończenia:**
-- pusta pamięć → 9 z 38 grup rozstrzygniętych na pliku złotym
+- pusta pamięć → N z **22** grup rozstrzygniętych na pliku złotym; liczbę rozstrzygniętych darmowo trzeba zmierzyć razem z drabinką (dawne „9 z 38" było szacunkiem na szacunku)
 - sugestie w przebiegu 1 są ignorowane
 
 **Pliki:** `vidulum-app-ingestion/ingestion-category-resolution/`
@@ -2890,6 +2938,191 @@ staje, więc test czekający na `IMPORTED` wisiałby cały timeout i obwinił te
 ma. Scenariusze to T2–T12, a napisane jest to w javadocu bazy, żeby następna osoba nie zaczęła od
 scenariusza, którego nie da się uruchomić.
 
+### 2026-12-27 — dwa sposoby nazywania jednej grupy, i miejsce, w którym przestają się zgadzać (K11)
+
+Rodzina zielona: **1092 testy, 18 s** — doszło 12 w `ingestion-classification`, który do dziś miał sam
+pom i zero klas. K11 zrobione, **M4 i L3 odblokowane**.
+
+Zadanie brzmiało jak formalność: sprawdzić, że `GroupKey` zgadza się z kluczem odpowiedzi silnika.
+Połowa się zgadza i to było do napisania w kwadrans. Druga połowa **nie zgadza się i nie da się tego
+naprawić po stronie ingestion** — a to jest właśnie ta informacja, dla której K11 blokuje L3.
+
+**Co się zgadza.** `(pattern, bankCategory, type)` z `ContextMapping` odtwarza `MERCHANT|…` co do
+znaku. Pusta kategoria banku to po obu stronach ten sam `""` — silnik pisze
+`dto.bankCategory != null ? dto.bankCategory : ""`, a `GroupKey` sanityzuje nulla do `""`: **dwie
+niezależne decyzje, które przypadkiem się pokrywają**, czyli dokładnie ten rodzaj, który przestaje się
+pokrywać bez testu. Separator w patternie nie podrabia komponentów. Słowa klasyfikacji mapują się na
+`CLASS|WORD` wyczerpująco.
+
+**Czego się nie da.** ZMIERZONE w kodzie silnika, nie wywnioskowane z jego javadoca:
+`PatternDeduplicator` grupuje po `normalizer.normalize(transaction.effectiveMerchant())`, a
+`GroupKey.ofMerchant` bierze `effectiveMerchant()` **surowo**. `TransactionNameNormalizer` podnosi do
+wielkich liter i wycina numery kont, daty, adresy, miasta, kody pocztowe i godziny, a potem zostawia
+pierwsze kilka słów. Czyli wiersz „ZABKA NYSA 12/03/2025 REF 889211" ingestion kluczuje w całości, a
+silnik raportuje pattern „ZABKA NYSA".
+
+Istotne jest **gdzie** ten normalizator mieszka: w implementacji `bank-data-ai-categorization`, nie w
+jej kontrakcie. Ingestion nie ma po swojej stronie funkcji, która zamienia jedno w drugie — i nie
+powinna jej dostać, bo byłaby kopią cudzej heurystyki. Stąd wniosek dla **L3**, zapisany teraz zamiast
+odkryty potem: **dopasować odpowiedź do kluczy, które już się trzyma, a nie przeliczać klucz.**
+Tolerancyjnie, bo sam silnik dopasowuje się do siebie przez `equalsIgnoreCase`. I raportując sugestię
+bez pasującej grupy, co L3 ma już w DoD — teraz wiadomo, dlaczego tam jest.
+
+**Plik nie tam, gdzie zapowiadało zadanie.** Spec mówiła `ingestion-canonical/src/test/`; test stoi w
+`ingestion-classification`. Tylko ten moduł ma powód widzieć **oba** słowniki, bo to on między nimi
+tłumaczy. Canonical jest liściem z dwiema zależnościami i dokładanie mu kontraktu silnika, choćby w
+zakresie `test`, poszerzyłoby go dla testu o cudzy typ. Moduł klasyfikacji dostał przy okazji swoje
+pierwsze dwie zależności — te same, których i tak potrzebują L1 i L3, więc pom dalej mówi, czym ten
+moduł jest.
+
+**Jedna rzecz do zapamiętania o samym teście.** Pierwsza wersja parametryzowanego testu pomijała
+`MERCHANT` i `UNKNOWN` wczesnym `return`-em, więc dwa z siedmiu przebiegów **nic nie asertowały**.
+Zastąpione przez `@EnumSource(mode = EXCLUDE, names = {...})` plus osobny test, że ta lista znaczy
+dokładnie to samo co `isAutoCategorizeable()` — bo teraz dwa miejsca mówią „wszystko poza tymi dwoma" i
+mogą się rozjechać.
+
+### 2026-12-27 — 402 wiersze to 22 grupy, i to już było zmierzone (M4)
+
+Rodzina zielona: **1099 testów, 22 s**. Staging 43 → **50**. M4 zrobione, **Z4 odblokowane** — czyli
+pierwszy import end-to-end jest teraz jednym zadaniem stąd.
+
+**Kod grupujący już istniał**, od S6: agregacja po kluczu, trzy próbki, `valueShare` liczony z sumy
+wartości bezwzględnych. Jego własny javadoc mówił wprost, że *liczba grup jest faktem dopiero po
+przebiegu na prawdziwym pliku (zadanie M4)*. To jest ten przebieg.
+
+**Liczba: 22, nie 38.** I najważniejsze: **to nie jest nowe odkrycie.** K12 zmierzyło 22 już w
+październiku, licząc unikalne klucze przy generowaniu fixture'a, i zapisało to w dzienniku razem z
+konsekwencją dla Pekao (165 grup, 35 pytań na 90 % wartości wobec limitu 7). M4 dostaje te same 22
+**przepuszczając wyciąg przez kod produkcyjny** — `CanonicalCsvParser` → `ValidateRowsService` →
+`GroupSummary`. Dwie niezależne drogi do jednej liczby są warte więcej niż każda z osobna: K12 mierzyło
+*dane*, M4 mierzy *zachowanie*.
+
+Przy okazji poprawione **wszystkie** miejsca, które wciąż mówiły „~38", bo liczba z dziennika nie
+dotarła do kodu: `GroupKey`, `ValidateRows`, `RowsValidated`, `IngestionSessionEntity`,
+`MaterialityFilter` oraz cztery dokumenty projektowe i dwie pozycje DoD. W `MaterialityFilter` to nie
+była kosmetyka — jego javadoc twierdził, że filtr „sprowadza ~38 do najwyżej siedmiu", co brzmi jak
+wygodny zapas; na wyciągu kartowym jest **165 grup i 35 pytań na 90 % wartości wobec limitu 7**, czyli
+sprzeczność, którą ma rozstrzygnąć **S8**. Teraz javadoc to mówi.
+
+**Czego DoD nie wymagało, a jest.** Odwrotna strona „duplikaty i odrzuty poza sumami grup": ten sam
+wyciąg wgrany do cash flow, który już go ma, daje 402 duplikaty, zero ważnych wierszy i **zero grup** —
+nic nie jest na szali, więc nie ma o co pytać. Plus trzy niezmienniki, które trzymają kształt kluczy:
+suma `rowCount` po grupach równa liczbie ważnych wierszy, klucze `CLASS|` bez duplikatów i dwuczłonowe,
+klucze `MERCHANT|` czteroczłonowe z kierunkiem zgodnym z `type()`.
+
+**Dwie atrapy wyciągnięte, bo pisanie trzeciej kopii było sygnałem.** Interfejs repozytorium **trzy razy
+pod rząd** miał metodę, której moja świeża atrapa nie znała (`deleteBySession`, `findAllBySession`,
+`countByGroup`) — klasyczny whack-a-mole, który kończy się atrapą implementującą tylko to, co akurat
+woła jeden test. Powstały `InMemoryIngestionRows` (pełne osiem metod, kluczowana po `rowId` jak
+prawdziwa, bo na tym stoi idempotencja VALIDATE) i `CashFlowApiDouble` — siedem metod, których staging
+**nie wolno** wołać, odmawiających głośno z nazwą metody. Te odmowy są treścią, nie wypełniaczem:
+tworzenie kategorii należy do writera, rollback do conductora, a test, który w którąś z nich wejdzie,
+ma się wywrócić, a nie cicho przejść na nullu.
+
+**Jedna rzecz o `CashChangeId`:** format jest sprawdzany (`CC` plus dziesięć cyfr), więc atrapa
+zbudowana na `hashCode()` wywaliła walidację i cały krok wrócił jako `FAILED` z pustym `outcome`
+zamiast `RowsValidated`. Objaw był myloący — `NullPointerException` na `outcome` w teście — a przyczyna
+siedziała w logu kroku. Wart zapamiętania kształt: **gdy krok odpowiada porażką, outcome jest pusty**, i
+test asertujący wynik zobaczy nulla, nie komunikat.
+
+### 2026-12-27 — pierwszy import przeszedł od pliku do cash flow, i po drodze wypadło pięć defektów (M5, Z4)
+
+Rodzina zielona: **1118 testów, 19 s**. `vidulum-ingestion-tests`: **11**, w tym
+`FirstImportEndToEndTest` — **402 wiersze z pliku do cash flow na jedno żądanie, przez brokera, bez
+jednego pytania.** Szkielet działa. **M5 i Z4 zrobione.**
+
+**Najpierw korekta tablicy: Z4 nie zależało od M5, a nie da się go zrobić bez M5.** Nieunikniona ścieżka
+AUTOPILOT to `VALIDATE → RESOLVE → APPLY_RESOLUTION → PROVISION_CATEGORIES → IMPORT → MARK_IMPORTED`, a
+dwa z tych kroków to dosłownie treść M5. Krawędź dopisana.
+
+**M5: trzy polecenia magazynu**, każde idempotentne, każde w swoim pakiecie obok
+`validate_rows`. `resolveWith` odmawia duplikatom i odrzutom; `markImported` pomija nieznany `rowId` bez
+porażki, bo w tym momencie pieniądze są już w cash flow i porażka kazałaby sadze kompensować udany
+import; `discard` kasuje wyłącznie własną sesję, bo dwa importy do jednego cash flow mogą być w locie
+naraz.
+
+**Z4: worker RESOLVE z drabinką o jednym szczeblu.** Pusty moduł `ingestion-category-resolution` dostał
+pierwsze klasy: `FallbackCategoryResolver` ustala kategorię z tego, co wiersz **już niesie** — przelew
+własny, potem kategoria banku, potem słowo klasyfikacji, na końcu „Uncategorized". Wszystko
+oznaczone `FALLBACK` i **provisional**, z zerową pewnością: ekran przeglądu i prognoza czytają te flagi,
+a fallback podany jako decyzja byłby kategorią, której nikt nie wybrał, wyglądającą na wybraną.
+
+## Cztery defekty, wszystkie tej samej rodziny
+
+Każdy to **informacja rozstrzygnięta w jednym kroku i zgubiona przed krokiem, który jej potrzebuje** — i
+żadnego nie dało się zobaczyć bez przebiegu end-to-end. Testy komponentowe były zielone przy wszystkich
+czterech.
+
+**① Instrukcja budowana ze stanu sprzed zapisu.** `saga.next()` leci **przed** `absorb()` — słusznie, bo
+najpierw trzeba rozstrzygnąć, czy odpowiedź w ogóle dotyczy bieżącego kroku. Ale saga buduje następną
+instrukcję *przy okazji* decydowania, a instrukcja czyta sesję. `APPLY_RESOLUTION` powstawało z
+`settledGroups()` **zanim** rozstrzygnięcia z odpowiedzi RESOLVE trafiły na grupy — i szło z pustą mapą.
+Log mówił `resolved 0 of session's rows, 402 still open`, a import jechał dalej i **kończył się
+sukcesem z każdym wierszem bez kategorii**. Naprawione przez odbudowanie instrukcji po zapisie
+(`rebuiltFromTheWrittenSession`), nie przez zmianę kolejności w handlerze — ta kolejność jest poprawna i
+nośna: najpierw zignoruj, potem zapisz, na końcu wyślij. Zły był tylko **moment komponowania ładunku**, a
+`rebuildableFromTheSession` z zadania B już wcześniej nazywało kroki, których ładunek pochodzi z sesji.
+
+**② Plan kategorii przekazywany jako `null`.** `forStep` miał w ramieniu `PROVISION_CATEGORIES` wpisane
+`null` zamiast planu, a `absorb` nie zapisywał planu z `CategoriesResolved`. Resolver planował kategorie,
+nikt ich nie przenosił dwa kroki dalej, writer dostawał `provisioning 0 categories` — i import wchodził
+mimo to. Sesja dostała pole `categoryPlan`, bo to ona jest rekordem procesu.
+
+**③ Test, który tego nie łapał.** Pierwsza wersja `FirstImportEndToEndTest` asertowała
+`imported == valid` i przechodziła przy obu powyższych. Liczenie zaimportowanych wierszy dowodzi, że
+pieniądze się przesunęły; **nie dowodzi, że przesunęły się do jakiejkolwiek kategorii**. Doszły trzy
+asercje: każda grupa niesie decyzję, cash flow ma niepuste listy kategorii, liczba cash changes równa
+`counters.imported()`.
+
+**④ Grupy docierają do resolvera ogołocone — OTWARTE, dlatego Z4 jest `wip`.**
+`SagaInstructions.summaryOf` buduje `GroupSummary` z `GroupRecord`, wstawiając
+`null, null, null, false` w `merchant`, `bankCategory`, `classificationWord`, `selfTransfer` — bo
+`GroupRecord` tych pól **nie przechowuje**. Resolver dostaje grupy pozbawione dokładnie tych trzech, na
+których stoi jego drabinka, więc wszystkie 22 spadają na ostatni szczebel: plan to
+`[Uncategorized/OUTFLOW, Uncategorized/INFLOW]`, dwie kategorie zamiast DoD-owych jedenastu.
+Nazwy, które ten resolver **wymyśla**, są angielskie (`Uncategorized`, `Self Transfers`) —
+`Uncategorized` tym samym słowem i tą samą pisownią co `CanonicalRow.UNCATEGORIZED` i
+`MAP_TO_UNCATEGORIZED`. Te, które **pożycza** od banku, zostają w języku wyciągu, bo
+przetłumaczenie ich byłoby wymyśleniem kategorii, której wyciąg nie ma.
+Zmierzone, nie zgadnięte: fixture ma `bankCategory` w **402 z 402** wierszy i sześć różnych wartości.
+
+Do rozstrzygnięcia przy domykaniu Z4: `GroupRecord` niesie to, czym grupa jest, albo resolver czyta te
+pola z klucza (`MERCHANT|merchant|bankCategory|TYPE`). Drugie jest kuszące i ryzykowne — klucz
+**sanityzuje** separator w nazwie, a parsowanie go odwraca tę ochronę.
+
+**Z4 domknięte tego samego dnia: `GroupRecord` niesie teraz to, czym grupa jest.** Doszły `merchant`,
+`bankCategory`, `classificationWord` i `selfTransfer`, a `SagaInstructions.summaryOf` **zniknęło** na
+rzecz `GroupRecord.asSummary()` — mapowanie pisane poza rekordem to lista argumentów, którą ktoś musi
+trzymać w kolejności, i dokładnie tak cztery z nich stały się `null`. Efekt zmierzony na pliku złotym:
+
+```
+było:  [Uncategorized/OUTFLOW, Uncategorized/INFLOW]
+jest:  [Opłaty i prowizje/OUTFLOW, Przelewy wychodzące/OUTFLOW,
+        Przelewy przychodzące/INFLOW, Płatności kartą/OUTFLOW]
+```
+
+**Cztery, nie jedenaście — i to jest liczba, nie porażka.** Fallback oparty na kategorii banku może dać
+tylko tyle kategorii, ile bank użył, a ten wyciąg używa czterech. Jedenaście z DoD było szacunkiem z
+projektu, jak 38 grup, które okazały się 22; jedenaście wymaga bogatszej drabinki (**R2**), nie innego
+fallbacku. Przy okazji korekta mojego własnego pomiaru z poprzedniego wpisu: pisałem o „sześciu różnych
+wartościach `bankCategory`" — to był artefakt liczenia `awk`-iem po przecinkach w pliku, który ma
+przecinki wewnątrz cudzysłowów. Prawdziwe są cztery.
+
+**Odrzucony wariant, wart zapisania:** czytanie tych pól z klucza, który je przecież wypisuje —
+`MERCHANT|merchant|bankCategory|TYPE`. `GroupKey` **sanityzuje** separator w komponencie właśnie po to,
+żeby nazwa kontrahenta nie podrobiła struktury klucza. Parsowanie klucza z powrotem odwraca tę ochronę:
+dwaj kontrahenci różniący się tylko znakiem `|` czytaliby się jako jeden.
+
+**Piąta rzecz, znaleziona przy domykaniu: test, który sam napisałem, był migotliwy.**
+`EndpointsStillExistTest` asertował „nie-404 dla każdej ścieżki na istniejącym cash flow", a prognoza
+odpowiadała 404 — **słusznie**, bo to osobna projekcja karmiona z topicu `cash_flow`, więc istnieje
+okno, w którym cash flow już jest, a jego prognozy jeszcze nie. Przeszedł przy pierwszym uruchomieniu i
+padł przy pełnym przebiegu modułu. Dodane `Awaitility` na projekcję — to samo, co robi UI.
+
+**Przy okazji odnotowane:** `counters.resolved()` znaczy **grupy** po RESOLVE i **wiersze** po
+APPLY_RESOLUTION — dwa znaczenia w jednym polu, pisane przez dwa ramiona `absorb()`. Asercja w teście
+mówi, czym to pole jest na końcu importu, a sama dwuznaczność należy do **M12**.
+
 ## Graf zależności
 
 ```mermaid
@@ -2910,7 +3143,7 @@ flowchart LR
     K8["K8 Dwanaście poleceń sagi i dwanaście gn…"]:::done
     K9["K9 Osiem ErrorCode w shared-kernel jedny…"]:::done
     K10["K10 Testy kontraktowe protokołu"]:::done
-    K11["K11 GroupKey zgodny z ContextMapping siln…"]:::p0
+    K11["K11 GroupKey zgodny z ContextMapping siln…"]:::done
     K12["K12 Fixture kanoniczny dla dwóch banków"]:::done
     K13["K13 Katalog kluczy konfiguracyjnych z war…"]:::p0
     K14["K14 Dopełnienie pól typów wyników kroków"]:::done
@@ -2922,8 +3155,8 @@ flowchart LR
     M1["M1 Kontrakt magazynu wierszy, tylko do c…"]:::done
     M2["M2 Encja wiersza, indeksy, TTL, cleaner"]:::done
     M3["M3 Walidacja wiersza w jednej, zamrożone…"]:::done
-    M4["M4 Grupowanie wierszy i udział w wartości"]:::p0
-    M5["M5 Zastosowanie rozstrzygnięcia, oznacze…"]:::p0
+    M4["M4 Grupowanie wierszy i udział w wartości"]:::done
+    M5["M5 Zastosowanie rozstrzygnięcia, oznacze…"]:::done
     M6["M6 Chunkowanie polecenia walidacji"]:::p1
     M7["M7 Waluta wiersza wobec waluty cash flow"]:::p0
     M8["M8 Wyciąg musi należeć do tego cash flow"]:::p0
@@ -2999,7 +3232,7 @@ flowchart LR
     Z1["Z1 Tworzenie kategorii jako osobny, niep…"]:::done
     Z2["Z2 Import wierszy do cash flow z postępem"]:::done
     Z3["Z3 Wycofanie importu z prawdziwymi liczb…"]:::p1
-    Z4["Z4 Pierwszy import end-to-end bez pytań…"]:::p0
+    Z4["Z4 Pierwszy import end-to-end bez pytań…"]:::done
 
     K1 --> K2
     K2 --> K3
@@ -3165,6 +3398,7 @@ flowchart LR
     Z1 --> Z2
     Z1 --> Z3
     M4 --> Z4
+    M5 --> Z4
     S12 --> Z4
     Z2 --> Z4
 ```

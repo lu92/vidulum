@@ -73,7 +73,7 @@ public final class CanonicalColumns {
 // bez pytania ownera działa tylko dla banków, które je dają (specyfikacja 13 §7).
 
 /**
- * Klucz grupy: jednostka pracy CAŁEGO pipeline'u. Grup jest ~38 tam, gdzie wierszy 402.
+ * Klucz grupy: jednostka pracy CAŁEGO pipeline'u. Grup jest 22 tam, gdzie wierszy 402 (ZMIERZONE: K12, potwierdzone M4).
  * Nadawany w VALIDATE, czytany przez conductor, resolution i classification.
  */
 public record GroupKey(String value) {

@@ -7,7 +7,9 @@ import com.multi.vidulum.cashflow.api.Type;
 import java.util.Objects;
 
 /**
- * The unit of work of the whole pipeline: ~38 groups where there are 402 rows.
+ * The unit of work of the whole pipeline: 22 groups where there are 402 rows (measured on the Nest
+ * fixture by K12 and again by M4; the design's ~38 was an illustration). A card-heavy statement is
+ * another matter - Pekao's 791 rows make 165 groups.
  *
  * <p>Assigned during VALIDATE, read by the conductor, the resolution worker and the classifier. Every
  * question put to the owner is about a group, never a row - that single decision is what turns ~40

@@ -20,8 +20,11 @@ import java.util.List;
 /**
  * Which unsettled groups are worth a question - <b>the single largest lever in this whole design</b>.
  *
- * <p>Not the saga, and not Kafka: asking per group instead of per row takes 402 rows down to ~38
- * questions, and this filter takes ~38 down to at most seven. The tail - groups of one or two rows for
+ * <p>Not the saga, and not Kafka: asking per group instead of per row takes 402 rows down to 22
+ * questions on the Nest fixture and 165 on the card-heavy Pekao one, and this filter takes either
+ * down to at most seven. <b>On Pekao that is a real conflict, not a comfortable margin:</b> 90% of
+ * value there needs 35 questions, so the limit wins and the session has to report how much value the
+ * seven actually covered (S8). The tail - groups of one or two rows for
  * twelve złoty - is not a question. It gets the best option available, or the policy's fallback, and
  * the owner reviews it after the import with the money already in the cash flow.
  *

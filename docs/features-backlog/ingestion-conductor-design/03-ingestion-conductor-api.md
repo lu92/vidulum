@@ -120,7 +120,7 @@ public record ValidateRows(
 
 public record RowsValidated(
         int total, int valid, int duplicate, int rejected,
-        List<GroupSummary> groups,               // ~38 - to jest prawdziwy wynik tego kroku
+        List<GroupSummary> groups,               // 22 na Nest, 165 na Pekao - prawdziwy wynik kroku
         List<RejectedRow> rejectedRows,          // lineNo + ErrorCode + komunikat
         List<DuplicateRow> duplicates            // bankTransactionId + istniejący CashChangeId
 ) implements StepOutcome {}
