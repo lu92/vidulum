@@ -1,12 +1,12 @@
 package com.multi.vidulum.ingestion_staging.app.commands.validate_rows;
 
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
 import com.multi.vidulum.cashflow.api.Type;
 import com.multi.vidulum.cashflow.api.forecast.CashFlowForecastApi;
 import com.multi.vidulum.cashflow.api.forecast.MonthStatus;
 import com.multi.vidulum.cashflow.api.forecast.MonthStatuses;
 import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
-import com.multi.vidulum.cashflow.api.view.ImportedTransaction;
 import com.multi.vidulum.cashflow.api.view.ImportedTransactions;
 import com.multi.vidulum.common.BankAccountId;
 import com.multi.vidulum.common.CashChangeId;
@@ -253,27 +253,26 @@ class ValidateRowsComponentTest {
                 merchant("TXN2", "ŻABKA", "Zakupy kartą", "34.50"),
                 merchant("TXN3", "BIEDRONKA", "Zakupy kartą", "120.00"),
                 merchant("TXN4", "BADOO", "Rozrywka", "59.00"),
-                new CanonicalRow("TXN5", "Prowizja KIR", null, "Opłaty", new BigDecimal("10.00"),
+                new CanonicalRow(BankTransactionId.of("TXN5"), "Prowizja KIR", null, "Opłaty", new BigDecimal("10.00"),
                         "PLN", Type.OUTFLOW, LocalDate.parse("2025-06-15"), null, null, null, null,
                         null, PaymentMethod.OTHER, TransactionClassification.BANK_FEE, null, null));
     }
 
     private static CanonicalRow merchant(String id, String merchant, String bankCategory, String amount) {
-        return new CanonicalRow(id, merchant + " SHOP", null, bankCategory, new BigDecimal(amount),
+        return new CanonicalRow(BankTransactionId.of(id), merchant + " SHOP", null, bankCategory, new BigDecimal(amount),
                 "PLN", Type.OUTFLOW, LocalDate.parse("2025-06-15"), null, null, null, merchant, 0.92,
                 PaymentMethod.CARD, TransactionClassification.MERCHANT, null, null);
     }
 
     private static CanonicalRow row(String id, String date) {
-        return new CanonicalRow(id, "ŻABKA SHOP", null, "Zakupy kartą", new BigDecimal("21.99"),
+        return new CanonicalRow(BankTransactionId.of(id), "ŻABKA SHOP", null, "Zakupy kartą", new BigDecimal("21.99"),
                 "PLN", Type.OUTFLOW, LocalDate.parse(date), null, null, null, "ŻABKA", 0.92,
                 PaymentMethod.CARD, TransactionClassification.MERCHANT, null, null);
     }
 
-    private static ImportedTransactions imported(String sourceId, String cashChangeId) {
-        return new ImportedTransactions(Map.of(sourceId, new ImportedTransaction(sourceId,
-                CashChangeId.of(cashChangeId), ZonedDateTime.parse("2025-06-15T00:00:00Z"),
-                Money.of(new BigDecimal("21.99"), "PLN"), new CategoryName("Zakupy"))));
+    private static ImportedTransactions imported(String bankTransactionId, String cashChangeId) {
+        return new ImportedTransactions(
+                Map.of(BankTransactionId.of(bankTransactionId), CashChangeId.of(cashChangeId)));
     }
 
     /** Counts the questions, which is what two of these tests are about. */

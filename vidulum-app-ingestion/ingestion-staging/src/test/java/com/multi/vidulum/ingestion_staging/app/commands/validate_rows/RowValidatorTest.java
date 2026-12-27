@@ -1,16 +1,14 @@
 package com.multi.vidulum.ingestion_staging.app.commands.validate_rows;
 
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.cashflow.api.Type;
 import com.multi.vidulum.cashflow.api.forecast.MonthStatus;
 import com.multi.vidulum.cashflow.api.forecast.MonthStatuses;
 import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
 import com.multi.vidulum.cashflow.api.view.ImportWindow;
-import com.multi.vidulum.cashflow.api.view.ImportedTransaction;
 import com.multi.vidulum.cashflow.api.view.ImportedTransactions;
 import com.multi.vidulum.common.CashChangeId;
 import com.multi.vidulum.common.CashFlowId;
-import com.multi.vidulum.common.CategoryName;
-import com.multi.vidulum.common.Money;
 import com.multi.vidulum.ingestion_canonical.CanonicalRow;
 import com.multi.vidulum.ingestion_canonical.PaymentMethod;
 import com.multi.vidulum.ingestion_canonical.TransactionClassification;
@@ -258,27 +256,26 @@ class RowValidatorTest {
         return MonthStatuses.none(CASH_FLOW);
     }
 
-    private static ImportedTransactions imported(String sourceId, String cashChangeId) {
-        return new ImportedTransactions(Map.of(sourceId, new ImportedTransaction(sourceId,
-                CashChangeId.of(cashChangeId), ZonedDateTime.parse("2025-06-15T00:00:00Z"),
-                Money.of(new BigDecimal("21.99"), "PLN"), new CategoryName("Zakupy"))));
+    private static ImportedTransactions imported(String bankTransactionId, String cashChangeId) {
+        return new ImportedTransactions(
+                Map.of(BankTransactionId.of(bankTransactionId), CashChangeId.of(cashChangeId)));
     }
 
     private static CanonicalRow row(String id, String date) {
-        return new CanonicalRow(id, "ŻABKA POLSKA 4521", null, "Zakupy kartą",
+        return new CanonicalRow(BankTransactionId.of(id), "ŻABKA POLSKA 4521", null, "Zakupy kartą",
                 new BigDecimal("21.99"), "PLN", Type.OUTFLOW, LocalDate.parse(date), null,
                 null, null, "ŻABKA", 0.92, PaymentMethod.CARD, TransactionClassification.MERCHANT,
                 null, null);
     }
 
     private static CanonicalRow fee(String id, String name, TransactionClassification classification) {
-        return new CanonicalRow(id, name, null, "Opłaty i prowizje", new BigDecimal("10.00"), "PLN",
+        return new CanonicalRow(BankTransactionId.of(id), name, null, "Opłaty i prowizje", new BigDecimal("10.00"), "PLN",
                 Type.OUTFLOW, LocalDate.parse("2025-06-15"), null, null, null, null, null,
                 PaymentMethod.OTHER, classification, null, null);
     }
 
     private static CanonicalRow transfer(String source, String target) {
-        return new CanonicalRow("TXN-T", "Przelew własny", null, "Przelewy",
+        return new CanonicalRow(BankTransactionId.of("TXN-T"), "Przelew własny", null, "Przelewy",
                 new BigDecimal("500.00"), "PLN", Type.OUTFLOW, LocalDate.parse("2025-06-15"), null,
                 source, target, null, null, PaymentMethod.TRANSFER, TransactionClassification.MERCHANT,
                 null, null);

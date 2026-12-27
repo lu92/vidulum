@@ -1,5 +1,6 @@
 package com.multi.vidulum.ingestion_conductor.saga;
 
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.ingestion_conductor.api.saga.confirm_balance.ConfirmBalance;
 import com.multi.vidulum.cashflow.api.Type;
 import com.multi.vidulum.common.CashChangeId;
@@ -195,7 +196,7 @@ class IngestionSagaTest {
         IngestionSessionEntity session = running(IngestionPhase.IMPORTING, IngestionStep.IMPORT, 1, 1);
 
         NextAction action = saga.next(session, succeeded(session, IngestionStep.IMPORT, 1, 1,
-                new RowsImported(List.of(new ImportedPair("r1", "FBC075",
+                new RowsImported(List.of(new ImportedPair("r1", BankTransactionId.of("FBC075"),
                         CashChangeId.of("CC1000000001"))), List.of())), NOW);
 
         assertThat(action).isInstanceOfSatisfying(NextAction.Dispatch.class, dispatch ->

@@ -1,6 +1,7 @@
 package com.multi.vidulum.cashflow.app;
 import com.multi.vidulum.cashflow.api.CashChangeCountsByStatus;
 import com.multi.vidulum.cashflow.api.error.CashFlowNotFoundException;
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.common.CashChangeId;import com.multi.vidulum.common.CashFlowId;
 import com.multi.vidulum.cashflow.app.commands.archive.ArchiveCategoryCommand;
 import com.multi.vidulum.cashflow.app.commands.archive.UnarchiveCategoryCommand;
@@ -116,7 +117,7 @@ public class CashFlowRestController {
                         request.getDueDate(),
                         request.getPaidDate(),
                         request.isSelfTransfer(),
-                        request.getBankTransactionId()
+                        BankTransactionId.orNull(request.getBankTransactionId())
                 )
         );
         return cashChangeId.id();

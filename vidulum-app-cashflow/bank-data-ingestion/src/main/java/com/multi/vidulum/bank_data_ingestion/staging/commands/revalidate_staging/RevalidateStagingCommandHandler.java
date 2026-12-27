@@ -1,10 +1,11 @@
 package com.multi.vidulum.bank_data_ingestion.staging.commands.revalidate_staging;
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.common.CashFlowId;
 import com.multi.vidulum.bank_data_ingestion.BankDataIngestionConfig;
 import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
 import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
-import com.multi.vidulum.cashflow.api.view.ImportedTransaction;
 import com.multi.vidulum.cashflow.api.view.ImportedTransactions;
+import com.multi.vidulum.common.CashChangeId;
 import com.multi.vidulum.bank_data_ai_categorization.api.PatternMatches;
 import com.multi.vidulum.bank_data_ai_categorization.api.TransactionCategorizationApi;
 import com.multi.vidulum.bank_data_ai_categorization.api.TransactionToMatch;
@@ -417,10 +418,10 @@ public class RevalidateStagingCommandHandler
             ImportedTransactions alreadyImported,
             ZonedDateTime now) {
 
-        Optional<ImportedTransaction> alreadyHere =
-                alreadyImported.find(st.originalData().bankTransactionId());
+        Optional<CashChangeId> alreadyHere =
+                alreadyImported.find(BankTransactionId.orNull(st.originalData().bankTransactionId()));
         if (alreadyHere.isPresent()) {
-            return TransactionValidation.duplicate(alreadyHere.get().cashChangeId());
+            return TransactionValidation.duplicate(alreadyHere.get());
         }
 
         // The fourth copy of cashflow's date rules, now gone. Step 18 replaced the one in

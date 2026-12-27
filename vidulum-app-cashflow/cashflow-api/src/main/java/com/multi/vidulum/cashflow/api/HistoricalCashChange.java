@@ -1,5 +1,6 @@
 package com.multi.vidulum.cashflow.api;
 
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.common.CategoryName;
 import com.multi.vidulum.common.Money;
 
@@ -66,5 +67,5 @@ public record HistoricalCashChange(
         ZonedDateTime dueDate,
         ZonedDateTime paidDate,
         boolean selfTransfer,
-        String bankTransactionId) {
+        BankTransactionId bankTransactionId) {
 }

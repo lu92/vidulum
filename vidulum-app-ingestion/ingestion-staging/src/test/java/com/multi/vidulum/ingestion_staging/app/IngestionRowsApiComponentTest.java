@@ -1,5 +1,6 @@
 package com.multi.vidulum.ingestion_staging.app;
 
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.cashflow.api.Type;
 import com.multi.vidulum.common.CategoryName;
 import com.multi.vidulum.ingestion_canonical.CanonicalRow;
@@ -221,7 +222,7 @@ class IngestionRowsApiComponentTest {
     }
 
     private static CanonicalRow canonicalRow(int line) {
-        return new CanonicalRow("TXN" + line, "Zakup " + line, null, "Zakupy kartą",
+        return new CanonicalRow(BankTransactionId.of("TXN" + line), "Zakup " + line, null, "Zakupy kartą",
                 new BigDecimal("21.99"), "PLN", Type.OUTFLOW, LocalDate.parse("2025-12-31"), null,
                 null, null, "ŻABKA", 0.92, PaymentMethod.CARD, TransactionClassification.MERCHANT,
                 null, null);

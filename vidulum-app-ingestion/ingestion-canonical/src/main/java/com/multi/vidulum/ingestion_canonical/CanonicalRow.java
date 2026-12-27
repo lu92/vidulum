@@ -2,6 +2,7 @@ package com.multi.vidulum.ingestion_canonical;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.multi.vidulum.cashflow.api.Type;
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.common.Money;
 
 import java.math.BigDecimal;
@@ -27,7 +28,7 @@ import java.time.LocalDate;
  */
 public record CanonicalRow(
         /** Optional. When the bank gave none, intake mints one deterministically - import idempotency stands on it. */
-        String bankTransactionId,
+        BankTransactionId bankTransactionId,
         /** REQUIRED. When the counterparty column is empty the parser falls back to the title (M14). */
         String name,
         String description,

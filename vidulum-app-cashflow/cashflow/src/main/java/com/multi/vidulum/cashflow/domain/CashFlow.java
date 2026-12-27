@@ -1,6 +1,7 @@
 package com.multi.vidulum.cashflow.domain;
 
 import com.multi.vidulum.cashflow.api.Type;
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.common.CategoryName;
 import com.multi.vidulum.common.CashChangeId;import com.multi.vidulum.common.CashFlowId;
 import com.multi.vidulum.cashflow.domain.snapshots.CashChangeSnapshot;
@@ -845,7 +846,7 @@ public class CashFlow implements Aggregate<CashFlowId, CashFlowSnapshot> {
      *
      * @param bankTransactionId id from the source system; {@code null} matches nothing
      */
-    public Optional<CashChangeId> findImported(String bankTransactionId) {
+    public Optional<CashChangeId> findImported(BankTransactionId bankTransactionId) {
         if (bankTransactionId == null) {
             return Optional.empty();
         }

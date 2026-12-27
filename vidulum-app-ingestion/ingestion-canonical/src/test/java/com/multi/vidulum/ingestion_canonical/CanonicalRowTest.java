@@ -1,5 +1,6 @@
 package com.multi.vidulum.ingestion_canonical;
 
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.cashflow.api.Type;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -83,7 +84,7 @@ class CanonicalRowTest {
     }
 
     private static CanonicalRow fullyPopulatedRow() {
-        return new CanonicalRow("FBC0750C18A28987", "ŻABKA POLSKA 4521", "ŻABKA, WARSZAWA, UL. X",
+        return new CanonicalRow(BankTransactionId.of("FBC0750C18A28987"), "ŻABKA POLSKA 4521", "ŻABKA, WARSZAWA, UL. X",
                 "Zakupy kartą", new BigDecimal("21.99"), "PLN", Type.OUTFLOW,
                 LocalDate.parse("2026-01-01"), LocalDate.parse("2026-01-02"),
                 "PL11SOURCE", "PL22TARGET", "ŻABKA", 0.92, PaymentMethod.CARD,

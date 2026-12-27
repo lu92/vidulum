@@ -180,7 +180,7 @@ public class ValidateRowsService {
      * idempotent too, or a redelivered instruction doubles the statement in the row store.
      */
     private static String rowIdOf(ValidateRows instruction, CanonicalRow row) {
-        return instruction.sessionId() + ":" + row.bankTransactionId();
+        return instruction.sessionId() + ":" + row.bankTransactionId().value();
     }
 
     /** Line 1 is the header, so the first data row of the first chunk is line 2. */

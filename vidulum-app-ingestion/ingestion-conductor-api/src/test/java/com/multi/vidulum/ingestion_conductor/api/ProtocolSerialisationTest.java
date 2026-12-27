@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.ingestion_conductor.api.saga.SagaInstruction;
 import com.multi.vidulum.cashflow.api.Type;
 import com.multi.vidulum.common.BankAccountId;
@@ -187,7 +188,7 @@ class ProtocolSerialisationTest {
                                 .plus(subskrypcje, rozrywka, Type.OUTFLOW)),
                 new ImportRows("S1", "c7", 1, cashFlowId, 100, 50),
                 new MarkImported("S1", "c8", 1,
-                        List.of(new ImportedPair("r1", "FBC075", CashChangeId.of("CC1000000001")))),
+                        List.of(new ImportedPair("r1", BankTransactionId.of("FBC075"), CashChangeId.of("CC1000000001")))),
                 new ConfirmBalance("S1", "c9", 1, cashFlowId, LocalDate.parse("2025-12-31"),
                         Money.of(new BigDecimal("76047.25"), "PLN"), BalanceSource.FROM_STATEMENT, false),
                 new CompensateImport("S1", "c10", 1, cashFlowId,
@@ -198,7 +199,7 @@ class ProtocolSerialisationTest {
     }
 
     private static CanonicalRow sampleRow() {
-        return new CanonicalRow("FBC0750C18A28987", "ŻABKA POLSKA 4521", "ŻABKA, WARSZAWA",
+        return new CanonicalRow(BankTransactionId.of("FBC0750C18A28987"), "ŻABKA POLSKA 4521", "ŻABKA, WARSZAWA",
                 "Zakupy kartą", new BigDecimal("21.99"), "PLN", Type.OUTFLOW,
                 LocalDate.parse("2025-12-31"), LocalDate.parse("2025-12-31"),
                 "PL93187010452083105656550001", null, "ŻABKA", 0.92, PaymentMethod.CARD,

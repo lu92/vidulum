@@ -2,8 +2,8 @@ package com.multi.vidulum.ingestion_staging.app.commands.validate_rows;
 
 import com.multi.vidulum.cashflow.api.forecast.MonthStatuses;
 import com.multi.vidulum.cashflow.api.view.ImportWindow;
-import com.multi.vidulum.cashflow.api.view.ImportedTransaction;
 import com.multi.vidulum.cashflow.api.view.ImportedTransactions;
+import com.multi.vidulum.common.CashChangeId;
 import com.multi.vidulum.common.error.BusinessException;
 import com.multi.vidulum.ingestion_canonical.CanonicalRow;
 import com.multi.vidulum.ingestion_canonical.GroupKey;
@@ -71,11 +71,10 @@ public final class RowValidator {
         //    the id carried is the EXISTING cash change, so the owner can click it and see for
         //    themselves. The module being replaced records the incoming id here, which tells nobody
         //    anything.
-        Optional<ImportedTransaction> existing =
-                alreadyImported.find(row.bankTransactionId());
+        Optional<CashChangeId> existing = alreadyImported.find(row.bankTransactionId());
         if (existing.isPresent()) {
             return new Verdict(ValidationStatus.DUPLICATE, List.of("already imported"),
-                    existing.get().cashChangeId().id(), selfTransfer, groupKey);
+                    existing.get().id(), selfTransfer, groupKey);
         }
 
         // 2. Cashflow's own rule, in cashflow's own words - one copy, evaluated locally against the

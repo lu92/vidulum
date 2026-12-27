@@ -6,7 +6,6 @@ import com.multi.vidulum.cashflow.api.error.CashFlowNotFoundException;
 import com.multi.vidulum.cashflow.api.error.CategoryAlreadyExistsException;
 import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
 import com.multi.vidulum.cashflow.api.view.CategoryNodeView;
-import com.multi.vidulum.cashflow.api.view.ImportedTransaction;
 import com.multi.vidulum.cashflow.api.view.ImportedTransactions;
 import com.multi.vidulum.cashflow.domain.CashFlow;
 import com.multi.vidulum.cashflow.api.DeletedExpectedCashChanges;
@@ -14,6 +13,7 @@ import com.multi.vidulum.cashflow.api.CashChangeCountsByStatus;
 import com.multi.vidulum.cashflow.api.ExpectedCashChange;
 import com.multi.vidulum.cashflow.api.HistoricalCashChange;
 import com.multi.vidulum.cashflow.api.RollbackResult;
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.common.CashChangeId;
 import com.multi.vidulum.common.CashFlowId;
 import com.multi.vidulum.common.CategoryName;
@@ -255,7 +255,8 @@ class HttpCashFlowModuleApi implements CashFlowModuleApi {
                             change.dueDate(),
                             change.paidDate(),
                             change.selfTransfer(),
-                            change.bankTransactionId()))
+                            change.bankTransactionId() == null ? null
+                                    : change.bankTransactionId().value()))
                     .retrieve()
                     .body(String.class);
 
@@ -303,9 +304,9 @@ class HttpCashFlowModuleApi implements CashFlowModuleApi {
 
     @Override
     public ImportedTransactions alreadyImported(CashFlowId cashFlowId) {
-        // Reads the same payload skeletonOf uses, which already carries every field this needs. In
-        // a split deployment it would deserve a narrower endpoint - that response holds every
-        // transaction - but inventing one here would be guessing at a shape nobody asked for.
+        // Reads the same payload skeletonOf uses, which this call shares - so narrowing the question
+        // would not remove a request or a byte from the wire (see X10's rejected alternatives). It
+        // would deserve its own endpoint in a split deployment, and then narrowing would start to pay.
         return new ImportedTransactions(fetch(cashFlowId)
                 .orElseThrow(() -> new CashFlowNotFoundException(cashFlowId))
                 .cashChanges()
@@ -313,22 +314,9 @@ class HttpCashFlowModuleApi implements CashFlowModuleApi {
                 .stream()
                 .filter(cashChange -> cashChange.bankTransactionId() != null)
                 .collect(Collectors.toMap(
-                        CashChangeResponse::bankTransactionId,
-                        HttpCashFlowModuleApi::importedFrom,
+                        cashChange -> BankTransactionId.of(cashChange.bankTransactionId()),
+                        cashChange -> CashChangeId.of(cashChange.cashChangeId()),
                         (first, second) -> first)));
-    }
-
-    /**
-     * {@code endDate} is the paid date: that is the field the aggregate stores it in, so that is
-     * what the endpoint reports. Reading {@code paidDate} here would silently produce nulls.
-     */
-    private static ImportedTransaction importedFrom(CashChangeResponse cashChange) {
-        return new ImportedTransaction(
-                cashChange.bankTransactionId(),
-                CashChangeId.of(cashChange.cashChangeId()),
-                cashChange.endDate(),
-                cashChange.money(),
-                new CategoryName(cashChange.categoryName()));
     }
 
     /**

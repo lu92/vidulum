@@ -1933,19 +1933,38 @@ Macierz z 2026-12-27 (`bank-data-ingestion` znika w X4):
 | bank-data-adapter | exists |
 
 **Definicja ukończenia:**
-- **jedna nazwa dla jednej rzeczy:** `sourceId` → `bankTransactionId`. Ta nazwa występuje w DWÓCH typach
+- ✅ **ZROBIONE 2026-12-27 — jedna nazwa dla jednej rzeczy:** `sourceId` → `bankTransactionId`. Ta nazwa występuje w DWÓCH typach
   (`ImportedTransaction`, `ImportedTransactions.bySourceId`) i nigdzie indziej w repo, a ten SAM kontrakt
   po stronie zapisu mówi `bankTransactionId` (`HistoricalCashChange`). Uogólnienie „id systemu
   źródłowego" było sensowne, ale zastosowane w jednym miejscu z dwunastu jest synonimem, nie
   uogólnieniem. Ujednolicać na `bankTransactionId`, bo to słowo jest już kontraktem **tekstowym** w
   kolumnie kanonicznego CSV i w payloadzie na topicu — tych dwóch nie zmienia się tanio
+- ✅ **ZROBIONE 2026-12-27 — i nie tylko nazwa, lecz typ:** powstał
+  `common.BankTransactionId` w shared-kernelu, obok `CashChangeId`. **Nie waliduje formatu**, w
+  przeciwieństwie do `CashChangeId`, który jest nasz i może wymagać `CC` + 10 cyfr: Pekao publikuje
+  `C992600910921166`, Nest nie publikuje nic i intake hashuje wiersz do `FBC0750C18A28987`, a wzorzec
+  odrzuciłby prawdziwy wyciąg. Nie waliduje też przy odczycie ze storage'u — to lekcja z
+  `user_financial_profile`, gdzie pożyczony typ IBAN-u walidował przy każdym odczycie i jeden zapisany
+  numer uczynił cały profil nieczytelnym. Nosi `@JsonValue`/`@JsonCreator`, bo przechodzi przez Kafkę,
+  siedzi w Mongo i jest kluczem indeksu (lekcja `GroupKey`)
+- **granica typu:** domena, kontrakty i zdarzenia trzymają typ; encja Mongo, DTO REST i kolumna CSV
+  zostają tekstem, z konwersją na krawędzi — precedens `Compensations`, które trzyma stringi, „bo
+  dokument Mongo nie może zależeć od cudzego typu wartości". Jeden wyjątek wymuszony kształtem:
+  `IngestionRowEntity.original` to cały `CanonicalRow`, więc pole **jest** poddokumentem i ścieżka
+  indeksu zmieniła się na `original.bankTransactionId.value` — indeks na starej ścieżce istniałby i nie
+  pasowałby do niczego, czyli dokładnie ta awaria, o którą chodziło w F1
 - **usunąć `exists`:** zbędne wobec `skeletonOf`, które rzuca `CashFlowNotFoundException` dla
   nieistniejącego cash flow. Conductor już go nie woła; po X4 zostaje jeden konsument
   (`bank-data-adapter`)
-- **odciążyć parę:** `sourceId` jest JEDNOCZEŚNIE kluczem mapy i polem wartości —
+- ✅ **ZROBIONE 2026-12-27 — odciążyć parę:** `sourceId` jest JEDNOCZEŚNIE kluczem mapy i polem wartości —
   `bySourceId.get("TXN1").sourceId()` musi zwrócić `"TXN1"`, ale nic tego nie pilnuje. Typ
   `ImportedTransactions` zostaje (niesie indeks, dzięki czemu `contains` ma sens), ale wartością może
-  być samo `CashChangeId`
+  być samo `CashChangeId`. **Wykonane:** `ImportedTransaction` skasowane, mapa to
+  `Map<String, CashChangeId> byBankTransactionId`, `all()` usunięte (woływały go tylko testy). Pełny
+  reaktor zielony: 39 modułów, 2223 testy, 9:44
+
+**Te dwa punkty nie wymagały X4** i zostały zrobione osobno; ②, ④ i ⑥ nadal czekają, bo `exists` ma
+żywego konsumenta w v1, a podział po klastrach objąłby metody, które X4 kasuje.
 - **podzielić po klastrach:** `skeletonOf` / import (`createCategory`, `importHistorical`,
   `alreadyImported`, `rollbackImport`) / zmiany oczekiwane (`appendExpected`, `deleteExpected`,
   `countCashChangesByStatus`). **Interfejsy w jednym artefakcie, nie trzy nowe moduły** — precedens jest
@@ -3230,6 +3249,62 @@ padł przy pełnym przebiegu modułu. Dodane `Awaitility` na projekcję — to s
 **Przy okazji odnotowane:** `counters.resolved()` znaczy **grupy** po RESOLVE i **wiersze** po
 APPLY_RESOLUTION — dwa znaczenia w jednym polu, pisane przez dwa ramiona `absorb()`. Asercja w teście
 mówi, czym to pole jest na końcu importu, a sama dwuznaczność należy do **M12**.
+
+### 2026-12-27 — jedna nazwa i para zamiast rekordu (X10 w połowie)
+
+Pełny reaktor zielony: **39 modułów, 2223 testy, 9:44**. Z sześciu punktów X10 zrobione **dwa — te,
+które nie potrzebowały X4**. Zadanie zostaje `open`.
+
+**① Jedna nazwa — i typ.** `sourceId` żył w dwóch typach i nigdzie indziej w repo, a ten **sam**
+kontrakt po stronie zapisu mówi `bankTransactionId` (`HistoricalCashChange`) — zapisywało się jedną
+nazwą, odczytywało drugą. Ujednolicone na `bankTransactionId`, bo to słowo jest już kontraktem
+tekstowym w kolumnie kanonicznego CSV i w payloadzie na topicu.
+
+Przy okazji **przestało być `String`-iem**: powstał `common.BankTransactionId`, bo ta wartość jechała
+gołym stringiem przez jedenaście klas, dwa transporty i kolumnę CSV, **obok `CashChangeId`, z którym
+jest rutynowo parowana** — i nic poza nazwą parametru nie broniło przed zamianą ich miejscami.
+`find(bankTransactionId)` zwracające `CashChangeId` jest całym kontraktem `ImportedTransactions`; przy
+obu stronach typowanych pomylenie kolejności przestaje się kompilować.
+
+Granica przebiega tak, jak w `Compensations`: **domena i kontrakty trzymają typ, magazyn i DTO
+zostają tekstem**. Jeden wyjątek wymuszony kształtem — `IngestionRowEntity.original` to cały
+`CanonicalRow`, więc pole jest poddokumentem i ścieżka indeksu musiała pójść na
+`original.bankTransactionId.value`.
+
+**Trzy potknięcia warte zapisania.** `mvn install -q` nie skompilował nowej klasy, bo build był
+inkrementalny — objawiło się jako „cannot find symbol" na imporcie przy pozornie udanym install. Masowa
+podmiana regexem w testach zepsuła konkatenacje (`of("TXN") + index`) i zjadła nawias zamykający w pięciu
+miejscach. A testy integracyjne rzuciły `NoSuchMethodError`, bo `vidulum-cashflow` był **skompilowany, ale
+nie zainstalowany** — moduł zależny brał stary jar z lokalnego repozytorium, dokładnie jak ostrzega
+CLAUDE.md.
+
+**③ Para zamiast rekordu.** `ImportedTransaction` skasowany; mapa to teraz
+`Map<String, CashChangeId> byBankTransactionId`. Zniknęły: trzy nieczytane pola, **zdublowany klucz**
+(`sourceId` był kluczem mapy **i** polem wartości, przy czym nic nie pilnowało, by się zgadzały), dwa
+`importedFrom` w produkcji i wymyślanie czterech wartości w każdej atrapie. `all()` też — woływały go
+wyłącznie testy.
+
+**Czego to kosztowało i co z tym zrobiłem.** Pola `paidDate`, `money` i `categoryName` miały
+**udokumentowaną intencję** — ekran listy duplikatów, na którym człowiek może zweryfikować twierdzenie
+„12 z 402 wierszy to duplikaty". Sprawdziłem: konsument nie istnieje, a jedyne zadanie, które planuje
+raport duplikatów (**W5**), prosi o „id kolidującego cash change", nie o szczegóły. Więc pola poszły
+zgodnie z regułą domu: kontrakt pisze się, gdy istnieje konsument.
+
+**Ale jedna asercja nie była ozdobą.** `money().getAmount()` w teście HTTP było **jedynym miejscem w
+całym repozytorium**, które sprawdzało, że skala `Money` przeżywa round-trip przez JSON — czyli
+dokładnie ten defekt, który CLAUDE.md opisuje (`1234.50` wracające jako `1234.5`, równe pod
+`compareTo`, nierówne pod `equals`). Zwężenie kontraktu skasowałoby ją po cichu.
+
+Zamiast tego **przeniesiona**: nowy test w tej samej klasie czyta `GET /cash-flow/cf={id}` i asertuje
+`99.90` na `cashChanges[].money`. Pieniądze nadal tamtędy przechodzą — to jest endpoint, z którego
+czyta przeglądarka i z którego korzysta sam transport HTTP — więc własność została tam, gdzie ma sens,
+zamiast zniknąć razem z polem.
+
+**Czego nie zrobiono i dlaczego:** `exists` ma jeszcze konsumenta w v1 (`bank-data-ingestion`), a
+podział po klastrach objąłby `exists` i `rollbackImport`, których główny konsument znika w **X4**.
+Przepisanie `BootstrapWiresEveryModuleTest` na asercję per interfejs wynika z podziału, więc czeka
+razem z nim. `CashFlowApiDouble` nadal stoi — jego siedem odmów znika dopiero przy podziale, co jest
+treścią **T13**.
 
 ## Graf zależności
 

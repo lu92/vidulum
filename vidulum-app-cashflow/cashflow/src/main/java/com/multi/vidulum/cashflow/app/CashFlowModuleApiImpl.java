@@ -5,7 +5,6 @@ import com.multi.vidulum.cashflow.api.Type;
 import com.multi.vidulum.cashflow.api.error.CashFlowNotFoundException;
 import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
 import com.multi.vidulum.cashflow.api.view.CategoryNodeView;
-import com.multi.vidulum.cashflow.api.view.ImportedTransaction;
 import com.multi.vidulum.cashflow.api.view.ImportedTransactions;
 import com.multi.vidulum.cashflow.api.HistoricalCashChange;
 import com.multi.vidulum.cashflow.api.RollbackResult;
@@ -206,25 +205,12 @@ class CashFlowModuleApiImpl implements CashFlowModuleApi {
                 .filter(cashChange -> cashChange.bankTransactionId() != null)
                 .collect(Collectors.toMap(
                         CashChangeSnapshot::bankTransactionId,
-                        CashFlowModuleApiImpl::importedFrom,
+                        CashChangeSnapshot::cashChangeId,
                         // A unique index cannot enforce this - cash changes are an embedded array -
-                        // so two entries for one source id are possible if something wrote around
-                        // CashFlow.findImported. Keeping the first is arbitrary; failing here would
-                        // turn a reporting call into an outage, so it keeps one and says nothing.
+                        // so two entries for one bank transaction id are possible if something wrote
+                        // around CashFlow.findImported. Keeping the first is arbitrary; failing here
+                        // would turn a reporting call into an outage, so it keeps one and says nothing.
                         (first, second) -> first)));
-    }
-
-    /**
-     * The paid date comes out of {@code endDate}, because that is where the aggregate puts it -
-     * {@code CashChangeSnapshot} has no {@code paidDate} field of its own.
-     */
-    private static ImportedTransaction importedFrom(CashChangeSnapshot cashChange) {
-        return new ImportedTransaction(
-                cashChange.bankTransactionId(),
-                cashChange.cashChangeId(),
-                cashChange.endDate(),
-                cashChange.money(),
-                cashChange.categoryName());
     }
 
     /**

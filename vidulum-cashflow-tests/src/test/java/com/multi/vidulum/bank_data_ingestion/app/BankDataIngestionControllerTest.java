@@ -1,4 +1,5 @@
 package com.multi.vidulum.bank_data_ingestion.app;
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.bank_data_ingestion.importing.ImportRestController;
 import com.multi.vidulum.bank_data_ingestion.mappings.MappingsRestController;
 import com.multi.vidulum.bank_data_ingestion.staging.StagingRestController;
@@ -535,7 +536,7 @@ public class BankDataIngestionControllerTest {
                 ZonedDateTime.of(2021, 8, 15, 10, 0, 0, 0, ZoneOffset.UTC),
                 ZonedDateTime.of(2021, 8, 15, 10, 0, 0, 0, ZoneOffset.UTC),
                 false,
-                "txn-001"));
+                BankTransactionId.of("txn-001")));
 
         // when: the same statement is staged again, with one new row alongside it
         StagingDto.StageTransactionsResponse response = stagingRestController.stageTransactions(

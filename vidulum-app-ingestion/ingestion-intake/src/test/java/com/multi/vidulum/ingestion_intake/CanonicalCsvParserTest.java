@@ -83,7 +83,7 @@ class CanonicalCsvParserTest {
 
             assertThat(result.errors()).isEmpty();
             assertThat(result.rows()).singleElement()
-                    .extracting(CanonicalRow::bankTransactionId).isEqualTo("A");
+                    .extracting(row -> row.bankTransactionId().value()).isEqualTo("A");
         }
 
         @Test
@@ -218,8 +218,8 @@ class CanonicalCsvParserTest {
         void shouldMintDeterministicIdWhenMissing() {
             String csv = HEADER + "\n" + row("") + "\n";
 
-            String first = parser.parse(utf8(csv)).rows().getFirst().bankTransactionId();
-            String second = parser.parse(utf8(csv)).rows().getFirst().bankTransactionId();
+            String first = parser.parse(utf8(csv)).rows().getFirst().bankTransactionId().value();
+            String second = parser.parse(utf8(csv)).rows().getFirst().bankTransactionId().value();
 
             assertThat(first).isNotBlank().hasSize(16).isEqualTo(second);
         }
@@ -240,7 +240,7 @@ class CanonicalCsvParserTest {
             ParseResult result = parser.parse(utf8(HEADER + "\n" + row("2023011301") + "\n"));
 
             assertThat(result.rows()).singleElement()
-                    .extracting(CanonicalRow::bankTransactionId).isEqualTo("2023011301");
+                    .extracting(row -> row.bankTransactionId().value()).isEqualTo("2023011301");
         }
 
         /** Deduplication is staging's business; the parser must not quietly drop the second one. */
@@ -250,7 +250,7 @@ class CanonicalCsvParserTest {
                     utf8(HEADER + "\n" + row("SAME") + "\n" + row("SAME") + "\n"));
 
             assertThat(result.rows()).hasSize(2)
-                    .allMatch(r -> "SAME".equals(r.bankTransactionId()));
+                    .allMatch(r -> "SAME".equals(r.bankTransactionId().value()));
         }
 
         /**

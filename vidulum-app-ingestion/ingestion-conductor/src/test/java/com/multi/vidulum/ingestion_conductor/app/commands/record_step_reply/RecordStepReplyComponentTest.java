@@ -1,5 +1,6 @@
 package com.multi.vidulum.ingestion_conductor.app.commands.record_step_reply;
 
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.cashflow.api.Type;
 import com.multi.vidulum.common.CashChangeId;
 import com.multi.vidulum.common.CashFlowId;
@@ -207,7 +208,7 @@ class RecordStepReplyComponentTest {
         handler.handle(new RecordStepReplyCommand(succeeded(IngestionStep.IMPORT,
                 stepId(session, IngestionStep.IMPORT, 1, 1),
                 instructionId(session, IngestionStep.IMPORT, 1),
-                new RowsImported(List.of(new ImportedPair("r1", "TXN1", CashChangeId.of("CC1000000001"))),
+                new RowsImported(List.of(new ImportedPair("r1", BankTransactionId.of("TXN1"), CashChangeId.of("CC1000000001"))),
                         List.of()),
                 SESSION)));
 

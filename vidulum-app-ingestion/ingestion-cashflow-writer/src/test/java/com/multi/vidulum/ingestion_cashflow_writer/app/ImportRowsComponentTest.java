@@ -1,5 +1,6 @@
 package com.multi.vidulum.ingestion_cashflow_writer.app;
 
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
 import com.multi.vidulum.cashflow.api.HistoricalCashChange;
 import com.multi.vidulum.cashflow.api.Type;
@@ -133,7 +134,7 @@ class ImportRowsComponentTest {
 
         assertThat(cashFlowApi.imported).singleElement()
                 .satisfies(change -> assertThat(change.bankTransactionId())
-                        .isEqualTo("FBC0750C18A28987"));
+                        .isEqualTo(BankTransactionId.of("FBC0750C18A28987")));
     }
 
     @Test
@@ -168,7 +169,7 @@ class ImportRowsComponentTest {
     @Test
     void shouldContinueAfterSingleRowFailure() {
         rows.give(381);
-        cashFlowApi.breakOnBankTransactionId = "TXN100";
+        cashFlowApi.breakOnBankTransactionId = BankTransactionId.of("TXN100");
 
         StepReply reply = service.importRows(instruction(100, 50));
 
@@ -185,7 +186,7 @@ class ImportRowsComponentTest {
     @Test
     void shouldReplyPartialWhenAnyRowFailed() {
         rows.give(10);
-        cashFlowApi.breakOnBankTransactionId = "TXN3";
+        cashFlowApi.breakOnBankTransactionId = BankTransactionId.of("TXN3");
 
         assertThat(service.importRows(instruction(100, 50)).status()).isEqualTo(StepStatus.PARTIAL);
     }
@@ -273,7 +274,7 @@ class ImportRowsComponentTest {
     }
 
     private static Row row(String rowId, String bankTransactionId, BigDecimal amount, String date) {
-        CanonicalRow original = new CanonicalRow(bankTransactionId, "Zakup", "opis", "Zakupy kartą",
+        CanonicalRow original = new CanonicalRow(BankTransactionId.of(bankTransactionId), "Zakup", "opis", "Zakupy kartą",
                 amount, "PLN", Type.OUTFLOW, LocalDate.parse(date), null, null, null, "ŻABKA", 0.92,
                 PaymentMethod.CARD, TransactionClassification.MERCHANT, null, null);
         return new Row(new StagedRowView(rowId, 2, original, ValidationStatus.VALID, List.of(), null,
@@ -332,8 +333,8 @@ class ImportRowsComponentTest {
     private static final class RecordingCashFlowApi implements CashFlowModuleApi {
 
         private final List<HistoricalCashChange> imported = new ArrayList<>();
-        private final Map<String, CashChangeId> issued = new LinkedHashMap<>();
-        private String breakOnBankTransactionId;
+        private final Map<BankTransactionId, CashChangeId> issued = new LinkedHashMap<>();
+        private BankTransactionId breakOnBankTransactionId;
         private boolean refuseEverything;
 
         @Override

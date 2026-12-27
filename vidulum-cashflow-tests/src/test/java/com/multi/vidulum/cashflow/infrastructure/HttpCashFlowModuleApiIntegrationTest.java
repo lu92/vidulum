@@ -1,5 +1,6 @@
 package com.multi.vidulum.cashflow.infrastructure;
 
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.cashflow.CashFlowIntegrationTest;
 import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
 import com.multi.vidulum.cashflow.api.HistoricalCashChange;
@@ -332,7 +333,7 @@ class HttpCashFlowModuleApiIntegrationTest extends CashFlowIntegrationTest {
 
         CashChangeId cashChangeId = httpApi.importHistorical(cashFlowId, new HistoricalCashChange(
                 new CategoryName("Groceries"), "Tesco", "weekly shop",
-                exact, Type.OUTFLOW, paidAt, paidAt, false, "NEST-2021-11-14-001"));
+                exact, Type.OUTFLOW, paidAt, paidAt, false, BankTransactionId.of("NEST-2021-11-14-001")));
 
         assertThat(cashChangeId).isNotNull();
         assertThat(cashChangeId.id()).startsWith("CC");
@@ -374,7 +375,7 @@ class HttpCashFlowModuleApiIntegrationTest extends CashFlowIntegrationTest {
                 ZonedDateTime.parse("2021-11-14T13:45:30Z[UTC]"),
                 ZonedDateTime.parse("2021-11-14T13:45:30Z[UTC]"),
                 false,
-                "NEST-2021-11-14-DUPLICATE");
+                BankTransactionId.of("NEST-2021-11-14-DUPLICATE"));
 
         CashChangeId first = httpApi.importHistorical(cashFlowId, sameRowTwice);
         CashChangeId second = httpApi.importHistorical(cashFlowId, sameRowTwice);
@@ -392,7 +393,8 @@ class HttpCashFlowModuleApiIntegrationTest extends CashFlowIntegrationTest {
                 .as("one transaction in the cash flow, not two - this is what re-uploading the "
                         + "same statement used to do 402 times over")
                 .hasSize(1);
-        assertThat(stored.get(first).bankTransactionId()).isEqualTo("NEST-2021-11-14-DUPLICATE");
+        assertThat(stored.get(first).bankTransactionId())
+                .isEqualTo(BankTransactionId.of("NEST-2021-11-14-DUPLICATE"));
     }
 
     @Test
@@ -408,11 +410,11 @@ class HttpCashFlowModuleApiIntegrationTest extends CashFlowIntegrationTest {
         CashChangeId morning = httpApi.importHistorical(cashFlowId, new HistoricalCashChange(
                 new CategoryName("Groceries"), "Tesco", "weekly shop",
                 Money.of(new BigDecimal("99.99"), "GBP"), Type.OUTFLOW, sameDay, sameDay, false,
-                "NEST-VISIT-1"));
+                BankTransactionId.of("NEST-VISIT-1")));
         CashChangeId afternoon = httpApi.importHistorical(cashFlowId, new HistoricalCashChange(
                 new CategoryName("Groceries"), "Tesco", "weekly shop",
                 Money.of(new BigDecimal("99.99"), "GBP"), Type.OUTFLOW, sameDay, sameDay, false,
-                "NEST-VISIT-2"));
+                BankTransactionId.of("NEST-VISIT-2")));
 
         assertThat(afternoon).isNotEqualTo(morning);
         assertThat(domainCashFlowRepository.findById(cashFlowId).orElseThrow()
@@ -463,7 +465,7 @@ class HttpCashFlowModuleApiIntegrationTest extends CashFlowIntegrationTest {
         // And the write refuses it too, because a contract does not trust the caller to have asked.
         assertThatThrownBy(() -> httpApi.importHistorical(cashFlowId, new HistoricalCashChange(
                 new CategoryName("Groceries"), "Tesco", "too recent",
-                Money.of(10.0, "GBP"), Type.OUTFLOW, notHistorical, notHistorical, false, "NEST-X")))
+                Money.of(10.0, "GBP"), Type.OUTFLOW, notHistorical, notHistorical, false, BankTransactionId.of("NEST-X"))))
                 .isInstanceOf(HttpClientErrorException.BadRequest.class);
     }
 
@@ -479,7 +481,7 @@ class HttpCashFlowModuleApiIntegrationTest extends CashFlowIntegrationTest {
         for (int i = 1; i <= 3; i++) {
             httpApi.importHistorical(cashFlowId, new HistoricalCashChange(
                     new CategoryName("Groceries"), "Tesco " + i, "weekly shop",
-                    Money.of(50.0, "GBP"), Type.OUTFLOW, paidAt, paidAt, false, "NEST-ROLLBACK-" + i));
+                    Money.of(50.0, "GBP"), Type.OUTFLOW, paidAt, paidAt, false, BankTransactionId.of("NEST-ROLLBACK-" + i)));
         }
         assertThat(cashChangesOf(cashFlowId)).hasSize(3);
 
@@ -512,7 +514,7 @@ class HttpCashFlowModuleApiIntegrationTest extends CashFlowIntegrationTest {
         ZonedDateTime paidAt = ZonedDateTime.parse("2021-11-14T13:45:30Z[UTC]");
         httpApi.importHistorical(cashFlowId, new HistoricalCashChange(
                 new CategoryName("Groceries"), "Tesco", "weekly shop",
-                Money.of(50.0, "GBP"), Type.OUTFLOW, paidAt, paidAt, false, "NEST-KEEP-CATS"));
+                Money.of(50.0, "GBP"), Type.OUTFLOW, paidAt, paidAt, false, BankTransactionId.of("NEST-KEEP-CATS")));
 
         RollbackResult result = httpApi.rollbackImport(cashFlowId, false);
 
@@ -547,10 +549,10 @@ class HttpCashFlowModuleApiIntegrationTest extends CashFlowIntegrationTest {
         CashChangeId tesco = httpApi.importHistorical(cashFlowId, new HistoricalCashChange(
                 new CategoryName("Groceries"), "Tesco", "shop",
                 Money.of(new BigDecimal("99.99"), "GBP"), Type.OUTFLOW, paidAt, paidAt, false,
-                "NEST-A"));
+                BankTransactionId.of("NEST-A")));
         httpApi.importHistorical(cashFlowId, new HistoricalCashChange(
                 new CategoryName("Groceries"), "Lidl", "shop",
-                Money.of(20.0, "GBP"), Type.OUTFLOW, paidAt, paidAt, false, "NEST-B"));
+                Money.of(20.0, "GBP"), Type.OUTFLOW, paidAt, paidAt, false, BankTransactionId.of("NEST-B")));
         // And one with no source id - a transaction nobody imported.
         httpApi.importHistorical(cashFlowId, new HistoricalCashChange(
                 new CategoryName("Groceries"), "cash", "no receipt",
@@ -561,26 +563,46 @@ class HttpCashFlowModuleApiIntegrationTest extends CashFlowIntegrationTest {
         assertThat(imported.count())
                 .as("the two that came from a bank; the hand-entered one is absent, not present as null")
                 .isEqualTo(2);
-        assertThat(imported.contains("NEST-A")).isTrue();
-        assertThat(imported.contains("NEST-C")).isFalse();
+        assertThat(imported.contains(BankTransactionId.of("NEST-A"))).isTrue();
+        assertThat(imported.contains(BankTransactionId.of("NEST-C"))).isFalse();
         assertThat(imported.contains(null)).as("asking about nothing is not a match").isFalse();
 
-        assertThat(imported.find("NEST-A"))
-                .get()
-                .satisfies(entry -> {
-                    assertThat(entry.cashChangeId())
-                            .as("what it became here - the thing a Set<String> could never say, "
-                                    + "which is why DuplicateInfoJson.duplicateOf held the id of "
-                                    + "the row being examined instead")
-                            .isEqualTo(tesco);
-                    assertThat(entry.money().getAmount())
-                            .as("exact, scale included, after a real JSON round trip")
-                            .isEqualTo(new BigDecimal("99.99"));
-                    assertThat(entry.paidDate().toInstant())
-                            .as("read out of endDate, where the aggregate stores the paid date")
-                            .isEqualTo(paidAt.toInstant());
-                    assertThat(entry.categoryName()).isEqualTo(new CategoryName("Groceries"));
-                });
+        assertThat(imported.find(BankTransactionId.of("NEST-A")))
+                .as("what it became here - the thing a Set<String> could never say, which is why "
+                        + "DuplicateInfoJson.duplicateOf held the id of the row being examined instead")
+                .contains(tesco);
+    }
+
+    /**
+     * The amount keeps its scale across a real JSON round trip.
+     *
+     * <p><b>Moved here when {@code alreadyImported} stopped carrying money.</b> That method used to
+     * return {@code paidDate}, {@code money} and {@code categoryName} alongside the id, and this
+     * assertion rode along with them - so narrowing it to the pair would have deleted the only place in
+     * the repository where {@code Money}'s scale is checked through JSON.
+     *
+     * <p>The property is worth keeping where the money still crosses: {@code 99.99} must not come back
+     * as {@code 99.99000000001} or, the case this codebase actually hit, {@code 1234.50} as
+     * {@code 1234.5} - equal under {@code compareTo}, not under {@code equals}. The cash flow's own view
+     * is where a browser reads an amount, so that is where the guard now sits.
+     */
+    @Test
+    @DisplayName("an amount survives the HTTP view with its scale intact")
+    void shouldKeepTheAmountsScaleAcrossTheHttpView() {
+        String cashFlowId = actor.createCashFlowWithHistory(userId, uniqueName(),
+                YearMonth.of(2021, 11), Money.of(new BigDecimal("0.00"), "GBP"));
+        actor.createCategory(cashFlowId, "Groceries", Type.OUTFLOW);
+        ZonedDateTime paidAt = ZonedDateTime.parse("2021-11-14T13:45:30Z[UTC]");
+        actor.importHistoricalTransaction(cashFlowId, "Groceries", "Tesco", "shop",
+                Money.of(new BigDecimal("99.90"), "GBP"), Type.OUTFLOW, paidAt, paidAt);
+
+        com.multi.vidulum.cashflow.app.CashFlowDto.CashFlowSummaryJson view =
+                actor.getCashFlow(cashFlowId);
+
+        assertThat(view.getCashChanges().values())
+                .as("99.90 must not come back as 99.9 - equal under compareTo, not under equals")
+                .anySatisfy(change -> assertThat(change.getMoney().getAmount())
+                        .isEqualTo(new BigDecimal("99.90")));
     }
 
     @Test

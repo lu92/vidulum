@@ -1,5 +1,6 @@
 package com.multi.vidulum.ingestion_conductor.api.value;
 
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.common.CashChangeId;
 
 /**
@@ -8,5 +9,6 @@ import com.multi.vidulum.common.CashChangeId;
  * <p>The existing id is carried so the owner can click it and see for themselves - a real case on the
  * Pekao statement, where the bank reuses one reference number on both sides of an internal transfer.
  */
-public record DuplicateRow(String rowId, String bankTransactionId, CashChangeId existingCashChangeId) {
+public record DuplicateRow(String rowId, BankTransactionId bankTransactionId,
+                           CashChangeId existingCashChangeId) {
 }
