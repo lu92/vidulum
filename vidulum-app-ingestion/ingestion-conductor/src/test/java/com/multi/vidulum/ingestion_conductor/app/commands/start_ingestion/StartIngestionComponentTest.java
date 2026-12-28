@@ -53,15 +53,15 @@ class StartIngestionComponentTest {
 
     private InMemoryIngestionSessionRepository repository;
     private RecordingStepDispatcher dispatcher;
-    private StubCashFlowSkeletons cashFlowSkeletons;
+    private StubCashFlowSkeletons cashFlowSkeletonApi;
     private StartIngestionCommandHandler handler;
 
     @BeforeEach
     void setUp() {
         repository = new InMemoryIngestionSessionRepository();
         dispatcher = new RecordingStepDispatcher();
-        cashFlowSkeletons = new StubCashFlowSkeletons(CashFlowSkeletonView.LifecyclePhase.SETUP);
-        handler = new StartIngestionCommandHandler(cashFlowSkeletons, owner -> OwnedAccounts.of(OWNED_ACCOUNTS),
+        cashFlowSkeletonApi = new StubCashFlowSkeletons(CashFlowSkeletonView.LifecyclePhase.SETUP);
+        handler = new StartIngestionCommandHandler(cashFlowSkeletonApi, owner -> OwnedAccounts.of(OWNED_ACCOUNTS),
                 new CanonicalCsvParser(), repository, new IngestionSaga(), dispatcher, () -> MINTED,
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
@@ -104,7 +104,7 @@ class StartIngestionComponentTest {
 
     @Test
     void shouldAnswerNotFoundWhenCashFlowDoesNotExist() {
-        cashFlowSkeletons.exists = false;
+        cashFlowSkeletonApi.exists = false;
 
         assertThatThrownBy(() -> handler.handle(command(csv(3))))
                 .isInstanceOf(CashFlowNotFoundException.class);
@@ -117,8 +117,8 @@ class StartIngestionComponentTest {
 
     @Test
     void shouldRefuseWhenCashFlowIsClosed() {
-        cashFlowSkeletons = new StubCashFlowSkeletons(CashFlowSkeletonView.LifecyclePhase.CLOSED);
-        handler = new StartIngestionCommandHandler(cashFlowSkeletons, owner -> OwnedAccounts.of(OWNED_ACCOUNTS),
+        cashFlowSkeletonApi = new StubCashFlowSkeletons(CashFlowSkeletonView.LifecyclePhase.CLOSED);
+        handler = new StartIngestionCommandHandler(cashFlowSkeletonApi, owner -> OwnedAccounts.of(OWNED_ACCOUNTS),
                 new CanonicalCsvParser(), repository, new IngestionSaga(), dispatcher, () -> MINTED,
                 Clock.fixed(NOW, ZoneOffset.UTC));
 
@@ -174,8 +174,8 @@ class StartIngestionComponentTest {
      */
     @Test
     void shouldNotGuardConcurrencyOnceTheCashFlowIsOpen() {
-        cashFlowSkeletons = new StubCashFlowSkeletons(CashFlowSkeletonView.LifecyclePhase.OPEN);
-        handler = new StartIngestionCommandHandler(cashFlowSkeletons, owner -> OwnedAccounts.of(OWNED_ACCOUNTS),
+        cashFlowSkeletonApi = new StubCashFlowSkeletons(CashFlowSkeletonView.LifecyclePhase.OPEN);
+        handler = new StartIngestionCommandHandler(cashFlowSkeletonApi, owner -> OwnedAccounts.of(OWNED_ACCOUNTS),
                 new CanonicalCsvParser(), repository, new IngestionSaga(), dispatcher, () -> MINTED,
                 Clock.fixed(NOW, ZoneOffset.UTC));
         handler.handle(command(csv(3)));

@@ -1,6 +1,6 @@
 package com.multi.vidulum.recurring_rules.app;
 
-import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
+import com.multi.vidulum.cashflow.api.CashFlowExpectedChangesModuleApi;
 import com.multi.vidulum.cashflow.api.DeletedExpectedCashChanges;
 import com.multi.vidulum.cashflow.api.ExpectedCashChange;
 import com.multi.vidulum.cashflow.api.Type;
@@ -49,9 +49,9 @@ class RecurringRuleExecutorTest {
     private static final Clock FIXED_CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
 
     private final DomainRecurringRuleRepository rules = mock(DomainRecurringRuleRepository.class);
-    private final CashFlowModuleApi cashFlowApi = mock(CashFlowModuleApi.class);
+    private final CashFlowExpectedChangesModuleApi cashFlowExpectedChangesApi = mock(CashFlowExpectedChangesModuleApi.class);
     private final RecurringRuleExecutor executor =
-            new RecurringRuleExecutor(rules, cashFlowApi, FIXED_CLOCK);
+            new RecurringRuleExecutor(rules, cashFlowExpectedChangesApi, FIXED_CLOCK);
 
     /**
      * The claim the change was made for. Twelve occurrences, one call - and counting the calls is
@@ -64,7 +64,7 @@ class RecurringRuleExecutorTest {
 
         executor.generate(rule);
 
-        verify(cashFlowApi, times(1)).appendExpected(any(), anyString(), any());
+        verify(cashFlowExpectedChangesApi, times(1)).appendExpected(any(), anyString(), any());
         assertThat(appendedChanges()).hasSize(12);
     }
 
@@ -138,7 +138,7 @@ class RecurringRuleExecutorTest {
 
         executor.generate(rule);
 
-        verifyNoInteractions(cashFlowApi);
+        verifyNoInteractions(cashFlowExpectedChangesApi);
         verify(rules, never()).save(any());
     }
 
@@ -161,13 +161,13 @@ class RecurringRuleExecutorTest {
         idsReserved(12);
         RecurringRule rule = monthlyRule(Money.of(-1500, "PLN"), null);
         executor.generate(rule);
-        when(cashFlowApi.deleteExpected(any(), anyString(), any()))
+        when(cashFlowExpectedChangesApi.deleteExpected(any(), anyString(), any()))
                 .thenReturn(new DeletedExpectedCashChanges(12, 0));
 
         executor.clear(rule);
 
         ArgumentCaptor<List<CashChangeId>> withdrawn = ArgumentCaptor.forClass(List.class);
-        verify(cashFlowApi, times(1)).deleteExpected(any(), anyString(), withdrawn.capture());
+        verify(cashFlowExpectedChangesApi, times(1)).deleteExpected(any(), anyString(), withdrawn.capture());
         assertThat(withdrawn.getValue()).containsExactlyElementsOf(reservedIds(12));
         assertThat(rule.getGeneratedCashChangeIds())
                 .as("and the rule stops tracking them, so a second clear asks for nothing")
@@ -185,7 +185,7 @@ class RecurringRuleExecutorTest {
         idsReserved(3);
         RecurringRule rule = monthlyRule(Money.of(-1500, "PLN"), null);
         executor.generate(rule);
-        when(cashFlowApi.deleteExpected(any(), anyString(), any()))
+        when(cashFlowExpectedChangesApi.deleteExpected(any(), anyString(), any()))
                 .thenReturn(new DeletedExpectedCashChanges(2, 1));
 
         executor.clear(rule);
@@ -200,12 +200,12 @@ class RecurringRuleExecutorTest {
 
         executor.clear(rule);
 
-        verifyNoInteractions(cashFlowApi);
+        verifyNoInteractions(cashFlowExpectedChangesApi);
         verify(rules, never()).save(any());
     }
 
     private void idsReserved(int count) {
-        when(cashFlowApi.appendExpected(any(), anyString(), any())).thenReturn(reservedIds(count));
+        when(cashFlowExpectedChangesApi.appendExpected(any(), anyString(), any())).thenReturn(reservedIds(count));
     }
 
     private static List<CashChangeId> reservedIds(int count) {
@@ -217,7 +217,7 @@ class RecurringRuleExecutorTest {
     @SuppressWarnings("unchecked")
     private List<ExpectedCashChange> appendedChanges() {
         ArgumentCaptor<List<ExpectedCashChange>> captor = ArgumentCaptor.forClass(List.class);
-        verify(cashFlowApi).appendExpected(any(), anyString(), captor.capture());
+        verify(cashFlowExpectedChangesApi).appendExpected(any(), anyString(), captor.capture());
         return captor.getValue();
     }
 

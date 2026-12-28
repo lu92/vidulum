@@ -1,7 +1,7 @@
 package com.multi.vidulum.recurring_rules.app.queries;
 
 import com.multi.vidulum.cashflow.api.CashChangeCountsByStatus;
-import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
+import com.multi.vidulum.cashflow.api.CashFlowExpectedChangesModuleApi;
 import com.multi.vidulum.common.CashChangeId;
 import com.multi.vidulum.common.Money;
 import com.multi.vidulum.recurring_rules.app.dto.DeleteImpactPreviewResponse;
@@ -30,7 +30,7 @@ import java.util.List;
  * previewing <b>what {@code RecurringRuleExecutor} generated</b> - a window of its own would make
  * the two agree only by coincidence.
  *
- * <p>The counts come from {@code CashFlowModuleApi.countCashChangesByStatus}: cashflow owns the
+ * <p>The counts come from {@code CashFlowExpectedChangesModuleApi.countCashChangesByStatus}: cashflow owns the
  * state of a cash change, and a confirmed one is a fact about somebody's money that deleting a rule
  * does not touch. Hence {@code deletable == pending}, which is the number this screen exists to
  * show.
@@ -45,7 +45,7 @@ public class PreviewDeleteImpactQueryHandler
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("yyyy-MM");
 
     private final DomainRecurringRuleRepository ruleRepository;
-    private final CashFlowModuleApi cashFlowApi;
+    private final CashFlowExpectedChangesModuleApi cashFlowExpectedChangesApi;
     private final Clock clock;
 
     @Override
@@ -87,7 +87,7 @@ public class PreviewDeleteImpactQueryHandler
         List<CashChangeId> generatedIds = rule.getGeneratedCashChangeIds();
         return generatedIds.isEmpty()
                 ? new CashChangeCountsByStatus(0, 0, 0)
-                : cashFlowApi.countCashChangesByStatus(rule.getCashFlowId(), ruleId.id());
+                : cashFlowExpectedChangesApi.countCashChangesByStatus(rule.getCashFlowId(), ruleId.id());
     }
 
     /**

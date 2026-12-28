@@ -58,7 +58,7 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class StartIngestionCommandHandler implements CommandHandler<StartIngestionCommand, SessionId> {
 
-    private final CashFlowSkeletonModuleApi cashFlowSkeletons;
+    private final CashFlowSkeletonModuleApi cashFlowSkeletonApi;
     private final OwnedAccountsProvider ownedAccounts;
     private final CanonicalCsvParser parser;
     private final DomainIngestionSessionRepository repository;
@@ -75,7 +75,7 @@ public class StartIngestionCommandHandler implements CommandHandler<StartIngesti
         // CashFlowNotFoundException when there is no such cash flow, and both of its transports do.
         // Asking exists() first would be a second call - over HTTP, a second request - for data this
         // one already brings back.
-        CashFlowSkeletonView skeleton = cashFlowSkeletons.skeletonOf(command.cashFlowId());
+        CashFlowSkeletonView skeleton = cashFlowSkeletonApi.skeletonOf(command.cashFlowId());
         if (skeleton.isClosed()) {
             throw new CashFlowClosedForImportException(command.cashFlowId());
         }

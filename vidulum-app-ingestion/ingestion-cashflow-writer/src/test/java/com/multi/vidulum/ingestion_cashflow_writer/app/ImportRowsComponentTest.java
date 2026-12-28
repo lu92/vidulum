@@ -57,17 +57,17 @@ class ImportRowsComponentTest {
     private static final CashFlowId CASH_FLOW = CashFlowId.of("CF10000001");
     private static final SessionId SESSION = SessionId.of("ING-7f3a9c21");
 
-    private RecordingCashFlowImport cashFlowImport;
+    private RecordingCashFlowImport cashFlowImportApi;
     private StubRows rows;
     private RecordingReplies replies;
     private ImportRowsService service;
 
     @BeforeEach
     void setUp() {
-        cashFlowImport = new RecordingCashFlowImport();
+        cashFlowImportApi = new RecordingCashFlowImport();
         rows = new StubRows();
         replies = new RecordingReplies();
-        service = new ImportRowsService(cashFlowImport, rows, replies, Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new ImportRowsService(cashFlowImportApi, rows, replies, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -76,7 +76,7 @@ class ImportRowsComponentTest {
 
         StepReply reply = service.importRows(instruction(100, 50));
 
-        assertThat(cashFlowImport.imported).hasSize(381);
+        assertThat(cashFlowImportApi.imported).hasSize(381);
         assertThat(reply.status()).isEqualTo(StepStatus.SUCCEEDED);
         assertThat(reply.outcome()).isInstanceOfSatisfying(RowsImported.class, imported -> {
             assertThat(imported.pairs()).hasSize(381);
@@ -105,7 +105,7 @@ class ImportRowsComponentTest {
 
         service.importRows(instruction(100, 50));
 
-        assertThat(cashFlowImport.imported).singleElement().satisfies(change -> {
+        assertThat(cashFlowImportApi.imported).singleElement().satisfies(change -> {
             assertThat(change.money().getAmount()).isEqualTo(new BigDecimal("1234.50"));
             assertThat(change.money().getCurrency()).isEqualTo("PLN");
         });
@@ -118,7 +118,7 @@ class ImportRowsComponentTest {
 
         service.importRows(instruction(100, 50));
 
-        assertThat(cashFlowImport.imported).singleElement().satisfies(change -> {
+        assertThat(cashFlowImportApi.imported).singleElement().satisfies(change -> {
             assertThat(change.dueDate()).isEqualTo(change.paidDate());
             assertThat(change.paidDate()).isEqualTo(
                     ZonedDateTime.parse("2023-01-13T00:00:00Z"));
@@ -132,7 +132,7 @@ class ImportRowsComponentTest {
 
         service.importRows(instruction(100, 50));
 
-        assertThat(cashFlowImport.imported).singleElement()
+        assertThat(cashFlowImportApi.imported).singleElement()
                 .satisfies(change -> assertThat(change.bankTransactionId())
                         .isEqualTo(BankTransactionId.of("FBC0750C18A28987")));
     }
@@ -143,7 +143,7 @@ class ImportRowsComponentTest {
 
         service.importRows(instruction(100, 50));
 
-        assertThat(cashFlowImport.imported).singleElement().satisfies(change -> {
+        assertThat(cashFlowImportApi.imported).singleElement().satisfies(change -> {
             assertThat(change.selfTransfer()).isTrue();
             assertThat(change.categoryName()).isEqualTo(new CategoryName("Przelewy własne"));
         });
@@ -169,11 +169,11 @@ class ImportRowsComponentTest {
     @Test
     void shouldContinueAfterSingleRowFailure() {
         rows.give(381);
-        cashFlowImport.breakOnBankTransactionId = BankTransactionId.of("TXN100");
+        cashFlowImportApi.breakOnBankTransactionId = BankTransactionId.of("TXN100");
 
         StepReply reply = service.importRows(instruction(100, 50));
 
-        assertThat(cashFlowImport.imported).hasSize(380);
+        assertThat(cashFlowImportApi.imported).hasSize(380);
         assertThat(reply.outcome()).isInstanceOfSatisfying(RowsImported.class, imported -> {
             assertThat(imported.failed()).singleElement().satisfies(failed -> {
                 assertThat(failed.rowId()).isEqualTo("r100");
@@ -186,7 +186,7 @@ class ImportRowsComponentTest {
     @Test
     void shouldReplyPartialWhenAnyRowFailed() {
         rows.give(10);
-        cashFlowImport.breakOnBankTransactionId = BankTransactionId.of("TXN3");
+        cashFlowImportApi.breakOnBankTransactionId = BankTransactionId.of("TXN3");
 
         assertThat(service.importRows(instruction(100, 50)).status()).isEqualTo(StepStatus.PARTIAL);
     }
@@ -195,13 +195,13 @@ class ImportRowsComponentTest {
     @Test
     void shouldReplyRejectedWhenCashFlowRefusesTheWholeImport() {
         rows.give(381);
-        cashFlowImport.refuseEverything = true;
+        cashFlowImportApi.refuseEverything = true;
 
         StepReply reply = service.importRows(instruction(100, 50));
 
         assertThat(reply.status()).isEqualTo(StepStatus.REJECTED);
         assertThat(reply.failure().retryable()).isFalse();
-        assertThat(cashFlowImport.imported)
+        assertThat(cashFlowImportApi.imported)
                 .withFailMessage("381 attempts against a cash flow that refused the first is waste")
                 .isEmpty();
     }
@@ -212,7 +212,7 @@ class ImportRowsComponentTest {
         rows.give(50);
 
         StepReply first = service.importRows(instruction(100, 50));
-        cashFlowImport.imported.clear();
+        cashFlowImportApi.imported.clear();
         StepReply second = service.importRows(instruction(100, 50));
 
         assertThat(idsOf(second)).isEqualTo(idsOf(first));
@@ -236,7 +236,7 @@ class ImportRowsComponentTest {
         StepReply reply = service.importRows(instruction(100, 50));
 
         assertThat(reply.status()).isEqualTo(StepStatus.SUCCEEDED);
-        assertThat(cashFlowImport.imported).isEmpty();
+        assertThat(cashFlowImportApi.imported).isEmpty();
         assertThat(replies.partials).isEmpty();
     }
 

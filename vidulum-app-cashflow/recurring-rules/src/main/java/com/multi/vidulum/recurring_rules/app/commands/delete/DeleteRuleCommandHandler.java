@@ -18,7 +18,7 @@ import java.time.Clock;
  *
  * <p>Only the predictions go. A cash change the owner has already confirmed is a fact about their
  * money, and cashflow refuses to remove it - which is why
- * {@code CashFlowModuleApi.deleteExpected} skips rather than refuses, and why deleting a rule cannot
+ * {@code CashFlowExpectedChangesModuleApi.deleteExpected} skips rather than refuses, and why deleting a rule cannot
  * rewrite history.
  */
 @Slf4j

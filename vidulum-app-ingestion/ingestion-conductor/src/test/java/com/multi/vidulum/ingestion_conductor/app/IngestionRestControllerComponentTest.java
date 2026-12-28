@@ -71,7 +71,7 @@ class IngestionRestControllerComponentTest {
 
     private InMemorySessions repository;
     private RecordingDispatcher dispatcher;
-    private StubCashFlowSkeletons cashFlowSkeletons;
+    private StubCashFlowSkeletons cashFlowSkeletonApi;
     private UserId caller = ALICE;
     private IngestionRestController controller;
 
@@ -79,10 +79,10 @@ class IngestionRestControllerComponentTest {
     void setUp() {
         repository = new InMemorySessions();
         dispatcher = new RecordingDispatcher();
-        cashFlowSkeletons = new StubCashFlowSkeletons(CashFlowSkeletonView.LifecyclePhase.SETUP);
+        cashFlowSkeletonApi = new StubCashFlowSkeletons(CashFlowSkeletonView.LifecyclePhase.SETUP);
 
         CommandGateway commandGateway = new CommandGateway();
-        commandGateway.registerCommandHandler(new StartIngestionCommandHandler(cashFlowSkeletons,
+        commandGateway.registerCommandHandler(new StartIngestionCommandHandler(cashFlowSkeletonApi,
                 owner -> OwnedAccounts.of(List.of("PL61109010140000071219812874")), new CanonicalCsvParser(),
                 repository, new IngestionSaga(), dispatcher, () -> MINTED,
                 Clock.fixed(NOW, ZoneOffset.UTC)));
@@ -160,7 +160,7 @@ class IngestionRestControllerComponentTest {
 
     @Test
     void shouldRefuseAnUnknownCashFlowBeforeWritingAnything() {
-        cashFlowSkeletons.exists = false;
+        cashFlowSkeletonApi.exists = false;
 
         assertThatThrownBy(() -> controller.start(csv(3), "CF99999999", null, null))
                 .isInstanceOf(CashFlowNotFoundException.class);
@@ -170,7 +170,7 @@ class IngestionRestControllerComponentTest {
 
     @Test
     void shouldRefuseAClosedCashFlow() {
-        cashFlowSkeletons.phase = CashFlowSkeletonView.LifecyclePhase.CLOSED;
+        cashFlowSkeletonApi.phase = CashFlowSkeletonView.LifecyclePhase.CLOSED;
 
         assertThatThrownBy(() -> controller.start(csv(3), CASH_FLOW, null, null))
                 .isInstanceOf(CashFlowClosedForImportException.class);

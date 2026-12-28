@@ -46,7 +46,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ProvisionCategoriesService {
 
-    private final CashFlowImportModuleApi cashFlowImport;
+    private final CashFlowImportModuleApi cashFlowImportApi;
     private final Clock clock;
 
     /**
@@ -69,7 +69,7 @@ public class ProvisionCategoriesService {
 
         for (CategoryPlanEntry entry : plan.entries()) {
             try {
-                cashFlowImport.createCategory(instruction.cashFlowId(), entry.name(), entry.parent(),
+                cashFlowImportApi.createCategory(instruction.cashFlowId(), entry.name(), entry.parent(),
                         entry.type(), true);
                 created.add(new TypedCategory(entry.name(), entry.type()));
             } catch (CategoryAlreadyExistsException alreadyThere) {

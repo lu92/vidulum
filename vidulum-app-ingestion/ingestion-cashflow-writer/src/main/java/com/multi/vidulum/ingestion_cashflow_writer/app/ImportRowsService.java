@@ -56,7 +56,7 @@ public class ImportRowsService {
 
     private static final int DEFAULT_PAGE = 100;
 
-    private final CashFlowImportModuleApi cashFlowImport;
+    private final CashFlowImportModuleApi cashFlowImportApi;
     private final IngestionRowsApi rows;
     private final StepReplyPublisher replies;
     private final Clock clock;
@@ -83,7 +83,7 @@ public class ImportRowsService {
             for (StagedRowView row : fetched.rows()) {
                 try {
                     CashChangeId cashChangeId =
-                            cashFlowImport.importHistorical(instruction.cashFlowId(), toCashChange(row));
+                            cashFlowImportApi.importHistorical(instruction.cashFlowId(), toCashChange(row));
                     imported.add(new ImportedPair(row.rowId(),
                             row.original().bankTransactionId(), cashChangeId));
                 } catch (BusinessException refusal) {

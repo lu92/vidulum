@@ -1,6 +1,6 @@
 package com.multi.vidulum.recurring_rules.app;
 
-import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
+import com.multi.vidulum.cashflow.api.CashFlowSkeletonModuleApi;
 import com.multi.vidulum.cashflow.api.error.CashFlowNotFoundException;
 import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
 import com.multi.vidulum.common.CashFlowId;
@@ -15,7 +15,7 @@ import java.util.Set;
  * A rule may only name a category its cash flow actually has, on the right side.
  *
  * <p>Both command handlers that create or change a rule ask this, and it is the only place in the
- * module that talks to {@link CashFlowModuleApi} - one request per command, answering two questions
+ * module that talks to {@link CashFlowSkeletonModuleApi} - one request per command, answering two questions
  * at once: that the cash flow exists (the contract throws
  * {@link CashFlowNotFoundException} by itself) and that the category does.
  *
@@ -28,7 +28,7 @@ import java.util.Set;
 @AllArgsConstructor
 public class CashFlowCategoryValidator {
 
-    private final CashFlowModuleApi cashFlowApi;
+    private final CashFlowSkeletonModuleApi cashFlowSkeletonApi;
 
     /**
      * <p>The name sets off the skeleton flatten subcategories, and {@link CategoryName} is a record,
@@ -41,7 +41,7 @@ public class CashFlowCategoryValidator {
      * not the category "Transfer" as an inflow.
      */
     public void validate(CashFlowId cashFlowId, CategoryName categoryName, boolean isInflow) {
-        CashFlowSkeletonView skeleton = cashFlowApi.skeletonOf(cashFlowId);
+        CashFlowSkeletonView skeleton = cashFlowSkeletonApi.skeletonOf(cashFlowId);
 
         Set<CategoryName> categories = isInflow
                 ? skeleton.inflowCategoryNames()

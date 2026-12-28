@@ -43,13 +43,13 @@ class ProvisionCategoriesComponentTest {
     private static final CategoryName ROZRYWKA = new CategoryName("Rozrywka");
     private static final CategoryName SUBSKRYPCJE = new CategoryName("Subskrypcje");
 
-    private CountingCashFlowImport cashFlowImport;
+    private CountingCashFlowImport cashFlowImportApi;
     private ProvisionCategoriesService service;
 
     @BeforeEach
     void setUp() {
-        cashFlowImport = new CountingCashFlowImport();
-        service = new ProvisionCategoriesService(cashFlowImport, Clock.fixed(NOW, ZoneOffset.UTC));
+        cashFlowImportApi = new CountingCashFlowImport();
+        service = new ProvisionCategoriesService(cashFlowImportApi, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -58,7 +58,7 @@ class ProvisionCategoriesComponentTest {
                 .plus(ROZRYWKA, null, Type.OUTFLOW)
                 .plus(SUBSKRYPCJE, ROZRYWKA, Type.OUTFLOW)));
 
-        assertThat(cashFlowImport.created)
+        assertThat(cashFlowImportApi.created)
                 .withFailMessage("apply(CategoryCreatedEvent) throws without the parent, so the order "
                         + "is the contract")
                 .containsExactly("Rozrywka", "Subskrypcje");
@@ -77,7 +77,7 @@ class ProvisionCategoriesComponentTest {
         assertThat(reply.failure().retryable())
                 .withFailMessage("a plan in the wrong order will be in the wrong order next time too")
                 .isFalse();
-        assertThat(cashFlowImport.created)
+        assertThat(cashFlowImportApi.created)
                 .withFailMessage("half a category tree is worse than none")
                 .isEmpty();
     }
@@ -86,7 +86,7 @@ class ProvisionCategoriesComponentTest {
     void shouldPassIsImportTrue() {
         service.provision(instruction(CategoryPlan.empty().plus(ROZRYWKA, null, Type.OUTFLOW)));
 
-        assertThat(cashFlowImport.importFlags)
+        assertThat(cashFlowImportApi.importFlags)
                 .withFailMessage("the flag is an argument, not something baked into a URL")
                 .containsExactly(true);
     }
@@ -94,8 +94,8 @@ class ProvisionCategoriesComponentTest {
     /** A category the owner made earlier is a category the import can use. */
     @Test
     void shouldTreatAlreadyExistingAsExisted() {
-        cashFlowImport.alreadyExisting.add("Subskrypcje");
-        cashFlowImport.alreadyExisting.add("Transport");
+        cashFlowImportApi.alreadyExisting.add("Subskrypcje");
+        cashFlowImportApi.alreadyExisting.add("Transport");
 
         StepReply reply = service.provision(instruction(CategoryPlan.empty()
                 .plus(ROZRYWKA, null, Type.OUTFLOW)
@@ -113,7 +113,7 @@ class ProvisionCategoriesComponentTest {
 
     @Test
     void shouldFailWhenCategoryCreationBreaksForAnyOtherReason() {
-        cashFlowImport.breakOn = "Subskrypcje";
+        cashFlowImportApi.breakOn = "Subskrypcje";
 
         StepReply reply = service.provision(instruction(CategoryPlan.empty()
                 .plus(ROZRYWKA, null, Type.OUTFLOW)
@@ -131,14 +131,14 @@ class ProvisionCategoriesComponentTest {
     /** The exact behaviour the swallowed catch produces, asserted as not happening. */
     @Test
     void shouldNotSwallowFailureAndContinue() {
-        cashFlowImport.breakOn = "Rozrywka";
+        cashFlowImportApi.breakOn = "Rozrywka";
 
         service.provision(instruction(CategoryPlan.empty()
                 .plus(ROZRYWKA, null, Type.OUTFLOW)
                 .plus(new CategoryName("Transport"), null, Type.OUTFLOW)
                 .plus(new CategoryName("Jedzenie"), null, Type.OUTFLOW)));
 
-        assertThat(cashFlowImport.attempted)
+        assertThat(cashFlowImportApi.attempted)
                 .withFailMessage("carrying on is what turns one failure into N")
                 .containsExactly("Rozrywka");
     }
@@ -146,7 +146,7 @@ class ProvisionCategoriesComponentTest {
     /** Compensation deletes what this list names, so it has to name what really came into being. */
     @Test
     void shouldReportCreatedNamesForCompensation() {
-        cashFlowImport.breakOn = "Jedzenie";
+        cashFlowImportApi.breakOn = "Jedzenie";
 
         StepReply reply = service.provision(instruction(CategoryPlan.empty()
                 .plus(ROZRYWKA, null, Type.OUTFLOW)
@@ -158,7 +158,7 @@ class ProvisionCategoriesComponentTest {
                 .withFailMessage("a failed reply carries no outcome - what was created is read from "
                         + "the session's compensations, which earlier replies filled in")
                 .isNull();
-        assertThat(cashFlowImport.created).containsExactly("Rozrywka", "Transport");
+        assertThat(cashFlowImportApi.created).containsExactly("Rozrywka", "Transport");
     }
 
     @Test
@@ -166,7 +166,7 @@ class ProvisionCategoriesComponentTest {
         StepReply reply = service.provision(instruction(CategoryPlan.empty()));
 
         assertThat(reply.status()).isEqualTo(StepStatus.SUCCEEDED);
-        assertThat(cashFlowImport.attempted).isEmpty();
+        assertThat(cashFlowImportApi.attempted).isEmpty();
         assertThat(reply.outcome()).isInstanceOfSatisfying(CategoriesProvisioned.class, provisioned -> {
             assertThat(provisioned.created()).isEmpty();
             assertThat(provisioned.existed()).isEmpty();

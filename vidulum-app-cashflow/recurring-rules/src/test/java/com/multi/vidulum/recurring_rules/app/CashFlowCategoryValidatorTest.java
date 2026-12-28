@@ -1,6 +1,6 @@
 package com.multi.vidulum.recurring_rules.app;
 
-import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
+import com.multi.vidulum.cashflow.api.CashFlowSkeletonModuleApi;
 import com.multi.vidulum.cashflow.api.error.CashFlowNotFoundException;
 import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
 import com.multi.vidulum.cashflow.api.view.CategoryNodeView;
@@ -40,8 +40,8 @@ class CashFlowCategoryValidatorTest {
 
     private static final CashFlowId CASH_FLOW_ID = CashFlowId.of("CF10000001");
 
-    private final CashFlowModuleApi cashFlowApi = mock(CashFlowModuleApi.class);
-    private final CashFlowCategoryValidator validator = new CashFlowCategoryValidator(cashFlowApi);
+    private final CashFlowSkeletonModuleApi cashFlowSkeletonApi = mock(CashFlowSkeletonModuleApi.class);
+    private final CashFlowCategoryValidator validator = new CashFlowCategoryValidator(cashFlowSkeletonApi);
 
     @Test
     void aCategoryTheCashFlowDoesNotHaveIsRefused() {
@@ -83,7 +83,7 @@ class CashFlowCategoryValidatorTest {
 
     @Test
     void aCashFlowThatDoesNotExistIsRefusedByTheContractItself() {
-        when(cashFlowApi.skeletonOf(CASH_FLOW_ID))
+        when(cashFlowSkeletonApi.skeletonOf(CASH_FLOW_ID))
                 .thenThrow(new CashFlowNotFoundException(CASH_FLOW_ID));
 
         assertThatThrownBy(() -> validator.validate(CASH_FLOW_ID, new CategoryName("Salary"), true))
@@ -93,7 +93,7 @@ class CashFlowCategoryValidatorTest {
     }
 
     private void givenSkeleton(List<CategoryNodeView> inflow, List<CategoryNodeView> outflow) {
-        when(cashFlowApi.skeletonOf(any())).thenReturn(new CashFlowSkeletonView(
+        when(cashFlowSkeletonApi.skeletonOf(any())).thenReturn(new CashFlowSkeletonView(
                 CASH_FLOW_ID,
                 UserId.of("U10000001"),
                 CashFlowSkeletonView.LifecyclePhase.OPEN,

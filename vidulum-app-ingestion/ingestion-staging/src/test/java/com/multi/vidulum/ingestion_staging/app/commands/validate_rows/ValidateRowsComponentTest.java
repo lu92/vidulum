@@ -61,17 +61,17 @@ class ValidateRowsComponentTest {
     private static final CashFlowId CASH_FLOW = CashFlowId.of("CF10000001");
     private static final SessionId SESSION = SessionId.of("ING-7f3a9c21");
 
-    private CountingCashFlowReads cashFlowReads;
+    private CountingCashFlowReads cashFlowReadsApi;
     private CountingForecastApi forecastApi;
     private InMemoryRows repository;
     private ValidateRowsService service;
 
     @BeforeEach
     void setUp() {
-        cashFlowReads = new CountingCashFlowReads();
+        cashFlowReadsApi = new CountingCashFlowReads();
         forecastApi = new CountingForecastApi();
         repository = new InMemoryRows();
-        service = new ValidateRowsService(cashFlowReads, cashFlowReads, forecastApi, repository,
+        service = new ValidateRowsService(cashFlowReadsApi, cashFlowReadsApi, forecastApi, repository,
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -103,10 +103,10 @@ class ValidateRowsComponentTest {
     void shouldAskTheOutsideWorldThreeQuestionsForAnyNumberOfRows() {
         service.validate(instruction(rows(402)));
 
-        assertThat(cashFlowReads.skeletonCalls).isEqualTo(1);
-        assertThat(cashFlowReads.alreadyImportedCalls).isEqualTo(1);
+        assertThat(cashFlowReadsApi.skeletonCalls).isEqualTo(1);
+        assertThat(cashFlowReadsApi.alreadyImportedCalls).isEqualTo(1);
         assertThat(forecastApi.monthStatusCalls).isEqualTo(1);
-        assertThat(cashFlowReads.skeletonCalls + cashFlowReads.alreadyImportedCalls
+        assertThat(cashFlowReadsApi.skeletonCalls + cashFlowReadsApi.alreadyImportedCalls
                 + forecastApi.monthStatusCalls)
                 .withFailMessage("the number of questions must not grow with the number of rows")
                 .isEqualTo(3);
@@ -117,14 +117,14 @@ class ValidateRowsComponentTest {
     void shouldTakeTheOwnerFromTheCommandNotTheSkeleton() {
         service.validate(instruction(rows(5)));
 
-        assertThat(cashFlowReads.ownerRead)
+        assertThat(cashFlowReadsApi.ownerRead)
                 .withFailMessage("the conductor has the owner from the JWT")
                 .isFalse();
     }
 
     @Test
     void shouldReportCountersThatAgree() {
-        cashFlowReads.imported = imported("TXN3", "CC1000000001");
+        cashFlowReadsApi.imported = imported("TXN3", "CC1000000001");
         List<CanonicalRow> mixed = new ArrayList<>(rows(5));
         mixed.add(row("TXN99", "2022-01-01"));
 
@@ -162,7 +162,7 @@ class ValidateRowsComponentTest {
      */
     @Test
     void shouldLeaveDuplicatesAndRejectsOutOfGroupTotals() {
-        cashFlowReads.imported = imported("TXN1", "CC1000000001");
+        cashFlowReadsApi.imported = imported("TXN1", "CC1000000001");
         List<CanonicalRow> mixed = new ArrayList<>(rows(3));
         mixed.add(row("TXN99", "2022-01-01"));
 
@@ -198,7 +198,7 @@ class ValidateRowsComponentTest {
 
     @Test
     void shouldReplyFailedWhenTheOutsideWorldBreaks() {
-        cashFlowReads.breakOnSkeleton = true;
+        cashFlowReadsApi.breakOnSkeleton = true;
 
         StepReply reply = service.validate(instruction(rows(5)));
 
