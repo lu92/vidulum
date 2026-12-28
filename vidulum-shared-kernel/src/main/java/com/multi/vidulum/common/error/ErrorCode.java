@@ -94,6 +94,8 @@ public enum ErrorCode {
     INGESTION_SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "Ingestion session not found"),
     INGESTION_SESSION_ALREADY_ACTIVE(HttpStatus.CONFLICT, "Another ingestion session for this cash flow is still running"),
     INGESTION_SESSION_EXPIRED(HttpStatus.GONE, "Ingestion session has expired"),
+    INGESTION_STATEMENT_ACCOUNT_MISMATCH(HttpStatus.UNPROCESSABLE_ENTITY,
+            "The statement belongs to a different bank account than this cash flow"),
     INGESTION_DECISION_NOT_FOUND(HttpStatus.NOT_FOUND, "Ingestion decision not found"),
     INGESTION_DECISION_CLOSED(HttpStatus.CONFLICT, "Ingestion decision has already been settled"),
     INGESTION_STEP_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "Ingestion step failed after all attempts"),

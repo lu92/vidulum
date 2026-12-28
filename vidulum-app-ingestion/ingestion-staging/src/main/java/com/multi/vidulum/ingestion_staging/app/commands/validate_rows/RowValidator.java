@@ -49,15 +49,25 @@ public final class RowValidator {
     private final MonthStatuses monthStatuses;
     private final ImportedTransactions alreadyImported;
     private final OwnedAccounts ownedAccounts;
+    private final OwnedAccounts thisCashFlowsAccount;
     private final boolean cashFlowIsOpen;
 
+    /**
+     * @param thisCashFlowsAccount the account this cash flow itself is for, so a row that names it as
+     *                             its own counterparty is not mistaken for a transfer - see
+     *                             {@link #isSelfTransfer}. An {@code OwnedAccounts} of one, because the
+     *                             tolerant spelling comparison already lives there and a second copy of
+     *                             it is the thing that drifts.
+     */
     public RowValidator(ImportWindow importWindow, MonthStatuses monthStatuses,
                         ImportedTransactions alreadyImported, OwnedAccounts ownedAccounts,
-                        boolean cashFlowIsOpen) {
+                        OwnedAccounts thisCashFlowsAccount, boolean cashFlowIsOpen) {
         this.importWindow = importWindow;
         this.monthStatuses = monthStatuses;
         this.alreadyImported = alreadyImported == null ? ImportedTransactions.none() : alreadyImported;
         this.ownedAccounts = ownedAccounts == null ? OwnedAccounts.none() : ownedAccounts;
+        this.thisCashFlowsAccount =
+                thisCashFlowsAccount == null ? OwnedAccounts.none() : thisCashFlowsAccount;
         this.cashFlowIsOpen = cashFlowIsOpen;
     }
 
@@ -102,14 +112,29 @@ public final class RowValidator {
     }
 
     /**
-     * Whether the counterparty is one of the owner's own accounts.
+     * Whether the counterparty is one of the owner's own accounts - a <b>different</b> one.
      *
-     * <p>One line, because the rule about what counts as "the same account" now lives with the
-     * accounts - see {@link OwnedAccounts#contains}. It used to be fifteen lines of string handling
-     * here, in the class that only wants the answer.
+     * <p>The rule about what counts as "the same account" lives with the accounts, see
+     * {@link OwnedAccounts#contains}; it used to be fifteen lines of string handling here.
+     *
+     * <p><b>The second condition is not pedantry - it was a live defect, found when M8 forced a cash
+     * flow and its statement to name the same account.</b> {@link CanonicalRow#counterpartyAccount()}
+     * falls back to the opposite column when the semantic one is empty, which exists for the AI that
+     * sometimes writes the account in the wrong place. But <b>31 rows of the Nest fixture have no
+     * counterparty at all - 30 of them bank fees</b> - so for those the fallback hands back the
+     * owner's own account, and once that account is in the profile every bank fee became a transfer
+     * between the owner's accounts. A fee is spending, and classifying it as a self-transfer takes it
+     * out of spending entirely: the forecast would quietly understate what the bank costs.
+     *
+     * <p>A transfer to yourself goes to a <i>different</i> account of yours. Same account on both
+     * sides of one row is a fallback artifact, not a movement.
      */
     private boolean isSelfTransfer(CanonicalRow row) {
-        return ownedAccounts.contains(row.counterpartyAccount());
+        String counterparty = row.counterpartyAccount();
+        if (counterparty == null || thisCashFlowsAccount.contains(counterparty)) {
+            return false;
+        }
+        return ownedAccounts.contains(counterparty);
     }
 
     /**

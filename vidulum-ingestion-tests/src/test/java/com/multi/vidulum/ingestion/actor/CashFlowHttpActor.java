@@ -26,12 +26,26 @@ import java.util.function.Supplier;
 public class CashFlowHttpActor {
 
     /**
-     * The IBAN the canonical fixtures belong to.
+     * The account the Nest fixture is actually about - named by all 402 of its rows.
+     *
+     * <p><b>This constant used to be an unrelated IBAN</b> whose javadoc claimed the fixtures belonged
+     * to it. They do not, and nothing checked: until M8 nobody compared a statement's account with the
+     * cash flow's, so a test could import Nest's statement into a cash flow for a different account and
+     * pass. Since M8 that is refused, and a fixture now has to be paired with the cash flow it belongs
+     * to - as it would be in life.
      *
      * <p>Validation is strict - {@code PL} plus two check digits plus twenty-two digits - so an
      * invented number answers {@code INVALID_BANK_ACCOUNT} rather than failing later and vaguely.
      */
-    public static final String FIXTURE_IBAN = "PL61109010140000071219812874";
+    public static final String NEST_IBAN = "PL93187010452083105656550001";
+
+    /**
+     * The account the Pekao fixture is about - named by 784 of its 791 rows.
+     *
+     * <p>The other seven name two further accounts, which is why {@code StatementAccount} decides by
+     * majority rather than by agreement.
+     */
+    public static final String PEKAO_IBAN = "PL98124014441111001078171074";
 
     private final TestRestTemplate http;
     private final Supplier<HttpHeaders> authorised;

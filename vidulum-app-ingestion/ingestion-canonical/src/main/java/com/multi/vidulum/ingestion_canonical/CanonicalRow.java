@@ -146,6 +146,27 @@ public record CanonicalRow(
     }
 
     /**
+     * The owner's own account, read from whichever column the direction says holds it.
+     *
+     * <p>The mirror of {@link #counterpartyAccount()}, with the same fallback and for the same
+     * documented reason: the AI that produces these files does sometimes put an account in the wrong
+     * column. Money going out leaves the owner's account, money coming in arrives at it.
+     *
+     * <p><b>Not every row in a real statement agrees on this</b>, which is why no caller may assume it
+     * is uniform. Measured on the two fixtures: Nest names one account on all 402 rows, Pekao names its
+     * main account on 784 of 791 and three other spellings on the remaining seven. A rule demanding
+     * that every row match would refuse a legitimate statement.
+     */
+    public String ownerAccount() {
+        String semantic = type == Type.OUTFLOW ? sourceAccountNumber : targetAccountNumber;
+        if (semantic != null && !semantic.isBlank()) {
+            return semantic;
+        }
+        String fallback = type == Type.OUTFLOW ? targetAccountNumber : sourceAccountNumber;
+        return fallback == null || fallback.isBlank() ? null : fallback;
+    }
+
+    /**
      * The amount as money - the one place the two columns become one value.
      *
      * <p><b>Built from the {@code BigDecimal} overload, never from a {@code double}.</b>

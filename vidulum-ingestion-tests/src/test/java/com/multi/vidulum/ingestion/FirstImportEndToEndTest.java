@@ -1,6 +1,9 @@
 package com.multi.vidulum.ingestion;
 
+import com.multi.vidulum.cashflow.api.Type;
 import com.multi.vidulum.common.Money;
+import com.multi.vidulum.ingestion_canonical.CanonicalRow;
+import com.multi.vidulum.ingestion_intake.CanonicalCsvParser;
 import com.multi.vidulum.ingestion_conductor.api.IngestionStep;
 import com.multi.vidulum.ingestion_conductor.app.IngestionDto;
 import com.multi.vidulum.ingestion_conductor.domain.IngestionPhase;
@@ -12,10 +15,13 @@ import org.springframework.test.context.TestPropertySource;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
-import static com.multi.vidulum.ingestion.actor.CashFlowHttpActor.FIXTURE_IBAN;
+import static com.multi.vidulum.ingestion.actor.CashFlowHttpActor.NEST_IBAN;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 /**
  * Task Z4: a whole statement goes in on one request, with nobody asked anything.
@@ -126,6 +132,163 @@ class FirstImportEndToEndTest extends IngestionIntegrationTest {
                 .hasSize(finished.counters().imported());
     }
 
+    /**
+     * Task T3: the money landed in the right months, not merely in the cash flow.
+     *
+     * <p>Everything the other test asserts is about the <b>import</b> - the phase reached, the counters
+     * adding up, the cash changes existing. This one is about the <b>consequence</b>: every row travels
+     * through Kafka into a projection the owner actually reads, and a statement can be imported
+     * perfectly while landing a month out. That is not hypothetical - the whole reason the contract
+     * carries {@code ZonedDateTime} rather than {@code LocalDate} is that rebuilding the instant from a
+     * date moved transactions across a month boundary depending on the server's timezone.
+     *
+     * <p><b>The expectation is computed from the fixture, not written down.</b> A literal table of 36
+     * months would be a second copy of the statement, and the copy is what goes stale - the task's own
+     * estimate of eleven categories against the four the bank actually used is this file's standing
+     * example.
+     */
+    @Test
+    void shouldPutEveryMonthsMoneyIntoTheForecast() {
+        registerAndAuthenticate();
+        waitForKafkaListeners();
+
+        String cashFlowId = aCashFlowStartingWhereTheStatementDoes();
+        String sessionId = ingestion.start(cashFlowId, goldenCanonicalCsv(),
+                "nestbank-canonical.csv", "AUTOPILOT").getBody().sessionId();
+        IngestionDto.IngestionSessionJson finished =
+                ingestion.awaitPhase(sessionId, IngestionPhase.IMPORTED, PATIENCE);
+
+        Map<String, MonthTotals> expected = totalsFromTheStatement();
+
+        assertThat(expected)
+                .as("the fixture spans three whole years, which is what makes this worth asserting")
+                .hasSize(36);
+        assertThat(expected.values().stream().mapToInt(MonthTotals::rows).sum())
+                .as("and every row is accounted for in exactly one month")
+                .isEqualTo(402);
+
+        // The projection is fed by events, so it trails the import. Awaiting the phase is not enough.
+        await().atMost(PATIENCE).untilAsserted(() ->
+                assertThat(forecastTotals(cashFlowId))
+                        .as("every month the statement touches, with the sums the statement implies")
+                        .containsAllEntriesOf(expected));
+
+        assertThat(finished.counters().imported())
+                .as("and the projection was fed by every row that went in")
+                .isEqualTo(expected.values().stream().mapToInt(MonthTotals::rows).sum());
+    }
+
+    /**
+     * What the statement says each month holds, read with the parser the pipeline itself uses.
+     *
+     * <p><b>Not a hand-rolled split, and that was measured the hard way.</b> The first version of this
+     * helper split each line on commas with a comment claiming the fixture quotes nothing containing
+     * one. It does: <b>25 of the 402 rows</b> carry a quoted field with a comma inside - a payee like
+     * {@code "Silva Silva, Warszawa"} - so those rows parsed 18 columns instead of 17 and the amount
+     * came out of the wrong cell. The same mistake, with an {@code awk} one-liner, once had this
+     * statement looking like it used six bank categories instead of four.
+     *
+     * <p><b>Sharing the parser is deliberate, not laziness.</b> A second CSV implementation in a test
+     * is a second mapping path, and the duplicate is the one that goes stale. The parser answers for
+     * itself in {@code GoldenFileGroupingTest}; what this test is about is whether the projection
+     * carries what the pipeline read - so both sides reading the file the same way is the point.
+     *
+     * <p>Keyed by the <b>operation</b> date, which is the one this fixture can be keyed by: Nest books
+     * on the day it operates, so both dates agree on all 402 rows. The Pekao fixture does not have that
+     * property - 24 of its rows operate in one month and book in another - and which date rules a month
+     * is still open as {@code M9}. Asserting it here would pin a rule nobody has decided.
+     */
+    private Map<String, MonthTotals> totalsFromTheStatement() {
+        Map<String, MonthTotals> byMonth = new LinkedHashMap<>();
+
+        for (CanonicalRow row : new CanonicalCsvParser().parse(goldenCanonicalCsv()).rows()) {
+            String month = row.operationDate().toString().substring(0, 7);
+            MonthTotals running = byMonth.getOrDefault(month, MonthTotals.nothing());
+            byMonth.put(month, row.type() == Type.INFLOW
+                    ? running.plusInflow(row.money().getAmount())
+                    : running.plusOutflow(row.money().getAmount()));
+        }
+        return byMonth;
+    }
+
+    /**
+     * The same question asked of the forecast the owner reads.
+     *
+     * <p>Only {@code actual} is read. The import records history as confirmed, so a month it touched has an
+     * actual sum and nothing expected; reading the two together would hide a row that arrived as a
+     * prediction instead of a fact.
+     */
+    @SuppressWarnings("unchecked")
+    private Map<String, MonthTotals> forecastTotals(String cashFlowId) {
+        Map<String, Object> body = restTemplate.exchange(Endpoints.Forecast.of(cashFlowId),
+                org.springframework.http.HttpMethod.GET,
+                new org.springframework.http.HttpEntity<>(authorisedHeaders()),
+                Map.class).getBody();
+
+        Map<String, Object> forecasts = body == null ? Map.of()
+                : (Map<String, Object>) body.getOrDefault("forecasts", Map.of());
+
+        Map<String, MonthTotals> byMonth = new LinkedHashMap<>();
+        forecasts.forEach((period, monthly) -> {
+            Map<String, Object> stats =
+                    (Map<String, Object>) ((Map<String, Object>) monthly).get("cashFlowStats");
+            byMonth.put(period, new MonthTotals(
+                    actualOf(stats, "inflowStats"),
+                    actualOf(stats, "outflowStats"),
+                    0));
+        });
+        return byMonth;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static BigDecimal actualOf(Map<String, Object> stats, String side) {
+        Map<String, Object> summary = (Map<String, Object>) stats.get(side);
+        Map<String, Object> actual = (Map<String, Object>) summary.get("actual");
+        return new BigDecimal(String.valueOf(actual.get("amount")));
+    }
+
+    /**
+     * One month's money, from either side of the comparison.
+     *
+     * <p>{@code rows} is only known on the statement's side and is deliberately excluded from equality -
+     * the forecast carries sums, not a row count, and a type that claimed otherwise would make the two
+     * halves incomparable. It is kept because the count is worth asserting separately.
+     */
+    private record MonthTotals(BigDecimal inflow, BigDecimal outflow, int rows) {
+
+        static MonthTotals nothing() {
+            return new MonthTotals(BigDecimal.ZERO, BigDecimal.ZERO, 0);
+        }
+
+        MonthTotals plusInflow(BigDecimal value) {
+            return new MonthTotals(inflow.add(value), outflow, rows + 1);
+        }
+
+        MonthTotals plusOutflow(BigDecimal value) {
+            return new MonthTotals(inflow, outflow.add(value), rows + 1);
+        }
+
+        // Scale, not value: 1234.50 and 1234.5 are the same money and BigDecimal.equals disagrees.
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof MonthTotals that
+                    && inflow.compareTo(that.inflow) == 0
+                    && outflow.compareTo(that.outflow) == 0;
+        }
+
+        @Override
+        public int hashCode() {
+            return inflow.stripTrailingZeros().hashCode() * 31
+                    + outflow.stripTrailingZeros().hashCode();
+        }
+
+        @Override
+        public String toString() {
+            return "in=" + inflow.stripTrailingZeros().toPlainString()
+                    + " out=" + outflow.stripTrailingZeros().toPlainString();
+        }
+    }
+
     /** Exactly two state-changing requests, and on this path only one of them is used. */
     @Test
     void shouldNeedOneRequestFromTheOwner() {
@@ -145,7 +308,7 @@ class FirstImportEndToEndTest extends IngestionIntegrationTest {
 
     private String aCashFlowStartingWhereTheStatementDoes() {
         ResponseEntity<String> created = cashFlow.createWithHistory(userId, "Z4 end to end",
-                "2023-01", Money.of(new BigDecimal("863.94"), "PLN"), FIXTURE_IBAN);
+                "2023-01", Money.of(new BigDecimal("863.94"), "PLN"), NEST_IBAN);
 
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.OK);
         return created.getBody().replace("\"", "");

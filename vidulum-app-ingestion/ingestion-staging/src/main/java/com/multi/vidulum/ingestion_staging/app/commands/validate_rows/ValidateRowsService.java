@@ -5,7 +5,9 @@ import com.multi.vidulum.cashflow.api.CashFlowSkeletonModuleApi;
 import com.multi.vidulum.cashflow.api.Type;
 import com.multi.vidulum.cashflow.api.forecast.CashFlowForecastApi;
 import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
+import com.multi.vidulum.common.BankAccountId;
 import com.multi.vidulum.common.Money;
+import com.multi.vidulum.common.error.ErrorCode;
 import com.multi.vidulum.ingestion_canonical.CanonicalRow;
 import com.multi.vidulum.ingestion_canonical.GroupKey;
 import com.multi.vidulum.ingestion_conductor.api.Failure;
@@ -16,6 +18,7 @@ import com.multi.vidulum.ingestion_conductor.api.StepReply;
 import com.multi.vidulum.ingestion_conductor.api.saga.validate_rows.ValidateRows;
 import com.multi.vidulum.ingestion_conductor.api.value.DuplicateRow;
 import com.multi.vidulum.ingestion_conductor.api.value.GroupSummary;
+import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
 import com.multi.vidulum.ingestion_conductor.api.value.RejectedRow;
 import com.multi.vidulum.ingestion_staging.api.ValidationStatus;
 import com.multi.vidulum.ingestion_staging.domain.DomainIngestionRowRepository;
@@ -36,6 +39,7 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 
 /**
@@ -77,11 +81,23 @@ public class ValidateRowsService {
 
         try {
             CashFlowSkeletonView skeleton = cashFlowSkeletonApi.skeletonOf(instruction.cashFlowId());
+
+            // Step 0a of specification 05, and the first thing asked: a statement from another account
+            // is not a file with bad rows, it is the wrong file. Asked before anything is written,
+            // because the alternative is what happens today - the periods of the two fixtures overlap
+            // for the whole of 2025, so Pekao's statement imports into a Nest cash flow in silence and
+            // the only complaint arrives at balance attestation, long after the money is in.
+            Optional<StepReply> wrongAccount = refusalIfAnotherAccount(instruction, skeleton, now);
+            if (wrongAccount.isPresent()) {
+                return wrongAccount.get();
+            }
+
             RowValidator validator = new RowValidator(
                     skeleton.importWindow(),
                     forecastApi.monthStatusesOf(instruction.cashFlowId()),
                     cashFlowImportQueryApi.alreadyImported(instruction.cashFlowId()),
                     instruction.ownedAccounts(),
+                    OwnedAccounts.of(List.of(skeleton.bankAccount().value())),
                     skeleton.isOpen());
 
             List<IngestionRowEntity> stored = new ArrayList<>();
@@ -225,4 +241,84 @@ public class ValidateRowsService {
             }
         }
     }
+
+    /**
+     * Why this cash flow would refuse the whole statement, or empty if it recognises the account.
+     *
+     * <p><b>The check the contract was given a method for and nobody called.</b>
+     * {@code CashFlowSkeletonView.isSameAccount} shipped with X7 specifically so this could be asked,
+     * and until now its only callers were its own test and {@code OwnedAccounts} - which answers a
+     * different question, about the <i>counterparty</i> being one of the owner's accounts.
+     *
+     * <p>It tolerates the spellings a real file uses: {@code isSameAccount} drops a country prefix when
+     * exactly one side carries one, so a bare NRB in the statement still matches an IBAN on the cash
+     * flow. What it will not tolerate is a different account.
+     */
+    private Optional<StepReply> refusalIfAnotherAccount(ValidateRows instruction,
+                                                        CashFlowSkeletonView skeleton, Instant now) {
+
+        Optional<BankAccountId> claimed = whoseStatementThisIs(instruction.rows());
+        if (claimed.isEmpty() || skeleton.isSameAccount(claimed.get())) {
+            return Optional.empty();
+        }
+
+        BankAccountId statement = claimed.get();
+        log.warn("session {} carries a statement for {} but the cash flow is for {} - refusing",
+                instruction.sessionId(), statement.value(), skeleton.bankAccount().value());
+
+        // REJECTED, not FAILED: retrying will not make the file belong to this cash flow, and the saga
+        // compensates a failure while it ends a refusal.
+        return Optional.of(StepReply.rejected(
+                instruction.sessionId(),
+                stepIdOf(instruction),
+                IngestionStep.VALIDATE,
+                instruction.instructionId(),
+                new Failure(ErrorCode.INGESTION_STATEMENT_ACCOUNT_MISMATCH,
+                        // Both numbers, because only the owner can tell which of the two is the
+                        // mistake: the wrong file uploaded, or the cash flow made for the wrong account.
+                        "this statement is for account " + statement.value()
+                                + " but this cash flow is for " + skeleton.bankAccount().value(),
+                        false,
+                        IngestionStep.VALIDATE),
+                now));
+    }
+
+
+    /**
+     * Whose account this statement is about, decided once for the whole file.
+     *
+     * <p><b>By majority, not by agreement.</b> Measured on the two fixtures: Nest names one account on
+     * all 402 rows, but Pekao names its main account on <b>784 of 791</b> and three other spellings on
+     * the remaining seven - a second account of the owner's, and one written as a bare NRB. A rule
+     * requiring every row to match would refuse a real statement; a rule reading the first row would
+     * hand the verdict to whichever end the bank exported from.
+     *
+     * <p><b>Silence is not a mismatch.</b> A statement whose account columns are all empty says nothing
+     * about whose it is, and refusing it would be inventing evidence. Some banks do not export the
+     * column at all, so this answers empty and the import goes on - balance attestation is still there
+     * as the slower check.
+     *
+     * <p>Whole-file rather than per-row: the owner's account appears in every row, so asking 402 times
+     * answers the same thing 402 times, and a row is not individually wrong for coming from another
+     * account - the <b>file</b> is.
+     */
+    private static Optional<BankAccountId> whoseStatementThisIs(List<CanonicalRow> rows) {
+        Map<BankAccountId, Integer> counted = new LinkedHashMap<>();
+        for (CanonicalRow row : rows) {
+            String account = row.ownerAccount();
+            if (account != null && !account.isBlank()) {
+                // BankAccountId strips whitespace and upper-cases, so two spellings of one account
+                // count as one. A hand-written trim() here would be a weaker second copy of a
+                // normalisation the type already does, and would let a spreadsheet's
+                // "'98124014441111001078171074" split the majority.
+                counted.merge(new BankAccountId(account), 1, Integer::sum);
+            }
+        }
+        return counted.entrySet().stream()
+                // Highest count wins; ties go to the first seen, so the answer is stable for a given
+                // file rather than depending on map iteration.
+                .max(Map.Entry.comparingByValue())
+                .map(Map.Entry::getKey);
+    }
+
 }

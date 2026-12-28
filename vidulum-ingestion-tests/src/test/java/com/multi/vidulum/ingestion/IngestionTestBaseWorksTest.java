@@ -17,7 +17,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 
-import static com.multi.vidulum.ingestion.actor.CashFlowHttpActor.FIXTURE_IBAN;
+import static com.multi.vidulum.ingestion.actor.CashFlowHttpActor.NEST_IBAN;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -103,7 +103,7 @@ class IngestionTestBaseWorksTest extends IngestionIntegrationTest {
         registerAndAuthenticate();
 
         ResponseEntity<String> created = cashFlow.createWithHistory(userId, "Ingestion base",
-                "2023-01", Money.of(new BigDecimal("863.94"), "PLN"), FIXTURE_IBAN);
+                "2023-01", Money.of(new BigDecimal("863.94"), "PLN"), NEST_IBAN);
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.OK);
         String cashFlowId = created.getBody().replace("\"", "");
         assertThat(cashFlowId).startsWith("CF");
@@ -140,7 +140,7 @@ class IngestionTestBaseWorksTest extends IngestionIntegrationTest {
     void shouldAnswer404ForSomebodyElsesSession() {
         registerAndAuthenticate();
         ResponseEntity<String> created = cashFlow.createWithHistory(userId, "Not yours",
-                "2023-01", Money.of(new BigDecimal("863.94"), "PLN"), FIXTURE_IBAN);
+                "2023-01", Money.of(new BigDecimal("863.94"), "PLN"), NEST_IBAN);
         String cashFlowId = created.getBody().replace("\"", "");
         String sessionId = ingestion.start(cashFlowId, goldenCanonicalCsv(),
                 "nestbank-canonical.csv", "AUTOPILOT").getBody().sessionId();

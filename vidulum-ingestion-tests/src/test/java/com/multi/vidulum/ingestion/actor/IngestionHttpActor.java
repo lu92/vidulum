@@ -1,6 +1,7 @@
 package com.multi.vidulum.ingestion.actor;
 
 import com.multi.vidulum.ingestion.Endpoints;
+import com.multi.vidulum.common.error.ApiError;
 import com.multi.vidulum.ingestion_conductor.app.IngestionDto;
 import com.multi.vidulum.ingestion_conductor.domain.IngestionPhase;
 import org.springframework.boot.resttestclient.TestRestTemplate;
@@ -54,6 +55,36 @@ public class IngestionHttpActor {
                                                                    String autonomyLevel) {
         stateChangingRequests++;
 
+        HttpHeaders headers = authorised.get();
+        headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+
+        return http.postForEntity(Endpoints.Ingestion.start(cashFlowId, autonomyLevel),
+                new HttpEntity<>(multipart(csv, fileName), headers),
+                IngestionDto.StartedIngestionJson.class);
+    }
+
+    /**
+     * The same request, for the refusals that never become a session.
+     *
+     * <p>Shares {@link #multipart} with {@link #start} on purpose: a test that hand-rolled its own
+     * multipart body would be asserting against a request the application never receives, and the
+     * part name and the {@code autonomyLevel} query parameter are exactly the details such a copy
+     * gets wrong.
+     */
+    public ResponseEntity<ApiError> startExpectingError(String cashFlowId, byte[] csv,
+                                                        String fileName, String autonomyLevel) {
+        stateChangingRequests++;
+
+        HttpHeaders headers = authorised.get();
+        headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+
+        return http.exchange(Endpoints.Ingestion.start(cashFlowId, autonomyLevel),
+                org.springframework.http.HttpMethod.POST,
+                new HttpEntity<>(multipart(csv, fileName), headers),
+                ApiError.class);
+    }
+
+    private static MultiValueMap<String, Object> multipart(byte[] csv, String fileName) {
         MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
         body.add("file", new ByteArrayResource(csv) {
             @Override
@@ -61,13 +92,7 @@ public class IngestionHttpActor {
                 return fileName;
             }
         });
-
-        HttpHeaders headers = authorised.get();
-        headers.setContentType(MediaType.MULTIPART_FORM_DATA);
-
-        return http.postForEntity(Endpoints.Ingestion.start(cashFlowId, autonomyLevel),
-                new HttpEntity<>(body, headers),
-                IngestionDto.StartedIngestionJson.class);
+        return body;
     }
 
     /** The whole state of one session - the single request every screen renders from. */

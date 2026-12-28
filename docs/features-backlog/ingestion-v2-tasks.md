@@ -58,8 +58,8 @@ Przeliczane skryptem. Nie edytuj ręcznie.
 
 | | P0 | P1 | P2 | P3 | razem |
 |---|---|---|---|---|---|
-| `finished` | 31 | 0 | 2 | 0 | **33** |
-| `open` | 7 | 42 | 15 | 5 | **69** |
+| `finished` | 33 | 1 | 2 | 0 | **36** |
+| `open` | 5 | 41 | 15 | 5 | **66** |
 | **razem** | 38 | 42 | 17 | 5 | **102** |
 
 ## Gotowe do wzięcia
@@ -70,11 +70,9 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 |---|---|---|---|
 | **K13** | P0 | Katalog kluczy konfiguracyjnych z wartościami domyślnymi | — |
 | **M7** | P0 | Waluta wiersza wobec waluty cash flow | — |
-| **M8** | P0 | Wyciąg musi należeć do tego cash flow | — |
 | **S13** | P0 | Tabela przejść sagi jako dokument, nie tylko nazwy testów | — |
 | **T11** | P0 | Bootstrap: wiring, zależności, cleanery | — |
 | **T2** | P0 | Reguły architektoniczne rodziny, zero zwolnień | — |
-| **T3** | P0 | Przepływ udany: AUTOPILOT na 402 wierszach | X1, X4 |
 | **K15** | P1 | Money.plus i minus nie pilnują waluty | — |
 | **L1** | P1 | Worker klasyfikacji i mapowanie na kontrakt silnika | L2, L3, L4 |
 | **M12** | P1 | Autoryzacja, storno i rozliczenie to jedna płatność | — |
@@ -88,9 +86,9 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **S8** | P1 | AutonomyPolicy i filtr istotności | S9, S16 |
 | **T10** | P1 | Test słownika klasyfikacji wobec adaptera | — |
 | **T12** | P1 | Zegar testowy rodziny: stały i przesuwalny | — |
-| **T5** | P1 | Walidacja i odmowy na działającym serwerze | X4, X6 |
 | **U1** | P1 | Ekran startu i trzy odmowy wejściowe | — |
 | **U2** | P1 | Warstwa pollingu i jedno źródło stanu | U3, U4, U5, U6, U7 |
+| **X1** | P1 | recategorize: dziś NIE MA jak poprawić kategorii importu | — |
 | **X9** | P1 | confirmBalance w cashflow-api | S18 |
 | **Z3** | P1 | Wycofanie importu z prawdziwymi liczbami | W2 |
 | **M9** | P2 | Która data rządzi miesiącem transakcji | — |
@@ -98,6 +96,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **W4** | P2 | DLQ dla poleceń i odpowiedzi | X3 |
 | **W5** | P2 | Częściowy import i raport odrzutów | U6 |
 | **W6** | P2 | Retencja: dane znikają, rekord procesu zostaje | — |
+| **X6** | P3 | Lista kontrolna parytetu v1 do v2 | — |
 
 ## Zadania według ścieżek
 
@@ -156,7 +155,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **M5** | P0 | **finished** | Zastosowanie rozstrzygnięcia, oznaczenie importu, kasowanie | K8, M2 | W2, Z4 |
 | **M6** | P1 | `open` | Chunkowanie polecenia walidacji | M3 | T9 |
 | **M7** | P0 | `open` | Waluta wiersza wobec waluty cash flow | K9, M3, X7 | — |
-| **M8** | P0 | `open` | Wyciąg musi należeć do tego cash flow | M3, X7 | — |
+| **M8** | P0 | **finished** | Wyciąg musi należeć do tego cash flow | M3, X7 | — |
 | **M9** | P2 | `open` | Która data rządzi miesiącem transakcji | M3 | — |
 | **M12** | P1 | `open` | Autoryzacja, storno i rozliczenie to jedna płatność | M4 | — |
 | **M14** | P1 | `open` | Pusty kontrahent: opłata banku nie ma drugiej strony | M3 | — |
@@ -211,9 +210,9 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 |---|---|---|---|---|---|
 | **T1** | P0 | **finished** | Moduł testów integracyjnych i jego baza | K12, M3, S12, Z2 | T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T12 |
 | **T2** | P0 | `open` | Reguły architektoniczne rodziny, zero zwolnień | T1 | — |
-| **T3** | P0 | `open` | Przepływ udany: AUTOPILOT na 402 wierszach | T1, Z4 | X1, X4 |
+| **T3** | P0 | **finished** | Przepływ udany: AUTOPILOT na 402 wierszach | T1, Z4 | X1, X4 |
 | **T4** | P1 | `open` | Przepływ z decyzjami: ≤7 pytań, jedno żądanie | R4, S9, T1 | X4 |
-| **T5** | P1 | `open` | Walidacja i odmowy na działającym serwerze | M3, T1 | X4, X6 |
+| **T5** | P1 | **finished** | Walidacja i odmowy na działającym serwerze | M3, T1 | X4, X6 |
 | **T6** | P2 | `open` | Porażki i kompensacja end-to-end | L4, T1, W2 | X4 |
 | **T7** | P2 | `open` | Odzysk po zgubionej odpowiedzi | T1, W3 | — |
 | **T8** | P1 | `open` | Storage: indeksy, wersje, cleanery | L2, M2, R1, S1, T1 | — |
@@ -987,14 +986,78 @@ Pekao ma 2 wiersze EUR w 789 PLN, a cash flow jest jednowalutowy. Money.plus bie
 ### M8 · Wyciąg musi należeć do tego cash flow
 
 **PR:** `feat(ingestion): walidacja rachunku wyciągu wobec rachunku cash flow`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** M3, X7 · **Odblokowuje:** —
+**Priorytet:** P0 · **Status:** **finished (2026-12-28)** · **Zależy od:** M3, X7 · **Odblokowuje:** —
 
 Okresy obu wyciągów nachodzą się na cały 2025 rok, więc import Pekao do cash flow Nest przechodzi dziś po cichu: daty się zgadzają, kategorie powstają, 791 cash changes wchodzi, a błąd wychodzi dopiero przy atestacji salda. Rachunek właściciela jest w każdym wierszu (źródłowy dla wypłat, docelowy dla wpłat), więc da się to sprawdzić raz na sesję.
 
+**ZROBIONE 2026-12-28.** `ValidateRowsService.whoseStatementThisIs(...)` rozstrzyga, o czyj rachunek
+chodzi, a serwis pyta o to jako **pierwszą rzecz** — przed osądzeniem choćby jednego wiersza.
+
+**Reguła nie dostała własnej klasy, i to była korekta w trakcie.** Najpierw powstał rekord
+`StatementAccount(BankAccountId, int namedByRows, int rowsTotal)` w `policy/`. Przegląd obnażył dwie
+rzeczy po kolei: liczniki miały **jednego czytelnika w produkcji** — napis w komunikacie odmowy, przy
+regule bez żadnego progu — więc poszły; a bez nich został rekord o jednym polu, które samo jest typem
+wartości, czyli opakowanie bez zawartości. Została metoda prywatna w jedynym module, który ją woła.
+
+**Uzasadnienie wydzielenia, którego broniłem, nie wytrzymało pomiaru.** Twierdziłem, że osobna klasa
+kupuje tanie testy jednostkowe zamiast drogich komponentowych. Nieprawda: `@BeforeEach`
+`ValidateRowsComponentTest` **już istniał**, więc pięć nowych przypadków nie kosztowało setupu, a cały
+moduł nadal chodzi poniżej sekundy. Realna strata jest jedna i drobna — komunikat porażki mówi „sesja
+odrzucona" zamiast „wybrano ten rachunek". W zamian testy sprawdzają **skutek** (nic nie trafiło do
+magazynu), a nie wartość zwróconą przez funkcję.
+
+**To była blokada bez klucza.** `CashFlowSkeletonView.isSameAccount` powstało w X7 **wprost po to**, żeby
+M8 było wykonalne — i do dziś jego jedynymi wołającymi były własny test oraz `OwnedAccounts`, które
+odpowiada na inne pytanie (czy *kontrahent* jest kontem właściciela). Metoda istniała, nikt jej nie wołał,
+a zielony test dowodził tylko, że działa.
+
+**Reguła: większością, nie jednomyślnością — zmierzone.** Nest nazywa jeden rachunek we wszystkich 402
+wierszach, ale **Pekao nazywa swój główny w 784 z 791**, a pozostałe siedem wskazuje dwa inne rachunki
+(jeden zapisany gołym NRB). Reguła „każdy wiersz musi się zgadzać" odrzuciłaby prawdziwy wyciąg, a „weź
+pierwszy wiersz" oddałaby werdykt temu, od którego końca bank wyeksportował. **Milczenie nie jest
+niezgodnością:** wyciąg bez kolumn rachunku nie mówi nic o tym, czyj jest, więc `of` odpowiada pusto i
+import przechodzi — kontrola salda zostaje jako wolniejszy strażnik.
+
 **Definicja ukończenia:**
-- wyciąg innego rachunku → cała sesja odrzucona przed zapisem wierszy, z ErrorCode
-- komunikat podaje oba numery rachunków
-- test: fixture Pekao do cash flow Nest = odmowa
+- ✅ wyciąg innego rachunku → cała sesja odrzucona **przed zapisem wierszy**, `StepReply.rejected`
+  z `INGESTION_STATEMENT_ACCOUNT_MISMATCH` (422). `REJECTED`, nie `FAILED`: ponowienie nie sprawi, że plik
+  zacznie należeć do tego cash flow, a saga kompensuje porażkę i kończy odmowę
+- ✅ komunikat podaje **oba** numery plus ile wierszy stało za twierdzeniem — bo tylko właściciel wie,
+  który z dwóch jest pomyłką
+- ✅ test: fixture Pekao do cash flow Nest = odmowa (`IngestionValidationTest`)
+- ✅ **„przed zapisem wierszy" dowiedzione dopiero testem komponentowym** — i to była realna luka, znaleziona
+  po pytaniu „czy mamy to pokryte testami?". Test integracyjny **nie umie** tego sprawdzić: widzi padniętą
+  sesję z właściwym kodem, ale do magazynu wierszy nie zajrzy, bo czytanie ich przez HTTP to **S11**. Zostaje
+  mu licznik, który i tak byłby zerowy — asercja bliska pustej. `ValidateRowsComponentTest` ma repozytorium
+  w pamięci, więc może je po prostu zapytać: dwa nowe przypadki (odmowa z pustym `repository.rows`, oraz
+  przeciwny — wyciąg nazywający rachunek tego cash flow przechodzi i zapisuje 10 wierszy)
+- ✅ **sprawdzone sabotażem:** wyłączenie strażnika (`if (false && ...)`) wywala **trzy** testy naraz —
+  odmowę z pustym magazynem, większość po stronie obcego rachunku i kierunek kolumn
+- **uwaga na przyszłość:** wszystkie 11 wcześniejszych przypadków `ValidateRowsComponentTest` przechodziło
+  gałęzią „milczenie nie jest niezgodnością", bo ich wiersze mają `null` w obu kolumnach rachunku — ścieżki
+  odmowy nie dotykały wcale. **Zielony komplet testów komponentowych nie znaczy, że nowa gałąź jest pokryta**
+
+**ZNALEZISKO, naprawione przy okazji: prowizje bankowe były klasyfikowane jako przelewy własne.**
+`CanonicalRow.counterpartyAccount()` cofa się do przeciwnej kolumny, gdy semantyczna jest pusta — celowo,
+bo AI czasem zapisuje rachunek nie tam. Ale **31 wierszy fixture'u Nest nie ma kontrahenta w ogóle, 30 z
+nich to prowizje**, więc dla nich cofnięcie oddaje **własny rachunek właściciela**. Gdy ten rachunek jest
+w profilu — a po M8 musi zgadzać się z cash flow — każda prowizja stawała się przelewem między własnymi
+kontami i **wypadała z wydatków**. Prognoza zaniżałaby koszty banku po cichu.
+
+Defekt był utajony, bo test używał IBAN-u nieobecnego w pliku i cofnięcie nigdy nie trafiało. **M8 go
+uruchomiło, wymuszając zgodność rachunków.** Naprawa: `RowValidator` dostaje rachunek *tego* cash flow i
+wyklucza go — przy podmianie kolumn w źródle stoi **inny** rachunek właściciela, przy prowizji **ten sam**,
+i to jest jedyne, co te dwa przypadki rozróżnia. Dowodem jest `GoldenFileGroupingTest`: liczba grup spadła
+z 22 na 21, zanim to naprawiłem.
+
+**ZNALEZISKO: javadoc `FIXTURE_IBAN` kłamał.** Twierdził „IBAN, do którego należą kanoniczne fixture'y", a
+ta stała była numerem **niewystępującym w żadnym z nich**. Zastąpiona przez `NEST_IBAN` i `PEKAO_IBAN`, z
+liczbami wierszy. Dopóki nic nie porównywało rachunków, nieprawda w javadocu nie miała jak wyjść.
+
+**ZOSTAJE OTWARTE: v1 nadal wpuszcza cudzy wyciąg.** `bank-data-ingestion` nie ma tej walidacji i jej nie
+dostał — zadanie celowo obejmuje `ingestion-staging`, a v1 ginie w X4. Ale **v1 jest dziś ścieżką
+produkcyjną**, więc dziura, którą M8 opisuje, jest tam nadal otwarta aż do X4. Świadoma decyzja o zakresie,
+nie przeoczenie.
 
 **Pliki:** `vidulum-app-ingestion/ingestion-staging/`
 **Specyfikacja:** [11](ingestion-conductor-design/11-znaleziska-z-danych.md)
@@ -1079,9 +1142,9 @@ CategoryPlan wykonywany osobnym krokiem: rodzice przed dziećmi (bo apply(Catego
 Wiersze czytane stronicowo przez staging-api, HistoricalCashChange z nietkniętą skalą Money i strefą paidDate, dueDate = paidDate, bankTransactionId i flaga selfTransfer. Postęp jako StepReply(PARTIAL) co 50 wierszy — telemetria, która wreszcie ma konsumenta.
 
 **Definicja ukończenia:**
-- 381 wierszy → 381 wywołań i 381 par
+- 402 wiersze → 402 wywołania i 402 pary
 - ponowienie oddaje te same id (idempotencja po bankTransactionId)
-- wiersz, który padł, nie zatrzymuje pozostałych — ale **odmowa całego importu tak**: `CASHFLOW_CLOSED` kończy krok jako `REJECTED` bez 381 prób przeciwko cash flow, który odmówił pierwszej
+- wiersz, który padł, nie zatrzymuje pozostałych — ale **odmowa całego importu tak**: `CASHFLOW_CLOSED` kończy krok jako `REJECTED` bez 402 prób przeciwko cash flow, który odmówił pierwszej
 - ponad DoD: skala `Money`, strefa `paidDate`, `dueDate == paidDate` i `bankTransactionId` zamrożone osobnymi testami; postęp co 50 wierszy jako `PARTIAL`, monotonicznie rosnący
 
 **Pliki:** `vidulum-app-ingestion/ingestion-cashflow-writer/`
@@ -1491,13 +1554,40 @@ Conductor nie zależy od implementacji workera i nie zna AI, tylko writer pisze 
 ### T3 · Przepływ udany: AUTOPILOT na 402 wierszach
 
 **PR:** `test(ingestion): cały wyciąg wchodzi bez jednej decyzji usera`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** T1, Z4 · **Odblokowuje:** X1, X4
+**Priorytet:** P0 · **Status:** **finished (2026-12-28)** · **Zależy od:** T1, Z4 · **Odblokowuje:** X1, X4
 
-Faza IMPORTED, liczniki asercją całoobiektową, zero decyzji, 381 cash changes w cash flow, pozycje w prognozie w 36 miesiącach, 11 kategorii. Plus licznik żądań: dokładnie jedno zmieniające stan.
+Faza IMPORTED, liczniki, zero decyzji, cash changes w cash flow, pozycje w prognozie, kategorie. Plus
+licznik żądań: dokładnie jedno zmieniające stan.
+
+**ZROBIONE 2026-12-28.** Większość stała już od Z4 (`FirstImportEndToEndTest`): faza, liczniki, zero
+decyzji, 22 grupy, kategorie, zgodność liczby cash changes z `imported`, jedno żądanie. Brakowało
+**prognozy** — w teście nie było o niej ani słowa, a to jedyna asercja dowodząca, że pieniądze trafiły
+we **właściwe miesiące**, a nie tylko do cash flow. Import może przejść bezbłędnie i położyć wyciąg
+miesiąc obok; dlatego kontrakt niesie `ZonedDateTime`, a nie `LocalDate`.
+
+**Dwie liczby tego zadania były nieprawdziwe — zmierzone:**
+
+| | tablica mówiła | jest |
+|---|---|---|
+| cash changes | 381 | **402** (402 unikalne `bankTransactionId`, zero duplikatów, zero odrzuceń) |
+| kategorie | 11 | **4** — tyle słów użył bank, a fallback nie wymyśli więcej |
+| miesiące | 36 | **36** ✅ (2023-01 … 2025-12) |
+
+Ta sama liczba stała też w **T7** i w DoD **M3** — oba poprawione przy okazji. Tablica ostrzegała już
+(sekcja „Poprawione od razu"), że liczby z tamtego przykładu są ilustracyjne, a nie zmierzone; mimo to w
+prozie trzech zadań stały jak fakty i tak właśnie wchodzi się w asercję pod złą wartość.
 
 **Definicja ukończenia:**
-- asercje przez konstruktory, nie buildery
-- suma miesiąca z prognozy równa sumie wierszy tego miesiąca
+- ✅ asercje przez konstruktory, nie buildery — `MonthTotals` jest rekordem z własnym `equals`
+  porównującym przez `compareTo`, bo `1234.50` i `1234.5` to te same pieniądze, a `BigDecimal.equals`
+  się z tym nie zgadza
+- ✅ **suma miesiąca z prognozy równa sumie wierszy tego miesiąca** — 36 miesięcy, oczekiwanie liczone
+  z pliku, nie wypisane. Tabela 36 miesięcy w teście byłaby drugą kopią wyciągu, a kopia jest tym, co
+  się dezaktualizuje — czego „11 kategorii" wyżej jest dowodem
+- ✅ asercja pod `await()`, bo projekcja jest karmiona zdarzeniami i **spóźnia się za importem** —
+  osiągnięcie fazy IMPORTED nie wystarcza
+- ✅ **sprawdzone sabotażem:** doliczenie **jednego grosza** do jednego miesiąca wywala test (pełne okno
+  137 s, bo warunek nigdy nie trafia). Bez tego zielony test z własnym `equals` nie byłby dowodem
 
 **Pliki:** `vidulum-ingestion-tests/src/test/`
 **Specyfikacja:** [09](ingestion-conductor-design/09-ingestion-tests.md) §A
@@ -1520,13 +1610,52 @@ AWAITING_DECISION z nie więcej niż siedmioma pytaniami, jedno POST z pięcioma
 ### T5 · Walidacja i odmowy na działającym serwerze
 
 **PR:** `test(ingestion): odrzuty, duplikaty, miesiąc zaatestowany, kody HTTP`  
-**Priorytet:** P1 · **Status:** `open` · **Zależy od:** M3, T1 · **Odblokowuje:** X4, X6
+**Priorytet:** P1 · **Status:** **finished (2026-12-28)** — 6 z 8 scenariuszy; dwa nieosiągalne, powody niżej · **Zależy od:** M3, T1 · **Odblokowuje:** X4, X6
 
 Wiersze przed startPeriod i z przyszłości odrzucone z ErrorCode, ten sam plik dwa razy to 402 duplikaty i zero nowych cash changes, miesiąc ATTESTED odrzuca swoje wiersze, nieznany cash flow to 404, sesja innego usera to 404 a nie 403.
 
+**ZROBIONE 2026-12-28** — `IngestionValidationTest`, 6 testów. Rozdziela dwa rodzaje odmowy, bo to jest
+cały przedmiot zadania: **wiersz** kosztuje swój wiersz (odrzucony, policzony, pozostałe wchodzą, faza
+nadal `IMPORTED`), a **żądanie** kosztuje żądanie (sesja w ogóle nie powstaje, odpowiedź to status HTTP
+i `ErrorCode`).
+
 **Definicja ukończenia:**
-- odrzut nie daje PARTIALLY_IMPORTED
-- duplicateOfCashChangeId wskazuje realne CC
+- ✅ **odrzut nie daje PARTIALLY_IMPORTED** — 408 wierszy, 6 odrzuconych, 402 zaimportowane, faza
+  `IMPORTED` i `failure == null`. Sześć wierszy do obejrzenia to nie zepsuta sesja
+- ✅ **powód odrzutu dowiedziony różnicowo, bo inaczej się nie dało.** Per-wierszowe `ErrorCode` **nie są
+  na widoku sesji** — żyją w odpowiedzi kroku i docierają do ekranu przez `GET /rows`, czyli **S11**
+  (otwarte). Sama liczba „6" przeszłaby tak samo, gdyby te wiersze odrzucono za zły numer rachunku.
+  Dlatego drugi test uruchamia ten sam plik na cash flow z `startPeriod` 2021-01: cztery wczesne wiersze
+  wchodzą, dwa z przyszłości nadal nie (zegar stoi na 2026-01-15). Zmieniło się wyłącznie okno importu,
+  więc nic innego nie tłumaczy różnicy
+- ⚠️ **`duplicateOfCashChangeId` nie zostało sprawdzone** — to samo ograniczenie: pole jest per wiersz, a
+  wierszy sesji nie da się dziś odczytać przez HTTP. **Do dopisania przy S11**, które to zadanie
+  odblokowuje
+- ✅ ten sam wyciąg wyeksportowany ponownie → `duplicate == 402`, `imported == 0`
+- ✅ te same bajty pod inną nazwą pliku → **ta sama sesja**, jedna w Mongo
+- ✅ druga równoległa sesja w SETUP → **409** `INGESTION_SESSION_ALREADY_ACTIVE`
+- ✅ nieznany cash flow → **404** `CASHFLOW_NOT_FOUND`, sesja nie powstaje
+- ✅ sesja innego usera → 404 zamiast 403: pokryte wcześniej przez `IngestionTestBaseWorksTest`
+
+**Sprzeczność w specyfikacji 09 §B, rozstrzygnięta.** Dwa sąsiednie scenariusze przeczyły sobie: „ten sam
+plik dwa razy → `duplicate == 402`" i „te same bajty → ta sama sesja". `findBySha256` **nie filtruje po
+fazie**, więc identyczne bajty zawsze oddają pierwszą sesję i do sprawdzania duplikatów nigdy nie
+dochodzi. Test duplikatów używa więc pliku o **tych samych transakcjach i innych bajtach** — wyciąg
+wyeksportowany ponownie, wiersze w odwrotnej kolejności. To jest realne: banki eksportują od najnowszych
+albo od najstarszych, zależnie od tego, gdzie się kliknie.
+
+**Dwa scenariusze nieosiągalne, każdy z innego powodu — oba warte zadania:**
+- ❌ `shouldRefuseClosedCashFlow` — **nic w kodzie produkcyjnym nie ustawia `CashFlowStatus.CLOSED`**.
+  Strażnik jest (`skeleton.isClosed()` → `CASHFLOW_CLOSED`), ścieżki do tego stanu nie ma. Ten sam
+  kształt co X8: blokada jest, klucza nikt nie przekręca
+- ❌ `shouldRefuseImportIntoAttestedMonth` — `MakeMonthlyAttestationCommand` i handler istnieją, ale
+  nadawcę mają **wyłącznie w trzech generatorach testowych**; endpointu nie ma, i to jest właśnie **X8**.
+  Da się wysłać komendę przez `CommandGateway` wprost w teście, ale ten moduł z założenia rozmawia przez
+  HTTP, więc to decyzja do podjęcia przy X8, nie obejście do wprowadzenia po cichu
+
+**Przy okazji, wzorzec aktora:** pierwsza wersja testu budowała **drugą kopię żądania multipart**.
+Ścieżka błędu wylądowała w `IngestionHttpActor.startExpectingError`, gdzie dzieli konstrukcję żądania ze
+`start` — bo nazwa części i parametr `autonomyLevel` to dokładnie te szczegóły, które kopia przekręca.
 
 **Pliki:** `vidulum-ingestion-tests/src/test/`
 **Specyfikacja:** [09](ingestion-conductor-design/09-ingestion-tests.md) §B
@@ -1550,10 +1679,10 @@ Trzy scenariusze, trzy różne zachowania: klasyfikacja pada i import mimo to pr
 **PR:** `test(ingestion): wznowienie kroku dowodzi idempotencji end-to-end`  
 **Priorytet:** P2 · **Status:** `open` · **Zależy od:** T1, W3 · **Odblokowuje:** —
 
-Przełącznik testowy gubi StepReply z importu, harmonogram wznawia ten sam instructionId, a w cash flow jest dokładnie 381 cash changes, nie 762. To jedyny test, który dowodzi idempotencji na prawdziwym agregacie, a nie na atrapie.
+Przełącznik testowy gubi StepReply z importu, harmonogram wznawia ten sam instructionId, a w cash flow jest dokładnie **402** cash changes, nie 804. (Liczba poprawiona 2026-12-28 z 381 — T3 zmierzył, że fixture Nest daje 402 wiersze bez odrzuceń i bez duplikatów.) To jedyny test, który dowodzi idempotencji na prawdziwym agregacie, a nie na atrapie.
 
 **Definicja ukończenia:**
-- dokładnie 381 cash changes po wznowieniu
+- dokładnie 402 cash changes po wznowieniu
 - steps[] pokazuje dwie próby
 
 **Pliki:** `vidulum-ingestion-tests/src/test/`
@@ -3359,6 +3488,118 @@ padł przy pełnym przebiegu modułu. Dodane `Awaitility` na projekcję — to s
 APPLY_RESOLUTION — dwa znaczenia w jednym polu, pisane przez dwa ramiona `absorb()`. Asercja w teście
 mówi, czym to pole jest na końcu importu, a sama dwuznaczność należy do **M12**.
 
+### 2026-12-28 — wyciąg z cudzego konta wchodził po cichu, a prowizje udawały przelewy własne (M8)
+
+`vidulum-ingestion-staging` **66 testów**, `vidulum-ingestion-tests` **22** — zielone. M8 zamknięte.
+
+**To była blokada bez klucza — czwarty raz tego samego wzorca w ciągu jednego dnia.**
+`CashFlowSkeletonView.isSameAccount` powstało w X7 **wprost po to**, żeby M8 dało się zrobić, i przez cały
+ten czas jego jedynymi wołającymi były własny test i `OwnedAccounts` (odpowiadające na inne pytanie).
+Razem z `CashFlowStatus.CLOSED`, którego nic nie ustawia, i atestacją miesiąca bez endpointu — trzy
+mechanizmy obronne napisane i niepodłączone. **Zielony test na metodzie walidacyjnej dowodzi, że metoda
+działa, nie że ktoś jej używa.** Reguła na przyszłość: nowa metoda walidacyjna w kontrakcie bez wołającego
+w produkcji to nie jest skończone zadanie.
+
+**Reguła rozstrzygania: większością, nie jednomyślnością.** Nest nazywa jeden rachunek we wszystkich 402
+wierszach, ale **Pekao nazywa swój główny w 784 z 791**, a siedem pozostałych wskazuje dwa inne rachunki,
+jeden zapisany gołym NRB. „Każdy wiersz musi się zgadzać" odrzuciłoby prawdziwy wyciąg; „weź pierwszy
+wiersz" oddałoby werdykt temu, od którego końca bank wyeksportował. **Milczenie nie jest niezgodnością** —
+plik bez kolumn rachunku nie mówi nic o tym, czyj jest, i odrzucenie go byłoby wymyśleniem dowodu.
+
+**Znalezisko, które wyszło dopiero z wymuszenia zgodności: prowizje bankowe były przelewami własnymi.**
+`counterpartyAccount()` cofa się do przeciwnej kolumny, gdy semantyczna jest pusta — celowo, bo AI czasem
+zapisuje rachunek nie tam. Ale **31 wierszy Nesta nie ma kontrahenta w ogóle, 30 z nich to prowizje**, więc
+cofnięcie oddaje dla nich **własny rachunek właściciela**. Gdy ten rachunek jest w profilu — a po M8 musi
+zgadzać się z cash flow — każda prowizja stawała się transferem między własnymi kontami i **wypadała z
+wydatków**. Prognoza po cichu zaniżałaby koszty banku.
+
+Defekt był **utajony, nie nieobecny**: test używał IBAN-u nieobecnego w pliku, więc cofnięcie nigdy nie
+trafiało. **Wymuszenie jednej reguły uruchomiło drugi, dotąd nieosiągalny błąd** — i to jest argument za
+tym, żeby takie zmiany robić z pełnym przebiegiem testów, nie modułowym. Rozróżnienie jest subtelne, bo
+oba przypadki czytają **tę samą kolumnę**: przy podmianie kolumn stoi tam *inny* rachunek właściciela, przy
+prowizji *ten* cash flow. Naprawa: `RowValidator` dostaje rachunek swojego cash flow i wyklucza go.
+Dowodem był `GoldenFileGroupingTest` — liczba grup spadła z 22 na 21, zanim to naprawiłem.
+
+**Znalezisko: `FIXTURE_IBAN` miał kłamliwy javadoc.** „IBAN, do którego należą kanoniczne fixture'y" — a
+była to liczba **niewystępująca w żadnym z nich**, której jedyną zaletą była poprawność formatu. Dopóki nic
+nie porównywało rachunków, nieprawda nie miała jak wyjść. Zastąpione `NEST_IBAN` i `PEKAO_IBAN`, z liczbami
+wierszy w javadocu.
+
+**Luka w pokryciu, znaleziona dopiero na pytanie o pokrycie.** Po napisaniu walidacji miałem testy
+jednostkowe reguły, regresję prowizji i test end-to-end — i wyglądało to komplet. Nie było jednak dowodu na
+**najważniejsze zdanie z DoD: „odrzucona przed zapisem wierszy"**. Test integracyjny nie umie go postawić,
+bo do magazynu wierszy nie zajrzy (S11), a licznik, którego użyłem, byłby zerowy tak czy inaczej.
+`ValidateRowsComponentTest` mógł zapytać repozytorium wprost — ale **nie miał ani jednego przypadku
+odmowy**, bo jego wiersze mają `null` w kolumnach rachunku i wszystkie 11 testów przechodziło gałęzią
+„milczenie nie jest niezgodnością". **Komplet zielonych testów komponentowych nie znaczy, że nowa gałąź jest
+dotknięta.** Dołożone dwa przypadki i sabotaż; 66 → 68 testów modułu.
+
+**Reguła bez własnej klasy — dwie korekty pod rząd, obie na przeglądzie.** Walidacja wylądowała
+najpierw w rekordzie `StatementAccount(BankAccountId, int namedByRows, int rowsTotal)` w `policy/`.
+Pierwsze pytanie obnażyło liczniki: **jeden czytelnik w produkcji**, napis w komunikacie, przy regule bez
+progu — czyli dokładnie ten kształt pola, który cicho się dezaktualizuje. Drugie obnażyło resztę: rekord o
+jednym polu, które samo jest typem wartości, to opakowanie bez zawartości. Reguła jest dziś prywatną
+metodą w jedynym module, który ją woła.
+
+**Argument, którym broniłem wydzielenia, nie wytrzymał pomiaru** — i to jest lekcja z tego fragmentu.
+Twierdziłem, że osobna klasa kupuje tanie testy jednostkowe zamiast drogich komponentowych. Sprawdzone:
+`@BeforeEach` testu komponentowego **już istniał**, więc pięć nowych przypadków kosztowało zero setupu.
+**Koszt testowania przez serwis trzeba zmierzyć, a nie oszacować** — bo szacunek wyszedł na korzyść
+rozwiązania, które akurat napisałem.
+
+**Zakres świadomie niepełny: v1 nadal wpuszcza cudzy wyciąg.** `bank-data-ingestion` tej walidacji nie
+dostał, bo zadanie obejmuje `ingestion-staging`, a v1 ginie w X4 — ale **v1 jest dziś ścieżką produkcyjną**,
+więc dziura opisana w M8 jest tam otwarta do czasu X4.
+
+### 2026-12-28 — prognoza jako dowód, i trzy scenariusze, których nie da się wysterować (T3, T5)
+
+`vidulum-ingestion-tests`: **21 testów, 1:30, zielone.** T3 i T5 zrobione; T4 i T6 **nietknięte** — blokuje
+je odpowiednio 8 i 6 otwartych zadań, i nie są to testy, tylko moduły funkcjonalne (L1, R1 są wspólnym
+początkiem obu ścieżek).
+
+**T3: brakowało jedynej asercji, która cokolwiek dowodzi o skutku.** Reszta stała od Z4 — faza, liczniki,
+22 grupy, kategorie, jedno żądanie. Nie było **prognozy**, a import może przejść bezbłędnie i położyć
+wyciąg miesiąc obok; dokładnie dlatego kontrakt niesie `ZonedDateTime`, a nie `LocalDate`. Oczekiwanie
+liczone z pliku, nie wypisane: tabela 36 miesięcy byłaby drugą kopią wyciągu, a kopia jest tym, co się
+dezaktualizuje — czego „11 kategorii" z tego samego zadania jest dowodem.
+
+**Dwie liczby T3 były nieprawdziwe:** 381 cash changes → **402**, 11 kategorii → **4** (36 miesięcy się
+zgadzało). Ta sama 381 stała w T7 i w DoD M3 — poprawione. Tablica ostrzegała w sekcji „Poprawione od
+razu", że liczby z tamtego przykładu są ilustracyjne, a mimo to w prozie trzech zadań stały jak fakty.
+**Ostrzeżenie w jednym miejscu nie unieważnia liczby powtórzonej w trzech innych.**
+
+**Mój błąd, ten sam dwa razy w jednej sesji.** Pierwsza wersja pomocnika T3 dzieliła wiersze po
+przecinkach, z komentarzem twierdzącym, że plik nie cytuje pól zawierających przecinek. **Cytuje — 25 z
+402 wierszy**, np. `"Silva Silva, Warszawa"` — więc kwota wychodziła z sąsiedniej komórki. Identyczna
+pomyłka z `awk` kazała mi wcześniej zobaczyć sześć kategorii banku zamiast czterech. Naprawa to nie
+lepszy parser, tylko **produkcyjny** `CanonicalCsvParser`: druga implementacja CSV w teście to druga
+ścieżka mapowania.
+
+**T5: powodu odrzutu nie dało się zapytać, więc został dowiedziony różnicowo.** Per-wierszowe `ErrorCode`
+nie są na widoku sesji — wychodzą przez `GET /rows`, czyli **S11**. Sama liczba „6 odrzuconych"
+przeszłaby tak samo, gdyby odrzucono je za zły numer rachunku. Ten sam plik na cash flow ze `startPeriod`
+2021-01 wpuszcza cztery wczesne wiersze i nadal odrzuca dwa z przyszłości; zmieniło się wyłącznie okno
+importu. **Gdy nie da się zapytać o powód, różnica między dwoma przebiegami jest powodem.** To samo
+ograniczenie zostawia `duplicateOfCashChangeId` niesprawdzone — dług przypisany do S11.
+
+**Trzy rzeczy, których nie da się dziś wysterować, i każda jest osobnym znaleziskiem:**
+- **`CashFlowStatus.CLOSED` nie jest ustawiany nigdzie w kodzie produkcyjnym.** Strażnik istnieje
+  (`skeleton.isClosed()` → `CASHFLOW_CLOSED`), ścieżki do stanu nie ma
+- **atestacja miesiąca nie ma endpointu** — komenda i handler są, nadawcę mają tylko trzy generatory
+  testowe. To jest X8, i oba te przypadki mają ten sam kształt: blokada jest, klucza nikt nie przekręca
+- **wiersze sesji nie są czytelne przez HTTP** — S11
+
+**Sprzeczność w specyfikacji 09 §B.** „Ten sam plik dwa razy → `duplicate == 402`" i „te same bajty → ta
+sama sesja" nie mogą być prawdziwe naraz: `findBySha256` nie filtruje po fazie, więc identyczne bajty
+zawsze oddają pierwszą sesję. Test duplikatów używa pliku o **tych samych transakcjach i innych
+bajtach** — wyciąg wyeksportowany ponownie, wiersze odwrócone. Banki eksportują od najnowszych albo od
+najstarszych, zależnie od tego, gdzie się kliknie.
+
+**Sabotaż na asercji z własnym `equals`.** `MonthTotals` porównuje przez `compareTo`, bo `1234.50` i
+`1234.5` to te same pieniądze, a `BigDecimal.equals` się z tym nie zgadza — błąd w takim `equals`
+czyniłby wszystko równym i test byłby zielony na zawsze. Doliczenie **jednego grosza** do jednego
+miesiąca wywala go, po pełnym oknie 137 s, bo warunek nigdy nie trafia.
+
 ### 2026-12-28 — `exists` odpowiadało na swoje pytanie tym samym odczytem (X10 domknięte)
 
 **X10 zrobione w całości.** Ostatni punkt — usunięcie `exists` — też nie potrzebował X4, co jest
@@ -3546,7 +3787,7 @@ flowchart LR
     M5["M5 Zastosowanie rozstrzygnięcia, oznacze…"]:::done
     M6["M6 Chunkowanie polecenia walidacji"]:::p1
     M7["M7 Waluta wiersza wobec waluty cash flow"]:::p0
-    M8["M8 Wyciąg musi należeć do tego cash flow"]:::p0
+    M8["M8 Wyciąg musi należeć do tego cash flow"]:::done
     M9["M9 Która data rządzi miesiącem transakcji"]:::p2
     M12["M12 Autoryzacja, storno i rozliczenie to…"]:::p1
     M14["M14 Pusty kontrahent: opłata banku nie ma…"]:::p1
@@ -3581,9 +3822,9 @@ flowchart LR
     S20["S20 Pokrycie danych: luki, nachodzenie, z…"]:::p1
     T1["T1 Moduł testów integracyjnych i jego ba…"]:::done
     T2["T2 Reguły architektoniczne rodziny, zero…"]:::p0
-    T3["T3 Przepływ udany: AUTOPILOT na 402 wier…"]:::p0
+    T3["T3 Przepływ udany: AUTOPILOT na 402 wier…"]:::done
     T4["T4 Przepływ z decyzjami: ≤7 pytań, jedno…"]:::p1
-    T5["T5 Walidacja i odmowy na działającym ser…"]:::p1
+    T5["T5 Walidacja i odmowy na działającym ser…"]:::done
     T6["T6 Porażki i kompensacja end-to-end"]:::p2
     T7["T7 Odzysk po zgubionej odpowiedzi"]:::p2
     T8["T8 Storage: indeksy, wersje, cleanery"]:::p1
