@@ -21,7 +21,6 @@ import com.multi.vidulum.ingestion_conductor.api.value.GroupSummary;
 import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
 import com.multi.vidulum.ingestion_conductor.api.value.RejectedRow;
 import com.multi.vidulum.ingestion_staging.api.ValidationStatus;
-import com.multi.vidulum.ingestion_staging.policy.StatementAccount;
 import com.multi.vidulum.ingestion_staging.domain.DomainIngestionRowRepository;
 import com.multi.vidulum.ingestion_staging.domain.IngestionRowEntity;
 import com.multi.vidulum.common.error.ErrorCode;
@@ -258,14 +257,14 @@ public class ValidateRowsService {
     private Optional<StepReply> refusalIfAnotherAccount(ValidateRows instruction,
                                                         CashFlowSkeletonView skeleton, Instant now) {
 
-        Optional<StatementAccount> claimed = StatementAccount.of(instruction.rows());
-        if (claimed.isEmpty() || skeleton.isSameAccount(new BankAccountId(claimed.get().number()))) {
+        Optional<BankAccountId> claimed = whoseStatementThisIs(instruction.rows());
+        if (claimed.isEmpty() || skeleton.isSameAccount(claimed.get())) {
             return Optional.empty();
         }
 
-        StatementAccount statement = claimed.get();
+        BankAccountId statement = claimed.get();
         log.warn("session {} carries a statement for {} but the cash flow is for {} - refusing",
-                instruction.sessionId(), statement.number(), skeleton.bankAccount().value());
+                instruction.sessionId(), statement.value(), skeleton.bankAccount().value());
 
         // REJECTED, not FAILED: retrying will not make the file belong to this cash flow, and the saga
         // compensates a failure while it ends a refusal.
@@ -275,10 +274,51 @@ public class ValidateRowsService {
                 IngestionStep.VALIDATE,
                 instruction.instructionId(),
                 new Failure(ErrorCode.INGESTION_STATEMENT_ACCOUNT_MISMATCH,
-                        statement.mismatchAgainst(skeleton.bankAccount().value()),
+                        // Both numbers, because only the owner can tell which of the two is the
+                        // mistake: the wrong file uploaded, or the cash flow made for the wrong account.
+                        "this statement is for account " + statement.value()
+                                + " but this cash flow is for " + skeleton.bankAccount().value(),
                         false,
                         IngestionStep.VALIDATE),
                 now));
+    }
+
+
+    /**
+     * Whose account this statement is about, decided once for the whole file.
+     *
+     * <p><b>By majority, not by agreement.</b> Measured on the two fixtures: Nest names one account on
+     * all 402 rows, but Pekao names its main account on <b>784 of 791</b> and three other spellings on
+     * the remaining seven - a second account of the owner's, and one written as a bare NRB. A rule
+     * requiring every row to match would refuse a real statement; a rule reading the first row would
+     * hand the verdict to whichever end the bank exported from.
+     *
+     * <p><b>Silence is not a mismatch.</b> A statement whose account columns are all empty says nothing
+     * about whose it is, and refusing it would be inventing evidence. Some banks do not export the
+     * column at all, so this answers empty and the import goes on - balance attestation is still there
+     * as the slower check.
+     *
+     * <p>Whole-file rather than per-row: the owner's account appears in every row, so asking 402 times
+     * answers the same thing 402 times, and a row is not individually wrong for coming from another
+     * account - the <b>file</b> is.
+     */
+    private static Optional<BankAccountId> whoseStatementThisIs(List<CanonicalRow> rows) {
+        Map<BankAccountId, Integer> counted = new LinkedHashMap<>();
+        for (CanonicalRow row : rows) {
+            String account = row.ownerAccount();
+            if (account != null && !account.isBlank()) {
+                // BankAccountId strips whitespace and upper-cases, so two spellings of one account
+                // count as one. A hand-written trim() here would be a weaker second copy of a
+                // normalisation the type already does, and would let a spreadsheet's
+                // "'98124014441111001078171074" split the majority.
+                counted.merge(new BankAccountId(account), 1, Integer::sum);
+            }
+        }
+        return counted.entrySet().stream()
+                // Highest count wins; ties go to the first seen, so the answer is stable for a given
+                // file rather than depending on map iteration.
+                .max(Map.Entry.comparingByValue())
+                .map(Map.Entry::getKey);
     }
 
 }

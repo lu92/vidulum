@@ -288,7 +288,7 @@ class ValidateRowsComponentTest {
                 .isFalse();
         assertThat(reply.failure().message())
                 .contains(SOMEBODY_ELSES_ACCOUNT)
-                .contains("PL93187010452083105656550001");
+                .contains(THIS_CASH_FLOW);
 
         assertThat(repository.rows)
                 .withFailMessage("ten rows were staged for a statement that was refused - the check ran "
@@ -300,19 +300,112 @@ class ValidateRowsComponentTest {
     @Test
     void shouldAcceptAStatementNamingThisCashFlowsOwnAccount() {
         StepReply reply = service.validate(
-                instruction(rowsFrom("PL93187010452083105656550001", 10)));
+                instruction(rowsFrom(THIS_CASH_FLOW, 10)));
 
         assertThat(reply.status()).isEqualTo(StepStatus.SUCCEEDED);
         assertThat(repository.rows).hasSize(10);
     }
 
+    /**
+     * The majority rule, asserted through the refusal because that is where it is now decided.
+     *
+     * <p>Four rows name this cash flow's account and one names somebody else's; the statement belongs to
+     * the majority, so it goes in. Measured shape, not a hypothetical: Pekao names its main account on
+     * 784 of 791 rows and three other spellings on the rest - requiring unanimity would refuse it.
+     */
+    @Test
+    void shouldDecideWhoseStatementItIsByMajorityRatherThanAgreement() {
+        List<CanonicalRow> mostlyMine = new ArrayList<>(rowsFrom(THIS_CASH_FLOW, 4, "MINE"));
+        mostlyMine.addAll(rowsFrom(SOMEBODY_ELSES_ACCOUNT, 1, "THEIRS"));
+
+        StepReply reply = service.validate(instruction(mostlyMine));
+
+        assertThat(reply.status())
+                .withFailMessage("one row from another account is not a reason to refuse a statement")
+                .isEqualTo(StepStatus.SUCCEEDED);
+        assertThat(repository.rows).hasSize(5);
+    }
+
+    /** And the mirror: a majority from another account refuses, however many of ours are mixed in. */
+    @Test
+    void shouldRefuseWhenTheMajorityNamesAnotherAccount() {
+        List<CanonicalRow> mostlyTheirs = new ArrayList<>(rowsFrom(SOMEBODY_ELSES_ACCOUNT, 4, "THEIRS"));
+        mostlyTheirs.addAll(rowsFrom(THIS_CASH_FLOW, 1, "MINE"));
+
+        StepReply reply = service.validate(instruction(mostlyTheirs));
+
+        assertThat(reply.status()).isEqualTo(StepStatus.REJECTED);
+        assertThat(repository.rows).isEmpty();
+    }
+
+    /**
+     * Silence is not a mismatch: a statement with no account columns says nothing about whose it is.
+     *
+     * <p>This is also why the other twelve tests in this class never touch the account check at all -
+     * {@link #row} names no account, so they all travel this branch.
+     */
+    @Test
+    void shouldNotRefuseAStatementThatNamesNoAccountAtAll() {
+        StepReply reply = service.validate(instruction(rows(10)));
+
+        assertThat(reply.status()).isEqualTo(StepStatus.SUCCEEDED);
+        assertThat(repository.rows).hasSize(10);
+    }
+
+    /**
+     * Two spellings of one account are one account - the reason the count is keyed on
+     * {@code BankAccountId} rather than on a trimmed {@code String}.
+     *
+     * <p>Without the type's normalisation these five rows would split three ways and the majority would
+     * go to whichever spelling happened to appear most, which on a thinner file could refuse it.
+     */
+    @Test
+    void shouldCountSpellingsOfOneAccountAsOne() {
+        List<CanonicalRow> mixedSpellings = new ArrayList<>(rowsFrom(THIS_CASH_FLOW, 2, "UPPER"));
+        mixedSpellings.addAll(rowsFrom(THIS_CASH_FLOW.toLowerCase(), 2, "LOWER"));
+        mixedSpellings.addAll(rowsFrom(" " + THIS_CASH_FLOW + " ", 1, "SPACED"));
+
+        StepReply reply = service.validate(instruction(mixedSpellings));
+
+        assertThat(reply.status())
+                .withFailMessage("all five rows name this cash flow's account, however it is written")
+                .isEqualTo(StepStatus.SUCCEEDED);
+        assertThat(repository.rows).hasSize(5);
+    }
+
+    /** Money coming in names the owner in the target column, money going out in the source. */
+    @Test
+    void shouldReadTheOwnersAccountFromWhicheverColumnTheDirectionImplies() {
+        assertThat(service.validate(instruction(List.of(inflowFrom(SOMEBODY_ELSES_ACCOUNT)))).status())
+                .as("an INFLOW whose target is another account is another account's statement")
+                .isEqualTo(StepStatus.REJECTED);
+    }
+
+    private static final String THIS_CASH_FLOW = "PL93187010452083105656550001";
+
     private static final String SOMEBODY_ELSES_ACCOUNT = "PL98124014441111001078171074";
+
+    /** An INFLOW: the owner's account is the target, the counterparty is the source. */
+    private static CanonicalRow inflowFrom(String ownerAccount) {
+        return new CanonicalRow(BankTransactionId.of("TXN-IN-1"), "PENSJA", null, "Przelewy przychodzące",
+                new BigDecimal("4200.00"), "PLN", Type.INFLOW, LocalDate.parse("2023-06-01"), null,
+                "PL27114020040000300201355387", ownerAccount, null, null,
+                PaymentMethod.TRANSFER, TransactionClassification.UNKNOWN, null, null);
+    }
 
     /** Rows that name an account, unlike {@link #row} - which names none and so is never refused. */
     private static List<CanonicalRow> rowsFrom(String ownerAccount, int count) {
+        return rowsFrom(ownerAccount, count, "TXN-ACC");
+    }
+
+    /**
+     * @param idPrefix distinct per call, because a row is keyed by its bank transaction id - two calls
+     *                 sharing a prefix overwrite each other in the store and the count comes out short
+     */
+    private static List<CanonicalRow> rowsFrom(String ownerAccount, int count, String idPrefix) {
         List<CanonicalRow> rows = new ArrayList<>();
         for (int i = 0; i < count; i++) {
-            rows.add(new CanonicalRow(BankTransactionId.of("TXN-ACC-" + i), "ŻABKA SHOP", null,
+            rows.add(new CanonicalRow(BankTransactionId.of(idPrefix + "-" + i), "ŻABKA SHOP", null,
                     "Zakupy kartą", new BigDecimal("21.99"), "PLN", Type.OUTFLOW,
                     LocalDate.parse("2023-06-0" + (i % 9 + 1)), null,
                     ownerAccount, "PL27114020040000300201355387", "ŻABKA", 0.92,
