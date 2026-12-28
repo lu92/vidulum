@@ -571,7 +571,8 @@ X/Y jest denominowane w Y.** `BrokerQuotationProvider.onPriceChange` przyjmuje e
 wiarę — fixture opublikował `USD/EUR` z ceną „0.95 USD" i system to przyjął. Tuż obok, w tym samym
 artefakcie, `FxRate.convert` **ma** tę walidację i rzuca. Poprawka fixture'u usuwa objaw, nie lukę; ta
 luka jest tej samej klasy co K15, tylko warstwę dalej. Zadanie należy do `vidulum-quotation`, więc nie ma
-go na tej tablicy — do założenia tam, gdzie żyją zadania rodziny market.
+go na tej tablicy — spisane osobno w
+[`2026-12-29-quote-currency-validation.md`](2026-12-29-quote-currency-validation.md).
 - **fałszywy alarm, warto wiedzieć:** `AggregatedPortfolio` sumuje po aktywach, ale to `Quantity.plus`,
   nie `Money.plus` — inny typ, nietknięty
 
