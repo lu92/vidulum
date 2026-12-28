@@ -1472,6 +1472,13 @@ Conductor nie zależy od implementacji workera i nie zna AI, tylko writer pisze 
 - ✅ **3 z 13 reguł stoją od 2026-12-28** — `IngestionBoundariesArchTest` powstał przy T13:
   „tylko writer pisze do cash flow", „tylko staging pyta o zaimportowane", „rodzina nie bierze
   kompozytu". Plik istnieje, więc pozostałe dziesięć dopisuje się do niego, nie tworzy od zera
+- **dwie dalsze reguły stanęły poza tym plikiem, i to nie jest niedbalstwo** — granica kontraktu cash
+  flow dotyczy też `recurring-rules`, którego `vidulum-ingestion-tests` **nie ma na classpathzie**.
+  Poszły więc do `ModuleBoundariesArchTest` w `vidulum-app`, jedynym module widzącym wszystko:
+  `recurringRulesDoesNotTakeTheWholeCashFlowContract` i
+  `nobodyButTheWriterAndV1WritesAStatementIntoACashFlow` (szersza od odpowiednika w rodzinie, z jawnym
+  zwolnieniem dla v1 do czasu X4). **Każda reguła ma w javadocu zapisane, czemu mieszka w tym module,
+  a nie w drugim** — razem pięć reguł granicznych zamiast 47 odmów
 - **potwierdzone empirycznie, czemu TU, a nie w `ModuleBoundariesArchTest`:** te trzy reguły napisano
   najpierw w `vidulum-app` i **przeszły jako puste** — bootstrap nie zależy od żadnego modułu rodziny
   conductora, więc reguła nie dopasowała ani jednej klasy. Wyłapał to `failOnEmptyShould` ArchUnita,
@@ -1990,9 +1997,23 @@ Macierz z 2026-12-27 (`bank-data-ingestion` znika w X4):
 - **`exists` i `rollbackImport` zostały na kompozycie** zamiast wejść do wąskich interfejsów, bo ich
   jedynym konsumentem jest v1. To skasowało dwie odmowy za darmo; `rollbackImport` przenosi się do
   `CashFlowImportModuleApi` przy W2
-- **nazwy zmiennych poszły za typami:** `cashFlowApi` → `cashFlowSkeletons` (conductor, staging),
-  `cashFlowImport` (writer), `cashFlowImports` (zapytanie o zaimportowane). Atrapy też — dwie nazywały
-  się `CountingCashFlowApi` w różnych modułach i robiły co innego
+- **nazwy zmiennych poszły za typami, wedle reguły: pole = typ bez `Module`, lowerCamel** —
+  `cashFlowSkeletonApi` · `cashFlowImportQueryApi` · `cashFlowImportApi` ·
+  `cashFlowExpectedChangesApi`. Pierwsza wersja miała liczbę mnogą dla odczytu (`cashFlowSkeletons`)
+  i pojedynczą dla zapisu (`cashFlowImport`), bo rozumowałem o danych — a pole trzyma **kontrakt**,
+  nie dane, więc po dodaniu sufiksu `Api` liczba mnoga przestała mieć sens. Atrapy też przemianowane:
+  dwie nazywały się `CountingCashFlowApi` w różnych modułach i robiły co innego
+- **v1 celowo nietknięte:** dziewięć klas `bank_data_ingestion` nadal ma `CashFlowModuleApi cashFlowApi`.
+  Biorą kompozyt i giną w całości w X4 — przemianowanie pola w module skazanym na usunięcie to praca do
+  kosza razem z nim
+- ✅ **ZROBIONE 2026-12-28 — `recurring-rules` też zawężone**, choć pierwotny zakres X10 tego nie
+  obejmował: `CashFlowCategoryValidator` → `CashFlowSkeletonModuleApi`, `RecurringRuleExecutor` i
+  `PreviewDeleteImpactQueryHandler` → `CashFlowExpectedChangesModuleApi`. **Po tym żaden moduł poza v1
+  nie bierze kompozytu.**
+- **samo zawężenie produkcji niczego by nie dowiodło.** Po podmianie pól testy przeszły od razu, co było
+  sygnałem ostrzegawczym, nie sukcesem: trzy testy robiły `mock(CashFlowModuleApi.class)`, a mock
+  kompozytu przechodzi przez wąski parametr, bo kompozyt go rozszerza. **Mocki również zawężone** —
+  inaczej zawężenie kompilowałoby się i nie ćwiczyło niczego
 - **przy okazji dwa defekty w kontrakcie:** javadoc `rollbackImport` **wisiał osierocony** nad
   `appendExpected` (dwa bloki pod rząd, metoda bez dokumentacji), a javadoc `importHistorical`
   twierdził „Not idempotent, and that is a real gap… a bank's transaction id has nowhere to go" —
@@ -3317,6 +3338,57 @@ padł przy pełnym przebiegu modułu. Dodane `Awaitility` na projekcję — to s
 **Przy okazji odnotowane:** `counters.resolved()` znaczy **grupy** po RESOLVE i **wiersze** po
 APPLY_RESOLUTION — dwa znaczenia w jednym polu, pisane przez dwa ramiona `absorb()`. Asercja w teście
 mówi, czym to pole jest na końcu importu, a sama dwuznaczność należy do **M12**.
+
+### 2026-12-28 — kontrakt podzielony, 47 odmów skasowanych, i reguła, która przeszła jako pusta (T13, X10 ⑥)
+
+Pełny reaktor zielony: **39 modułów, 2226 testów, 9:17** — przyrost o dokładnie 3, tyle ile nowych
+reguł ArchUnit. **T13 zrobione, X10 zostaje `open`** tylko na to, co naprawdę czeka na X4.
+
+**Bramka, która nie istniała.** Tablica twierdziła, że T13 czeka na X10, a X10 na X4 — domknięcie
+przechodnie dawało **19 otwartych zadań**, czyli praktycznie całą resztę migracji. Uzasadnienie brzmiało:
+podział objąłby `exists` i `rollbackImport`, „których główny konsument znika w X4". Zmierzone po polu
+kontraktu, nie po nazwie metody: `exists` ma **dwóch** konsumentów, obu w v1, a `rollbackImport` ma już
+właściciela w v2 (writer, specyfikacja 08). X4 nie rozstrzyga żadnej z nich. Obie zostały na
+**kompozycie**, cztery wąskie interfejsy powstały od razu, a T13 wykonało się bez X10.
+
+**Pierwszy pomiar był mój własny błąd.** Szukałem `.exists(` w całym repo i złapałem
+`cacheService.exists` w `bank-data-adapter`, z czego ogłosiłem, że `exists` przeżywa X4. Nie przeżywa —
+tablica miała rację. **Mierzyć po typie pola, nie po nazwie metody.**
+
+**Klastry wyszły inne, niż zakładała tablica.** Zakładano trzy, z `alreadyImported` w klastrze importu.
+Staging potrzebuje `skeletonOf` **i** `alreadyImported`, a writer żadnego z nich — gdyby `alreadyImported`
+siedziało z zapisem, staging odmawiałby trzech metod zamiast zera. Osobny interfejs ma też powód
+kosztowy: skeleton jest O(1) niezależnie od historii, `alreadyImported` rośnie z nią, i to jest dokładnie
+powód, dla którego kontrakt odmawia bycia polem skeletonu.
+
+**Reguła napisana w złym module przeszła jako pusta.** Trzy reguły granicy trafiły najpierw do
+`ModuleBoundariesArchTest` w `vidulum-app` — i **nie dopasowały ani jednej klasy**, bo bootstrap nie
+zależy od żadnego modułu rodziny conductora. Wyłapał to `failOnEmptyShould` ArchUnita, nie przegląd kodu.
+Przeniesione do `vidulum-ingestion-tests`. Natomiast reguły o `recurring-rules` musiały pójść **z
+powrotem** do `vidulum-app`, bo ten moduł testowy z kolei nie widzi recurring-rules. Wniosek na przyszłość:
+**zanim napiszesz regułę ArchUnit, sprawdź, czy jej cel jest na classpathzie tego modułu** — i potwierdź
+sabotażem, bo zielony test w złym miejscu niczego nie dowodzi.
+
+**Sabotaż dwa razy, i raz był nierozstrzygający.** `install -DskipTests` **kompiluje** testy, więc build
+padł, zanim zepsuty jar powstał — reguła przeszła na starym artefakcie i wyglądało to na dowód.
+Dopiero `-Dmaven.test.skip=true` przepchnął sabotaż do jara i reguła zgłosiła dwa naruszenia.
+
+**Zielone testy po zawężeniu też bywają sygnałem ostrzegawczym.** W `recurring-rules` podmiana pól na
+wąskie typy skompilowała się i przeszła od razu — bo trzy testy robiły `mock(CashFlowModuleApi.class)`,
+a mock kompozytu przechodzi przez wąski parametr. Zawężenie nie ćwiczyło niczego, dopóki mocki nie
+zostały zawężone razem z polami.
+
+**Dwa defekty w kontrakcie, które ujawnił dopiero rozdział plików.** Javadoc `rollbackImport` **wisiał
+osierocony** nad `appendExpected` — dwa bloki pod rząd, a sama metoda bez dokumentacji. A javadoc
+`importHistorical` twierdził „Not idempotent, and that is a real gap… a bank's transaction id has nowhere
+to go in `CashChangeSnapshot`" — nieaktualne od dnia wcześniej, bo `CashFlow.findImported` zwraca id z
+pierwszego importu i nic nie zapisuje. **Kontrakt mówił konsumentom coś odwrotnego niż prawda.**
+
+**Bilans odmów: 47 → 2.** Zostały dwie w writerze, odporne na podział interfejsu: `ProvisionCategoriesService`
+i `ImportRowsService` to dwie usługi jednego modułu o jednej roli, a test komponentowy ćwiczy jedną naraz.
+Obie noszą javadoc mówiący to wprost. Liczba wróci do ~10 po X9 i X2, gdy `CashFlowImportModuleApi` urośnie
+do pięciu metod — **nie dzielić tego z wyprzedzeniem**, rozcięcie będzie tanie, gdy konsumenci już
+wstrzykują wąskie typy.
 
 ### 2026-12-27 — jedna nazwa i para zamiast rekordu (X10 w połowie)
 
