@@ -64,7 +64,15 @@ class GoldenFileGroupingTest {
     private static final Instant NOW = Instant.parse("2026-01-15T10:00:00Z");
     private static final CashFlowId CASH_FLOW = CashFlowId.of("CF10000001");
     private static final SessionId SESSION = SessionId.of("ING-7f3a9c21");
-    private static final String OWNERS_IBAN = "PL61109010140000071219812874";
+    /**
+     * The account the Nest fixture is actually about, and since M8 it has to be.
+     *
+     * <p>It used to be an unrelated IBAN, which worked only because nothing compared the statement's
+     * account with the cash flow's. Now {@code ValidateRowsService} refuses a statement from another
+     * account before judging a single row, so a fixture and the cash flow it is imported into must
+     * name the same one - as they would in life.
+     */
+    private static final String OWNERS_IBAN = "PL93187010452083105656550001";
 
     /** The oldest row in the Nest fixture is 2023-01-13, so the cash flow starts that month. */
     private static final YearMonth START_PERIOD = YearMonth.of(2023, 1);

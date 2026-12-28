@@ -233,10 +233,36 @@ class RowValidatorTest {
 
     // ————————————————————————————————————————————————————— fixtures
 
+    /** The cash flow under test is for an account none of these fixtures names as a counterparty. */
+    private static final String THIS_CASH_FLOWS_ACCOUNT = "PL93187010452083105656550001";
+
     private static RowValidator validator(ImportWindow window, MonthStatuses months,
                                           ImportedTransactions imported, List<String> owned,
                                           boolean cashFlowIsOpen) {
-        return new RowValidator(window, months, imported, OwnedAccounts.of(owned), cashFlowIsOpen);
+        return new RowValidator(window, months, imported, OwnedAccounts.of(owned),
+                OwnedAccounts.of(List.of(THIS_CASH_FLOWS_ACCOUNT)), cashFlowIsOpen);
+    }
+
+    /**
+     * A bank fee has no counterparty, so {@code counterpartyAccount()} falls back to the owner's own
+     * column - and that must not read as a transfer between the owner's accounts.
+     *
+     * <p>Found when M8 forced a cash flow and its statement to name the same account: 30 of the Nest
+     * fixture's 31 counterparty-less rows are bank fees, and every one of them became a self-transfer,
+     * which takes a fee out of spending altogether.
+     */
+    @Test
+    void shouldNotCallAFeeWithNoCounterpartyASelfTransfer() {
+        RowValidator validator = validator(openWindow(), allMonthsOpen(), ImportedTransactions.none(),
+                List.of(THIS_CASH_FLOWS_ACCOUNT), false);
+
+        RowValidator.Verdict verdict =
+                validator.judge(transfer(THIS_CASH_FLOWS_ACCOUNT, null), NOW);
+
+        assertThat(verdict.selfTransfer())
+                .withFailMessage("the fallback handed back this cash flow's own account, which is not "
+                        + "another account of the owner's - a fee is spending")
+                .isFalse();
     }
 
     private static ImportWindow openWindow() {

@@ -5,7 +5,9 @@ import com.multi.vidulum.cashflow.api.CashFlowSkeletonModuleApi;
 import com.multi.vidulum.cashflow.api.Type;
 import com.multi.vidulum.cashflow.api.forecast.CashFlowForecastApi;
 import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
+import com.multi.vidulum.common.BankAccountId;
 import com.multi.vidulum.common.Money;
+import com.multi.vidulum.common.error.ErrorCode;
 import com.multi.vidulum.ingestion_canonical.CanonicalRow;
 import com.multi.vidulum.ingestion_canonical.GroupKey;
 import com.multi.vidulum.ingestion_conductor.api.Failure;
@@ -16,8 +18,10 @@ import com.multi.vidulum.ingestion_conductor.api.StepReply;
 import com.multi.vidulum.ingestion_conductor.api.saga.validate_rows.ValidateRows;
 import com.multi.vidulum.ingestion_conductor.api.value.DuplicateRow;
 import com.multi.vidulum.ingestion_conductor.api.value.GroupSummary;
+import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
 import com.multi.vidulum.ingestion_conductor.api.value.RejectedRow;
 import com.multi.vidulum.ingestion_staging.api.ValidationStatus;
+import com.multi.vidulum.ingestion_staging.policy.StatementAccount;
 import com.multi.vidulum.ingestion_staging.domain.DomainIngestionRowRepository;
 import com.multi.vidulum.ingestion_staging.domain.IngestionRowEntity;
 import com.multi.vidulum.common.error.ErrorCode;
@@ -36,6 +40,7 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 
 /**
@@ -77,11 +82,23 @@ public class ValidateRowsService {
 
         try {
             CashFlowSkeletonView skeleton = cashFlowSkeletonApi.skeletonOf(instruction.cashFlowId());
+
+            // Step 0a of specification 05, and the first thing asked: a statement from another account
+            // is not a file with bad rows, it is the wrong file. Asked before anything is written,
+            // because the alternative is what happens today - the periods of the two fixtures overlap
+            // for the whole of 2025, so Pekao's statement imports into a Nest cash flow in silence and
+            // the only complaint arrives at balance attestation, long after the money is in.
+            Optional<StepReply> wrongAccount = refusalIfAnotherAccount(instruction, skeleton, now);
+            if (wrongAccount.isPresent()) {
+                return wrongAccount.get();
+            }
+
             RowValidator validator = new RowValidator(
                     skeleton.importWindow(),
                     forecastApi.monthStatusesOf(instruction.cashFlowId()),
                     cashFlowImportQueryApi.alreadyImported(instruction.cashFlowId()),
                     instruction.ownedAccounts(),
+                    OwnedAccounts.of(List.of(skeleton.bankAccount().value())),
                     skeleton.isOpen());
 
             List<IngestionRowEntity> stored = new ArrayList<>();
@@ -225,4 +242,43 @@ public class ValidateRowsService {
             }
         }
     }
+
+    /**
+     * Why this cash flow would refuse the whole statement, or empty if it recognises the account.
+     *
+     * <p><b>The check the contract was given a method for and nobody called.</b>
+     * {@code CashFlowSkeletonView.isSameAccount} shipped with X7 specifically so this could be asked,
+     * and until now its only callers were its own test and {@code OwnedAccounts} - which answers a
+     * different question, about the <i>counterparty</i> being one of the owner's accounts.
+     *
+     * <p>It tolerates the spellings a real file uses: {@code isSameAccount} drops a country prefix when
+     * exactly one side carries one, so a bare NRB in the statement still matches an IBAN on the cash
+     * flow. What it will not tolerate is a different account.
+     */
+    private Optional<StepReply> refusalIfAnotherAccount(ValidateRows instruction,
+                                                        CashFlowSkeletonView skeleton, Instant now) {
+
+        Optional<StatementAccount> claimed = StatementAccount.of(instruction.rows());
+        if (claimed.isEmpty() || skeleton.isSameAccount(new BankAccountId(claimed.get().number()))) {
+            return Optional.empty();
+        }
+
+        StatementAccount statement = claimed.get();
+        log.warn("session {} carries a statement for {} but the cash flow is for {} - refusing",
+                instruction.sessionId(), statement.number(), skeleton.bankAccount().value());
+
+        // REJECTED, not FAILED: retrying will not make the file belong to this cash flow, and the saga
+        // compensates a failure while it ends a refusal.
+        return Optional.of(StepReply.rejected(
+                instruction.sessionId(),
+                stepIdOf(instruction),
+                IngestionStep.VALIDATE,
+                instruction.instructionId(),
+                new Failure(ErrorCode.INGESTION_STATEMENT_ACCOUNT_MISMATCH,
+                        statement.mismatchAgainst(skeleton.bankAccount().value()),
+                        false,
+                        IngestionStep.VALIDATE),
+                now));
+    }
+
 }
