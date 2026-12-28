@@ -1,14 +1,7 @@
 package com.multi.vidulum.cashflow.infrastructure;
 
-import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.cashflow.CashFlowIntegrationTest;
-import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
-import com.multi.vidulum.cashflow.api.HistoricalCashChange;
-import com.multi.vidulum.cashflow.api.RollbackResult;
-import com.multi.vidulum.cashflow.api.DeletedExpectedCashChanges;
-import com.multi.vidulum.cashflow.api.ExpectedCashChange;
-import com.multi.vidulum.cashflow.api.CashChangeCountsByStatus;
-import com.multi.vidulum.cashflow.api.Type;
+import com.multi.vidulum.cashflow.api.*;
 import com.multi.vidulum.cashflow.api.error.CashFlowNotFoundException;
 import com.multi.vidulum.cashflow.api.error.CategoryAlreadyExistsException;
 import com.multi.vidulum.cashflow.api.error.ImportDateOutsideSetupPeriodException;
@@ -16,11 +9,7 @@ import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
 import com.multi.vidulum.cashflow.api.view.ImportedTransactions;
 import com.multi.vidulum.cashflow.app.CashFlowHttpActor;
 import com.multi.vidulum.cashflow.domain.snapshots.CashChangeSnapshot;
-import com.multi.vidulum.common.CashChangeId;
-import com.multi.vidulum.common.CashFlowId;
-import com.multi.vidulum.common.CategoryName;
-import com.multi.vidulum.common.Money;
-import com.multi.vidulum.common.UserId;
+import com.multi.vidulum.common.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -29,9 +18,9 @@ import org.springframework.web.client.RestClient;
 
 import java.math.BigDecimal;
 import java.time.YearMonth;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
-import java.time.ZonedDateTime;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -139,15 +128,6 @@ class HttpCashFlowModuleApiIntegrationTest extends CashFlowIntegrationTest {
         assertThatThrownBy(() -> httpApi.skeletonOf(unknown))
                 .isInstanceOf(CashFlowNotFoundException.class)
                 .hasMessageContaining("CF99999999");
-    }
-
-    @Test
-    @DisplayName("exists over HTTP answers both ways without manufacturing a boolean from a 404")
-    void shouldAnswerExistsOverHttp() {
-        CashFlowId existing = CashFlowId.of(actor.createCashFlow(userId, uniqueName(), "GBP"));
-
-        assertThat(httpApi.exists(existing)).isTrue();
-        assertThat(httpApi.exists(CashFlowId.of("CF99999999"))).isFalse();
     }
 
     @Test

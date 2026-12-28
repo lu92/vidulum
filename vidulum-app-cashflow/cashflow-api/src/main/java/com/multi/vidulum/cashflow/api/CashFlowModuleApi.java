@@ -3,7 +3,6 @@ package com.multi.vidulum.cashflow.api;
 import com.multi.vidulum.cashflow.api.error.CashFlowNotFoundException;
 import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
 import com.multi.vidulum.common.CashFlowId;
-import com.multi.vidulum.shared.module.ModuleApi;
 
 /**
  * What another module may ask of cashflow - all of it, for the consumers that need all of it.
@@ -23,10 +22,16 @@ import com.multi.vidulum.shared.module.ModuleApi;
  *
  * <p><b>Two methods stay here rather than joining one of the four, because their only consumer is
  * {@code bank-data-ingestion}</b> - the v1 module the conductor family replaces, which asks six
- * questions at once and is deleted whole in X4. {@link #exists} goes with it, having no other
- * caller; {@link #rollbackImport} moves to {@link CashFlowImportModuleApi} when the writer gets its
- * compensation handler (W2). Parking them here keeps both out of the narrow interfaces, where they
- * would be methods nobody implements for real.
+ * questions at once and is deleted whole in X4. {@link #rollbackImport} moves to
+ * {@link CashFlowImportModuleApi} when the writer gets its compensation handler (W2); parking it here
+ * keeps it out of the narrow interfaces, where it would be a method nobody implements for real.
+ *
+ * <p><b>{@code exists} used to sit here too, and is gone.</b> Both its callers were
+ * {@code if (!exists(id)) throw new CashFlowNotFoundException(id)} - which is what
+ * {@link CashFlowSkeletonModuleApi#skeletonOf} does by itself. The javadoc justifying it claimed that
+ * making them fetch a skeleton would be asking for data in order to throw it away; measured, that was
+ * false in both transports: in process it ran the same {@code findById}, and over HTTP it shared
+ * {@code skeletonOf}'s request and payload. It discarded the same fetch, one layer further in.
  *
  * <p><b>The transport is not part of this, and that is demonstrated rather than promised.</b>
  * Two implementations answer this interface and exactly one is a bean at a time:
@@ -42,21 +47,6 @@ import com.multi.vidulum.shared.module.ModuleApi;
  */
 public interface CashFlowModuleApi extends CashFlowSkeletonModuleApi, CashFlowImportQueryModuleApi,
         CashFlowImportModuleApi, CashFlowExpectedChangesModuleApi {
-
-    /**
-     * Whether there is such a cash flow at all.
-     *
-     * <p><b>Redundant, and kept only until its last caller goes.</b> Both remaining call sites are
-     * {@code if (!exists(id)) throw new CashFlowNotFoundException(id)} - which is exactly what
-     * {@link CashFlowSkeletonModuleApi#skeletonOf} does by itself, in one call instead of two. The
-     * conductor faced the same question and chose the skeleton. Deleted with X4.
-     *
-     * <p>They used to ask the HTTP port, where {@code exists} was
-     * {@code try { getCashFlowInfo(); return true; } catch { return false; }} - a boolean
-     * manufactured from an exception at the cost of two requests and a payload carrying every
-     * transaction.
-     */
-    boolean exists(CashFlowId cashFlowId);
 
     /**
      * Discards everything an import put into a cash flow, and answers with how much that was.

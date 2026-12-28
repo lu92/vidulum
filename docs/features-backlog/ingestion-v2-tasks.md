@@ -58,8 +58,8 @@ Przeliczane skryptem. Nie edytuj ręcznie.
 
 | | P0 | P1 | P2 | P3 | razem |
 |---|---|---|---|---|---|
-| `finished` | 31 | 0 | 1 | 0 | **32** |
-| `open` | 7 | 42 | 16 | 5 | **70** |
+| `finished` | 31 | 0 | 2 | 0 | **33** |
+| `open` | 7 | 42 | 15 | 5 | **69** |
 | **razem** | 38 | 42 | 17 | 5 | **102** |
 
 ## Gotowe do wzięcia
@@ -245,13 +245,13 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **X1** | P1 | `open` | recategorize: dziś NIE MA jak poprawić kategorii importu | T3 | — |
 | **X2** | P1 | `open` | deleteImported w cashflow-api → kompensacja selektywna | W2 | — |
 | **X3** | P3 | `open` | Topic faktów i pierwszy konsument w reaktorze | W4 | — |
-| **X4** | P3 | `open` | Parytet z v1 i wyłączenie bank-data-ingestion | T3, T4, T5, T6 | X5, X10 |
+| **X4** | P3 | `open` | Parytet z v1 i wyłączenie bank-data-ingestion | T3, T4, T5, T6 | X5 |
 | **X5** | P3 | `open` | Dokumentacja: CLAUDE.md i przewodnik manualny | X4 | — |
 | **X6** | P3 | `open` | Lista kontrolna parytetu v1 do v2 | T5 | — |
 | **X7** | P0 | **finished** | Rachunek bankowy w kontrakcie cashflow | K3 | M7, M8, X9 |
 | **X8** | P3 | `open` | Endpoint atestacji miesiąca — opcjonalny po S18 | S17 | — |
 | **X9** | P1 | `open` | confirmBalance w cashflow-api | X7 | S18 |
-| **X10** | P2 | `open` | Porządek w CashFlowModuleApi: jedna nazwa, cztery klastry | X4 | — |
+| **X10** | P2 | **finished** | Porządek w CashFlowModuleApi: jedna nazwa, cztery klastry | — | — |
 
 ## Opisy zadań
 
@@ -1841,7 +1841,7 @@ Dziewięć zdarzeń obserwacyjnych (start, kroki, decyzje, import, porażka, kom
 ### X4 · Parytet z v1 i wyłączenie bank-data-ingestion
 
 **PR:** `chore: wyłączenie bank-data-ingestion po osiągnięciu parytetu`  
-**Priorytet:** P3 · **Status:** `open` · **Zależy od:** T3, T4, T5, T6 · **Odblokowuje:** X5, X10
+**Priorytet:** P3 · **Status:** `open` · **Zależy od:** T3, T4, T5, T6 · **Odblokowuje:** X5
 
 Stary modul żyje na /api/v1 przez cały czas migracji — to on jest warunkiem nietykalności adaptera. Po parytecie: usunięcie modułu, jego testów z cashflow-tests i zależności z bootstrapu. Bez użytkowników produkcyjnych to usunięcie, nie migracja.
 
@@ -1932,7 +1932,7 @@ Kontrola salda po każdym wgraniu wymaga metody, której nie ma: kontrakt nie pr
 ### X10 · Porządek w CashFlowModuleApi: jedna nazwa, cztery klastry
 
 **PR:** `refactor(cashflow-api): jedna nazwa dla id źródłowego i kontrakt podzielony po konsumentach`  
-**Priorytet:** P2 · **Status:** `open` — zostało tylko to, co naprawdę czeka na X4 · **Zależy od:** X4 · **Odblokowuje:** —
+**Priorytet:** P2 · **Status:** **finished (2026-12-28)** · **Zależy od:** — · **Odblokowuje:** —
 
 Kontrakt ma dziewięć metod, a ZMIERZONA średnia użycia to **2,7 metody na konsumenta** — stąd atrapa `CashFlowApiDouble`, w której siedem z dziewięciu metod rzuca wyjątkiem. To objaw, nie przyczyna. **Po X4 znika v1**, jedyny konsument sześciu metod naraz, i kontrakt zostaje z siedmioma metodami w czterech czystych klastrach — dlatego porządek robi się wtedy, a nie wcześniej: dzielenie dziś objęłoby metody, które za chwilę stracą wywołania.
 
@@ -1968,9 +1968,29 @@ Macierz z 2026-12-27 (`bank-data-ingestion` znika w X4):
   `IngestionRowEntity.original` to cały `CanonicalRow`, więc pole **jest** poddokumentem i ścieżka
   indeksu zmieniła się na `original.bankTransactionId.value` — indeks na starej ścieżce istniałby i nie
   pasowałby do niczego, czyli dokładnie ta awaria, o którą chodziło w F1
-- **usunąć `exists`:** zbędne wobec `skeletonOf`, które rzuca `CashFlowNotFoundException` dla
-  nieistniejącego cash flow. Conductor już go nie woła; po X4 zostaje jeden konsument
-  (`bank-data-adapter`)
+- ✅ **ZROBIONE 2026-12-28 — `exists` usunięte, i też nie czekało na X4.** Dwóch konsumentów, obu w v1,
+  obaj pisali `if (!exists(id)) throw new CashFlowNotFoundException(id)` — czyli to, co `skeletonOf`
+  robi samo. Zapis „po X4 zostaje jeden konsument (`bank-data-adapter`)" był **błędny**: tamten pomiar
+  złapał `cacheService.exists` w adapterze, nie kontrakt
+- **uzasadnienie tej metody było nieprawdziwe, zmierzone w obu transportach.** Javadoc twierdził, że
+  kazanie wołającym pobrać skeleton „byłoby proszeniem o dane po to, by je wyrzucić". In-process
+  `exists` robiło `repository.findById(id).isPresent()`, a `skeletonOf` `findById(id).orElseThrow(...)`
+  — **ten sam odczyt**. Po HTTP oba wołały **ten sam** `fetch(cashFlowId)`, czyli ten sam GET i ten sam
+  payload. Dane były pobierane tak czy inaczej; `exists` wyrzucało je o warstwę głębiej
+- **semantyka NIE jest tożsama, i to był właściwy przedmiot analizy:** `exists` odpowiada „dokument
+  jest", `skeletonOf` — „dokument jest **i daje się opisać**" (dereferencje rachunku i waluty,
+  `requireNonNull` na pięciu polach widoku). Osiągalność rozbieżności wykluczona: rachunek jest
+  obowiązkowy w obu komendach tworzących i waliduje IBAN, a **v1 już dziś woła `skeletonOf` na tych
+  samych cash flow w siedmiu innych handlerach** — w tym w `StageTransactionsCommandHandler`, bez
+  którego sesja stagingu nie może istnieć
+- **kolejność: najpierw test, potem podmiana — bo strażnik nie miał pokrycia.**
+  `BankDataIngestionErrorHandlingTest` sprawdzał brak sesji, zadania i mapowania, ale **nie brak cash
+  flow**. Dopisane dwa przypadki 404; drugi pinuje też **kolejność sprawdzeń** na accept-ai (cash flow
+  przed sesją), bo to jest zachowanie widoczne dla konsumenta. Przeszły z `exists` i przeszły po
+  podmianie — inaczej jedynym dowodem byłoby przeczytanie kodu
+- **kaskada:** oba handlery zeszły z kompozytu na wąskie interfejsy, więc `CashFlowModuleApi` został
+  z **jedną własną metodą** — `rollbackImport`, jeden wołający, też v1. **X4 jest ostatnim powodem
+  istnienia tego kompozytu**
 - ✅ **ZROBIONE 2026-12-27 — odciążyć parę:** `sourceId` jest JEDNOCZEŚNIE kluczem mapy i polem wartości —
   `bySourceId.get("TXN1").sourceId()` musi zwrócić `"TXN1"`, ale nic tego nie pilnuje. Typ
   `ImportedTransactions` zostaje (niesie indeks, dzięki czemu `contains` ma sens), ale wartością może
@@ -3339,6 +3359,50 @@ padł przy pełnym przebiegu modułu. Dodane `Awaitility` na projekcję — to s
 APPLY_RESOLUTION — dwa znaczenia w jednym polu, pisane przez dwa ramiona `absorb()`. Asercja w teście
 mówi, czym to pole jest na końcu importu, a sama dwuznaczność należy do **M12**.
 
+### 2026-12-28 — `exists` odpowiadało na swoje pytanie tym samym odczytem (X10 domknięte)
+
+**X10 zrobione w całości.** Ostatni punkt — usunięcie `exists` — też nie potrzebował X4, co jest
+**drugim przypadkiem tego samego błędu na tej tablicy w ciągu jednego dnia**. Warto to zapisać jako
+regułę, a nie jako dwa zdarzenia.
+
+**Reguła: zależność od X4 trzeba było zmierzyć, nie odziedziczyć.** Tablica dwukrotnie twierdziła, że
+coś czeka na usunięcie v1, bo „główny konsument znika". Za każdym razem pomiar po polu kontraktu
+pokazywał co innego: podział po klastrach nie dotykał niczego, co X4 rozstrzyga, a `exists` miało
+dwóch konsumentów zamiast deklarowanego jednego poza v1 — wpis „po X4 zostaje `bank-data-adapter`"
+pochodził z mojego grepa po nazwie metody, który złapał `cacheService.exists`. **Mierzyć po typie
+pola, nie po nazwie metody**, i mierzyć zanim wpisze się zależność do grafu.
+
+**Uzasadnienie `exists` było nieprawdziwe — i to dało się zmierzyć w pięciu linijkach.** Javadoc mówił,
+że kazanie wołającym pobrać skeleton „byłoby proszeniem o dane po to, by je wyrzucić". In-process obie
+metody robiły ten sam `findById`; po HTTP obie wołały **ten sam** `fetch(cashFlowId)`, czyli ten sam GET
+i ten sam payload. Metoda nie oszczędzała pobrania, przed którym miała chronić — wyrzucała ten sam
+wynik o warstwę głębiej. **Uzasadnienie wydajnościowe w javadocu jest twierdzeniem, nie dokumentacją;
+da się je sprawdzić i czasem jest fałszywe.**
+
+**Semantyka jednak NIE była tożsama, i to był właściwy przedmiot analizy.** `exists` odpowiada
+„dokument jest", a `skeletonOf` — „dokument jest **i daje się opisać**": trzy dereferencje rachunku,
+waluta i `requireNonNull` na pięciu polach widoku mogą rzucić tam, gdzie `exists` odpowiadało `true`.
+Rozbieżność wykluczona pomiarem, nie założeniem: rachunek jest obowiązkowy w obu komendach tworzących
+i waliduje IBAN, `status` jest zawsze ustawiany, a **v1 już dziś woła `skeletonOf` na tych samych cash
+flow w siedmiu handlerach** — w tym w `StageTransactionsCommandHandler`, bez którego sesja stagingu nie
+może istnieć. Zostaje jeden teoretyczny przypadek: mapowania dla zniekształconego cash flow dałyby teraz
+500 zamiast zapisu. Nie jest oczywiste, że zapis był lepszy.
+
+**Najpierw test, potem podmiana — bo strażnik nie miał pokrycia.** `BankDataIngestionErrorHandlingTest`
+sprawdzał brak sesji, zadania i mapowania, ale **nie brak cash flow**, więc ani stan przed, ani po nie
+był niczym przypięty. Dwa nowe przypadki 404 przeszły z `exists` i przeszły po podmianie. Drugi pinuje
+też **kolejność sprawdzeń** na accept-ai — cash flow przed sesją stagingu — bo to jest zachowanie, które
+widzi konsument, a sama podmiana mogłaby je przestawić bez jednego czerwonego testu.
+
+**Potknięcie narzędziowe:** do usunięcia deklaracji użyłem licznika klamer, a **deklaracja w interfejsie
+kończy się średnikiem**. Skrypt znalazł pierwszą `{` dalej w pliku — wewnątrz `{@link ...}` w javadocu
+następnej metody — i zjadł jego początek. Wyłapane diffem (`−20 +1` przy spodziewanych ~14 liniach).
+Implementacje usuwane już dopasowaniem całych bloków.
+
+**Kaskada, którą to uruchomiło.** Oba handlery v1 zeszły z kompozytu na wąskie interfejsy, więc
+`CashFlowModuleApi` został z **jedną własną metodą**: `rollbackImport`, o jednym wołającym, też w v1.
+**X4 jest teraz ostatnim powodem istnienia tego kompozytu.**
+
 ### 2026-12-28 — kontrakt podzielony, 47 odmów skasowanych, i reguła, która przeszła jako pusta (T13, X10 ⑥)
 
 Pełny reaktor zielony: **39 modułów, 2226 testów, 9:17** — przyrost o dokładnie 3, tyle ile nowych
@@ -3553,7 +3617,7 @@ flowchart LR
     X7["X7 Rachunek bankowy w kontrakcie cashflow"]:::done
     X8["X8 Endpoint atestacji miesiąca — opcjona…"]:::p3
     X9["X9 confirmBalance w cashflow-api"]:::p1
-    X10["X10 Porządek w CashFlowModuleApi: jedna n…"]:::p2
+    X10["X10 Porządek w CashFlowModuleApi: jedna n…"]:::done
     Z1["Z1 Tworzenie kategorii jako osobny, niep…"]:::done
     Z2["Z2 Import wierszy do cash flow z postępem"]:::done
     Z3["Z3 Wycofanie importu z prawdziwymi liczb…"]:::p1
@@ -3717,7 +3781,6 @@ flowchart LR
     K3 --> X7
     S17 --> X8
     X7 --> X9
-    X4 --> X10
     K8 --> Z1
     M1 --> Z1
     M2 --> Z2

@@ -43,7 +43,7 @@ classpathie — i to jest cały zysk z granicy Mavena nad testem ArchUnit.
 | `CashFlowModuleApi.alreadyImported` | `staging` (×3) | `staging` | bez zmian |
 | `CashFlowModuleApi.importHistorical` | `importing` | `cashflow-writer` | bez zmian |
 | `CashFlowModuleApi.rollbackImport` | `importing` | `cashflow-writer` | bez zmian |
-| `CashFlowModuleApi.exists` | `classification`, `mappings` | `conductor` | 2 → 1 |
+| ~~`CashFlowModuleApi.exists`~~ | `classification`, `mappings` | — | **2 → 0, metoda usunięta 2026-12-28** |
 | `CashFlowForecastApi.monthStatusesOf` | `staging` | `staging` | bez zmian |
 | `TransactionCategorizationApi.matchLearned` | `staging` (×2 — **dwie kopie drabiny**) | `category-resolution` (×1) | 2 → 1 |
 | `TransactionCategorizationApi.suggestFor` | `classification` | `ingestion-classification` | bez zmian |
@@ -64,7 +64,8 @@ Trzy wnioski, które warto wypisać osobno:
 ## 3. Trzy granice, które trzymają bez naciągania
 
 **(1) `conductor` ↛ worker.** Conductor potrzebuje z cashflow dokładnie dwóch rzeczy —
-`exists` i `skeletonOf` dla odmowy 404/409 przed założeniem sesji — i niczego od workerów.
+`skeletonOf` dla odmowy 404/409 przed założeniem sesji — i niczego od workerów. (`exists` usunięte
+2026-12-28: odpowiadało na to samo pytanie tym samym odczytem.)
 Sprawdzalne regułą na poziomie wywołań metod, nie pakietów.
 
 **(2) `classification` jako liść.** Dziś jedyne, co wiąże klasyfikację z resztą, to pisanie do encji
