@@ -1,11 +1,13 @@
 package com.multi.vidulum.bank_data_ingestion.app;
-import com.multi.vidulum.common.CashChangeId;
+
+import com.multi.vidulum.bank_data_ingestion.classification.ClassificationDto;
+import com.multi.vidulum.bank_data_ingestion.importing.ImportDto;
+import com.multi.vidulum.bank_data_ingestion.mappings.MappingsDto;
 import com.multi.vidulum.bank_data_ingestion.mappings.domain.MappingAction;
+import com.multi.vidulum.bank_data_ingestion.staging.StagingDto;
+import com.multi.vidulum.cashflow.api.Type;
 import com.multi.vidulum.cashflow.app.CashFlowDto;
 import com.multi.vidulum.cashflow.domain.BankAccount;
-import com.multi.vidulum.cashflow.domain.BankAccountNumber;
-import com.multi.vidulum.common.BankName;
-import com.multi.vidulum.cashflow.api.Type;
 import com.multi.vidulum.common.Currency;
 import com.multi.vidulum.common.Money;
 import com.multi.vidulum.common.error.ApiError;
@@ -25,10 +27,6 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import com.multi.vidulum.bank_data_ingestion.mappings.domain.*;
-import com.multi.vidulum.bank_data_ingestion.mappings.MappingsDto;
-import com.multi.vidulum.bank_data_ingestion.importing.ImportDto;
-import com.multi.vidulum.bank_data_ingestion.staging.StagingDto;
 
 /**
  * Actor for HTTP-based integration tests of bank-data-ingestion module.
@@ -636,6 +634,37 @@ public class BankDataIngestionHttpActor {
     /**
      * Deletes mapping expecting an error response.
      */
+    /**
+     * Configures mappings expecting an error response - used to pin the cash flow guard.
+     *
+     * <p>The mappings themselves are valid; what is wrong is the cash flow in the path, which is the
+     * only thing these two helpers exist to exercise.
+     */
+    public ResponseEntity<ApiError> configureMappingsExpectingError(
+            String cashFlowId, List<MappingsDto.MappingConfigJson> mappings) {
+
+        return executeExpectingError(
+                baseUrl + "/api/v1/bank-data-ingestion/cf=" + cashFlowId + "/mappings",
+                HttpMethod.POST,
+                MappingsDto.ConfigureMappingsRequest.builder().mappings(mappings).build()
+        );
+    }
+
+    /** Accepts AI suggestions expecting an error response. */
+    public ResponseEntity<ApiError> acceptAiExpectingError(String cashFlowId, String stagingSessionId) {
+        return executeExpectingError(
+                baseUrl + "/api/v1/bank-data-ingestion/cf=" + cashFlowId
+                        + "/staging/" + stagingSessionId + "/accept-ai",
+                HttpMethod.POST,
+                ClassificationDto.AcceptClassificationRequest.builder()
+                        .acceptedCategories(List.of())
+                        .acceptedMappings(List.of())
+                        .acceptedBankCategoryMappings(List.of())
+                        .saveToCache(false)
+                        .build()
+        );
+    }
+
     public ResponseEntity<ApiError> deleteMappingExpectingError(String cashFlowId, String mappingId) {
         return executeExpectingError(
                 baseUrl + "/api/v1/bank-data-ingestion/cf=" + cashFlowId + "/mappings/" + mappingId,

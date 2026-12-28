@@ -208,7 +208,7 @@ nie ma długu do zmierzenia.
 | `theConductorDependsOnNoWorker` | nic z `ingestion_conductor` nie sięga po `staging`, `classification`, `category_resolution`, `cashflow_writer` |
 | `theConductorDoesNotKnowWhoClassifies` | nic z `ingestion_conductor` nie zależy od `bank_data_ai_categorization` ani od `org.springframework.ai` |
 | `onlyTheWriterWritesToCashFlow` | wywołania `createCategory`, `importHistorical`, `rollbackImport` występują **wyłącznie** w `ingestion_cashflow_writer` |
-| `theConductorOnlyReadsCashFlow` | w `ingestion_conductor` z `CashFlowModuleApi` używane są tylko `exists` i `skeletonOf` |
+| `theConductorOnlyReadsCashFlow` | w `ingestion_conductor` z kontraktu cash flow używane jest tylko `exists` i `skeletonOf` |
 | `noWorkerDependsOnAnotherWorkersImplementation` | cztery slice'y workerów parami rozłączne **co do implementacji**; dozwolona jest wyłącznie zależność od `ingestion-staging-api` (tylko czytanie), i mają ją dokładnie trzy moduły: `cashflow_writer`, `classification`, `conductor` — uzasadnienie w [pliku 10, §4](10-granice-artefaktow.md) |
 | `onlyStagingWritesRows` | `save`/`delete` na repozytorium wierszy wyłącznie w `ingestion_staging`; `staging-api` nie wystawia metody zapisującej |
 | `nothingDependsOnClassification` | klasyfikator jest liściem — warunek jego wymienialności |

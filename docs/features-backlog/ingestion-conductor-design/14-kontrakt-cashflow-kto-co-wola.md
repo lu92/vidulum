@@ -74,12 +74,39 @@ flow*, więc w OPEN zabrałaby dane z poprzednich miesięcy.
 |---|---|---|
 | ~~bank-data-ingestion~~ | `AcceptClassificationCommandHandler`, `ConfigureCategoryMappingCommandHandler` | oba robią `if (!exists) throw new CashFlowNotFoundException(...)` |
 
-To jest **dokładnie to, co `skeletonOf` robi samo**. Specyfikacja 04 wymienia `exists` w komentarzu
-zależności conductora („TYLKO do czytania: exists, skeletonOf"), ale kod conductora wybrał
-`skeletonOf` i zostawił przy tym uzasadnienie: pytanie `exists()` najpierw to drugie wywołanie — po
-HTTP drugie żądanie — po dane, które to pierwsze i tak przynosi.
+✅ **USUNIĘTE 2026-12-28, i nie czekało na X4.**
 
-Po X4: **zero konsumentów** → do skasowania, nie do podziału.
+To było **dokładnie to, co `skeletonOf` robi samo**. Javadoc uzasadniał osobną metodę tym, że kazanie
+wołającym pobrać skeleton „byłoby proszeniem o dane po to, by je wyrzucić". **Zmierzone — nieprawda w
+obu transportach:**
+
+| | `exists` | `skeletonOf` |
+|---|---|---|
+| in-process | `repository.findById(id).isPresent()` | `repository.findById(id).orElseThrow(...)` |
+| HTTP | `fetch(cashFlowId).isPresent()` | **ten sam** `fetch(cashFlowId)`, ten sam GET |
+
+Dane były pobierane tak czy inaczej; `exists` wyrzucało ten sam payload, tylko o warstwę głębiej.
+Jedyny realny koszt zamiennika to zbudowanie widoku ze snapshotu już w pamięci.
+
+**Semantyka nie jest jednak tożsama, i to był właściwy przedmiot analizy.** `exists` odpowiada
+„dokument jest", a `skeletonOf` — „dokument jest **i daje się opisać**": dereferencje rachunku i waluty
+oraz `requireNonNull` na pięciu polach widoku mogą rzucić tam, gdzie `exists` odpowiadało `true`.
+Osiągalność sprawdzona: rachunek jest obowiązkowy w obu komendach tworzących i waliduje IBAN,
+`status` jest zawsze ustawiany, a **v1 już dziś woła `skeletonOf` na tych samych cash flow w siedmiu
+innych handlerach** — w tym w `StageTransactionsCommandHandler`, bez którego sesja stagingu nie może
+istnieć, więc dla accept-ai `skeletonOf` z definicji już się udał.
+
+**Kolejność miała znaczenie: najpierw test, potem podmiana.** Ten strażnik nie miał żadnego pokrycia —
+`BankDataIngestionErrorHandlingTest` sprawdzał brak sesji, zadania i mapowania, ale nie brak cash flow.
+Dopisane dwa przypadki 404 (`shouldReturn404WhenConfiguringMappingsForUnknownCashFlow`,
+`shouldReturn404WhenAcceptingAiForUnknownCashFlow`, ten drugi pinuje też **kolejność** sprawdzeń na
+accept-ai), przeszły z `exists`, i przeszły po podmianie. Gdyby odwrotnie, jedynym dowodem byłoby
+przeczytanie kodu.
+
+**Kaskada:** po podmianie `ConfigureCategoryMappingCommandHandler` używa wyłącznie `skeletonOf`, a
+`AcceptClassificationCommandHandler` — `skeletonOf` plus `createCategory`, więc **oba zeszły z
+kompozytu** na wąskie interfejsy. `CashFlowModuleApi` został z **jedną własną metodą**
+(`rollbackImport`, jeden wołający, też v1).
 
 ### `appendExpected` / `deleteExpected` / `countCashChangesByStatus`
 

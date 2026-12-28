@@ -1,18 +1,20 @@
 package com.multi.vidulum.bank_data_ingestion.classification.commands.accept_classification;
-import com.multi.vidulum.common.CashFlowId;
-import com.multi.vidulum.bank_data_ingestion.mappings.commands.configure_mapping.ConfigureCategoryMappingCommand;
-import com.multi.vidulum.bank_data_ingestion.mappings.commands.configure_mapping.ConfigureCategoryMappingResult;
-import com.multi.vidulum.bank_data_ingestion.staging.commands.revalidate_staging.RevalidateStagingCommand;
-import com.multi.vidulum.bank_data_ingestion.staging.commands.revalidate_staging.RevalidateStagingResult;
+
 import com.multi.vidulum.bank_data_ai_categorization.api.PatternSource;
 import com.multi.vidulum.bank_data_ai_categorization.api.PatternToLearn;
 import com.multi.vidulum.bank_data_ai_categorization.api.TransactionCategorizationApi;
-import com.multi.vidulum.bank_data_ingestion.mappings.domain.*;
-import com.multi.vidulum.bank_data_ingestion.staging.domain.*;
-import com.multi.vidulum.common.CategoryName;
-import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
-import com.multi.vidulum.cashflow.api.error.CashFlowNotFoundException;
+import com.multi.vidulum.bank_data_ingestion.mappings.commands.configure_mapping.ConfigureCategoryMappingCommand;
+import com.multi.vidulum.bank_data_ingestion.mappings.commands.configure_mapping.ConfigureCategoryMappingResult;
+import com.multi.vidulum.bank_data_ingestion.mappings.domain.MappingAction;
+import com.multi.vidulum.bank_data_ingestion.staging.commands.revalidate_staging.RevalidateStagingCommand;
+import com.multi.vidulum.bank_data_ingestion.staging.commands.revalidate_staging.RevalidateStagingResult;
+import com.multi.vidulum.bank_data_ingestion.staging.domain.StagedTransaction;
+import com.multi.vidulum.bank_data_ingestion.staging.domain.StagedTransactionRepository;
+import com.multi.vidulum.bank_data_ingestion.staging.domain.StagingSessionNotFoundException;
+import com.multi.vidulum.cashflow.api.CashFlowImportModuleApi;
+import com.multi.vidulum.cashflow.api.CashFlowSkeletonModuleApi;
 import com.multi.vidulum.cashflow.api.error.CategoryAlreadyExistsException;
+import com.multi.vidulum.common.CategoryName;
 import com.multi.vidulum.shared.cqrs.CommandGateway;
 import com.multi.vidulum.shared.cqrs.commands.CommandHandler;
 import lombok.RequiredArgsConstructor;
@@ -53,7 +55,8 @@ import java.util.List;
 public class AcceptClassificationCommandHandler
         implements CommandHandler<AcceptClassificationCommand, AcceptClassificationResult> {
 
-    private final CashFlowModuleApi cashFlowApi;
+    private final CashFlowSkeletonModuleApi cashFlowSkeletonApi;
+    private final CashFlowImportModuleApi cashFlowImportApi;
     private final TransactionCategorizationApi categorizationApi;
     private final StagedTransactionRepository stagedTransactionRepository;
     private final CommandGateway commandGateway;
@@ -64,10 +67,10 @@ public class AcceptClassificationCommandHandler
         log.info("Accepting AI suggestions for session: {}, cashFlow: {}",
                 command.sessionId(), command.cashFlowId());
 
-        // Verify CashFlow exists
-        if (!cashFlowApi.exists(command.cashFlowId())) {
-            throw new CashFlowNotFoundException(command.cashFlowId());
-        }
+        // skeletonOf raises CashFlowNotFoundException itself, so this is the existence check - and
+        // not a more expensive one: exists() loaded the same aggregate in process and shared the same
+        // request over HTTP, so it never saved the fetch it was introduced to avoid.
+        cashFlowSkeletonApi.skeletonOf(command.cashFlowId());
 
         // Verify session exists
         List<StagedTransaction> transactions = stagedTransactionRepository
@@ -84,7 +87,7 @@ public class AcceptClassificationCommandHandler
         if (command.acceptedCategories() != null && !command.acceptedCategories().isEmpty()) {
             for (AcceptClassificationCommand.CategoryToCreate cat : command.acceptedCategories()) {
                 try {
-                    cashFlowApi.createCategory(
+                    cashFlowImportApi.createCategory(
                             command.cashFlowId(),
                             new CategoryName(cat.name()),
                             cat.parentName() == null ? null : new CategoryName(cat.parentName()),

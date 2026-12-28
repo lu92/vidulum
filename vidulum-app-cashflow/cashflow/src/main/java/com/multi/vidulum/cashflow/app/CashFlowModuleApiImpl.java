@@ -1,37 +1,22 @@
 package com.multi.vidulum.cashflow.app;
 
-import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
-import com.multi.vidulum.cashflow.api.Type;
+import com.multi.vidulum.cashflow.api.*;
 import com.multi.vidulum.cashflow.api.error.CashFlowNotFoundException;
 import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
 import com.multi.vidulum.cashflow.api.view.CategoryNodeView;
 import com.multi.vidulum.cashflow.api.view.ImportedTransactions;
-import com.multi.vidulum.cashflow.api.HistoricalCashChange;
-import com.multi.vidulum.cashflow.api.RollbackResult;
+import com.multi.vidulum.cashflow.app.commands.append.BatchAppendExpectedCashChangesCommand;
 import com.multi.vidulum.cashflow.app.commands.comment.create.CreateCategoryCommand;
+import com.multi.vidulum.cashflow.app.commands.delete.BatchDeleteExpectedCashChangesCommand;
+import com.multi.vidulum.cashflow.app.commands.delete.BatchDeleteResult;
 import com.multi.vidulum.cashflow.app.commands.importhistorical.ImportHistoricalCashChangeCommand;
 import com.multi.vidulum.cashflow.app.commands.rollbackimport.RollbackImportCommand;
 import com.multi.vidulum.cashflow.app.commands.rollbackimport.RollbackImportResult;
-import com.multi.vidulum.cashflow.domain.Category;
-import com.multi.vidulum.cashflow.api.DeletedExpectedCashChanges;
-import com.multi.vidulum.cashflow.api.CashChangeCountsByStatus;
-import com.multi.vidulum.cashflow.api.ExpectedCashChange;
-import com.multi.vidulum.cashflow.app.commands.append.BatchAppendExpectedCashChangesCommand;
-import com.multi.vidulum.cashflow.app.commands.delete.BatchDeleteExpectedCashChangesCommand;
-import com.multi.vidulum.cashflow.app.commands.delete.BatchDeleteResult;
-import com.multi.vidulum.cashflow.domain.CashChangeStatus;
-import com.multi.vidulum.cashflow.domain.Description;
-import com.multi.vidulum.cashflow.domain.Name;
-import com.multi.vidulum.cashflow.domain.CashFlow;
-import com.multi.vidulum.cashflow.domain.DomainCashFlowRepository;
+import com.multi.vidulum.cashflow.app.queries.GetCountOfCashChangesByStatusQuery;
+import com.multi.vidulum.cashflow.domain.*;
 import com.multi.vidulum.cashflow.domain.snapshots.CashChangeSnapshot;
 import com.multi.vidulum.cashflow.domain.snapshots.CashFlowSnapshot;
-import com.multi.vidulum.common.CashChangeId;
-import com.multi.vidulum.common.BankAccountId;
-import com.multi.vidulum.common.CashFlowId;
-import com.multi.vidulum.common.Currency;
-import com.multi.vidulum.common.CategoryName;
-import com.multi.vidulum.cashflow.app.queries.GetCountOfCashChangesByStatusQuery;
+import com.multi.vidulum.common.*;
 import com.multi.vidulum.shared.cqrs.CommandGateway;
 import com.multi.vidulum.shared.cqrs.QueryGateway;
 import lombok.AllArgsConstructor;
@@ -39,7 +24,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -89,15 +73,6 @@ class CashFlowModuleApiImpl implements CashFlowModuleApi {
                 Currency.of(snapshot.bankAccount().balance().getCurrency()),
                 nodesOf(snapshot.inflowCategories(), null),
                 nodesOf(snapshot.outflowCategories(), null));
-    }
-
-    @Override
-    public boolean exists(CashFlowId cashFlowId) {
-        // Loads the aggregate to answer a boolean, because DomainCashFlowRepository has no
-        // existsById. Still one read against Mongo where the callers used to pay two HTTP requests
-        // and a full payload; a narrower repository method is worth adding when something needs it
-        // in a loop.
-        return repository.findById(cashFlowId).isPresent();
     }
 
     @Override

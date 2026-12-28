@@ -13,7 +13,7 @@ merytorycznej — nie waliduje wierszy, nie rozstrzyga kategorii, nie pisze do c
 <dependency>vidulum-ingestion-conductor-api</dependency>   <!-- własny protokół -->
 <dependency>vidulum-ingestion-canonical</dependency>
 <dependency>vidulum-ingestion-intake</dependency>          <!-- parser, in-process, liść -->
-<dependency>vidulum-cashflow-api</dependency>              <!-- TYLKO do czytania: exists, skeletonOf -->
+<dependency>vidulum-cashflow-api</dependency>              <!-- TYLKO do czytania: skeletonOf (exists usunięte 2026-12-28) -->
 <dependency>vidulum-ingestion-staging-api</dependency>     <!-- TYLKO do czytania: podgląd wierszy w GET -->
 
 <dependency>spring-boot-starter-data-mongodb</dependency>  <!-- persystuje sesję -->
@@ -179,7 +179,7 @@ dzisiejszego modułu rozjeżdżają się dokładnie w kombinacjach, których nik
 | test | given → then |
 |---|---|
 | `shouldStartSessionAndDispatchValidate` | 402 wiersze → sesja `PARSED` zapisana, `StepDispatcher` dostał `ValidateRows` z 402 wierszami; asercja **całoobiektowa** (konstruktor, nie builder) |
-| `shouldAnswerFourOhFourWhenCashFlowDoesNotExist` | `cashFlowApi.exists == false` → `CashFlowNotFoundException` z `cashflow-api`, **sesja nie powstaje** |
+| `shouldAnswerFourOhFourWhenCashFlowDoesNotExist` | `skeletonOf` rzuca `CashFlowNotFoundException` z `cashflow-api`, **sesja nie powstaje** |
 | `shouldRefuseWhenCashFlowIsClosed` | skeleton `CLOSED` → `BusinessException(CASHFLOW_CLOSED)`, sesja nie powstaje |
 | `shouldReturnTheSameSessionForTheSameFile` | ten sam plik dwa razy → ten sam `sessionId`, jedna sesja, jedna komenda `VALIDATE` |
 | `shouldRefuseSecondConcurrentSessionInSetup` | istnieje sesja niekończowa dla tego cash flow w SETUP → **409** (strażnik luki z §25 dokumentu nadrzędnego) |
@@ -209,7 +209,7 @@ w 5 sekundach.
    `-classification`, `-category-resolution`, `-cashflow-writer`). Jedyna dozwolona krawędź to
    `ingestion-staging-api` (R), użyta wyłącznie w zapytaniu podglądu wierszy.
 2. Nic nie zależy od `bank_data_ai_categorization` ani od `spring-ai` — **conductor nie wie o AI**.
-3. Z `cashflow-api` używa **wyłącznie** `exists` i `skeletonOf`; `createCategory`,
+3. Z `cashflow-api` używa **wyłącznie** `skeletonOf`; `createCategory`,
    `importHistorical`, `rollbackImport` są zakazane — to robota writera (reguła na poziomie wywołań
    metod, nie pakietów).
 4. `IngestionSaga` nie zależy od Springa, Mongo ani Kafki.

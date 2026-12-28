@@ -118,6 +118,76 @@ class BankDataIngestionErrorHandlingTest extends CashFlowIntegrationTest {
             log.info("✅ Import job not found: id={}, message={}", nonExistentJobId, error.message());
         }
 
+        /**
+         * The cash flow guard on the mappings endpoint, which had no test until now.
+         *
+         * <p>Both this and the accept-ai case below pin a guard written as
+         * {@code if (!exists(id)) throw new CashFlowNotFoundException(id)}. The guard is about to be
+         * rewritten to lean on {@code skeletonOf}, which raises the same exception for an absent cash
+         * flow - and that equivalence is the thing these two tests exist to hold. Without them the
+         * only evidence the 404 survives would be having read the code.
+         */
+        @Test
+        @DisplayName("Should return 404 NOT_FOUND with CASHFLOW_NOT_FOUND when configuring mappings for a cash flow that does not exist")
+        void shouldReturn404WhenConfiguringMappingsForUnknownCashFlow() {
+            // given - a well-formed id that names nothing
+            String unknownCashFlowId = "CF99999999";
+
+            // when - the mappings themselves are valid; only the cash flow is wrong
+            ResponseEntity<ApiError> response = actor.configureMappingsExpectingError(
+                    unknownCashFlowId,
+                    List.of(actor.mappingCreateNew("Zakupy", "Groceries", Type.OUTFLOW)));
+
+            // then
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+            assertThat(response.getBody()).isNotNull();
+
+            ApiError error = response.getBody();
+            assertThat(error.status()).isEqualTo(404);
+            assertThat(error.code()).isEqualTo("CASHFLOW_NOT_FOUND");
+            assertThat(error.message())
+                    .as("Error message should name the cash flow, not the mappings")
+                    .contains(unknownCashFlowId);
+            assertThat(error.fieldErrors()).isNull();
+            assertThat(error.timestamp()).isNotNull();
+
+            log.info("✅ Mappings on unknown cash flow: {}", error.message());
+        }
+
+        /**
+         * The same guard on accept-ai, and the order it runs in.
+         *
+         * <p>Both the cash flow and the staging session are absent here, and the cash flow wins -
+         * the handler checks it first. That ordering is the assertion: a consumer gets told the
+         * cash flow does not exist rather than being sent looking for a session inside one.
+         */
+        @Test
+        @DisplayName("Should return 404 NOT_FOUND with CASHFLOW_NOT_FOUND when accepting AI suggestions for a cash flow that does not exist")
+        void shouldReturn404WhenAcceptingAiForUnknownCashFlow() {
+            // given - neither the cash flow nor the session exists
+            String unknownCashFlowId = "CF99999999";
+            String nonExistentStagingSessionId = "SS-NON-EXISTENT-123";
+
+            // when
+            ResponseEntity<ApiError> response = actor.acceptAiExpectingError(
+                    unknownCashFlowId, nonExistentStagingSessionId);
+
+            // then - the cash flow is reported, not the session
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+            assertThat(response.getBody()).isNotNull();
+
+            ApiError error = response.getBody();
+            assertThat(error.status()).isEqualTo(404);
+            assertThat(error.code())
+                    .as("The cash flow is checked before the staging session, so it is the one reported")
+                    .isEqualTo("CASHFLOW_NOT_FOUND");
+            assertThat(error.message()).contains(unknownCashFlowId);
+            assertThat(error.fieldErrors()).isNull();
+            assertThat(error.timestamp()).isNotNull();
+
+            log.info("✅ accept-ai on unknown cash flow: {}", error.message());
+        }
+
         @Test
         @DisplayName("Should return 404 NOT_FOUND with INGESTION_MAPPING_NOT_FOUND when category mapping does not exist")
         void shouldReturn404WhenCategoryMappingNotFound() {

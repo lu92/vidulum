@@ -1,27 +1,14 @@
 package com.multi.vidulum.cashflow.infrastructure;
 
-import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
-import com.multi.vidulum.cashflow.api.Type;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.multi.vidulum.cashflow.api.*;
 import com.multi.vidulum.cashflow.api.error.CashFlowNotFoundException;
 import com.multi.vidulum.cashflow.api.error.CategoryAlreadyExistsException;
 import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
 import com.multi.vidulum.cashflow.api.view.CategoryNodeView;
 import com.multi.vidulum.cashflow.api.view.ImportedTransactions;
 import com.multi.vidulum.cashflow.domain.CashFlow;
-import com.multi.vidulum.cashflow.api.DeletedExpectedCashChanges;
-import com.multi.vidulum.cashflow.api.CashChangeCountsByStatus;
-import com.multi.vidulum.cashflow.api.ExpectedCashChange;
-import com.multi.vidulum.cashflow.api.HistoricalCashChange;
-import com.multi.vidulum.cashflow.api.RollbackResult;
-import com.multi.vidulum.common.BankTransactionId;
-import com.multi.vidulum.common.CashChangeId;
-import com.multi.vidulum.common.CashFlowId;
-import com.multi.vidulum.common.CategoryName;
-import com.multi.vidulum.common.BankAccountId;
-import com.multi.vidulum.common.Currency;
-import com.multi.vidulum.common.Money;
-import com.multi.vidulum.common.UserId;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.multi.vidulum.common.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -33,9 +20,8 @@ import java.time.YearMonth;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * Cashflow answering its own contract over REST.
@@ -89,11 +75,6 @@ class HttpCashFlowModuleApi implements CashFlowModuleApi {
                 Currency.of(response.bankAccount().balance().getCurrency()),
                 nodesOf(response.inflowCategories(), null),
                 nodesOf(response.outflowCategories(), null));
-    }
-
-    @Override
-    public boolean exists(CashFlowId cashFlowId) {
-        return fetch(cashFlowId).isPresent();
     }
 
     @Override

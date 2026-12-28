@@ -2,9 +2,7 @@ package com.multi.vidulum.bank_data_ingestion.mappings.commands.configure_mappin
 
 import com.multi.vidulum.bank_data_ingestion.mappings.domain.CategoryMapping;
 import com.multi.vidulum.bank_data_ingestion.mappings.domain.CategoryMappingRepository;
-import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
-import com.multi.vidulum.cashflow.api.error.CashFlowNotFoundException;
-import com.multi.vidulum.common.CashFlowId;
+import com.multi.vidulum.cashflow.api.CashFlowSkeletonModuleApi;
 import com.multi.vidulum.shared.cqrs.commands.CommandHandler;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,7 +13,6 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import com.multi.vidulum.bank_data_ingestion.mappings.domain.*;
 
 @Slf4j
 @Component
@@ -24,15 +21,15 @@ public class ConfigureCategoryMappingCommandHandler
         implements CommandHandler<ConfigureCategoryMappingCommand, ConfigureCategoryMappingResult> {
 
     private final CategoryMappingRepository categoryMappingRepository;
-    private final CashFlowModuleApi cashFlowApi;
+    private final CashFlowSkeletonModuleApi cashFlowSkeletonApi;
     private final Clock clock;
 
     @Override
     public ConfigureCategoryMappingResult handle(ConfigureCategoryMappingCommand command) {
-        // Verify CashFlow exists
-        if (!cashFlowApi.exists(command.cashFlowId())) {
-            throw new CashFlowNotFoundException(command.cashFlowId());
-        }
+        // skeletonOf raises CashFlowNotFoundException itself, so this is the existence check - and
+        // not a more expensive one: exists() loaded the same aggregate in process and shared the same
+        // request over HTTP, so it never saved the fetch it was introduced to avoid.
+        cashFlowSkeletonApi.skeletonOf(command.cashFlowId());
 
         ZonedDateTime now = ZonedDateTime.now(clock);
         List<ConfigureCategoryMappingResult.MappingResult> results = new ArrayList<>();
