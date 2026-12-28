@@ -1,6 +1,7 @@
 package com.multi.vidulum.ingestion_cashflow_writer.app;
 
-import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
+import com.multi.vidulum.cashflow.api.CashFlowImportModuleApi;
+import com.multi.vidulum.cashflow.api.HistoricalCashChange;
 import com.multi.vidulum.cashflow.api.Type;
 import com.multi.vidulum.cashflow.api.error.CategoryAlreadyExistsException;
 import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
@@ -42,13 +43,13 @@ class ProvisionCategoriesComponentTest {
     private static final CategoryName ROZRYWKA = new CategoryName("Rozrywka");
     private static final CategoryName SUBSKRYPCJE = new CategoryName("Subskrypcje");
 
-    private CountingCashFlowApi cashFlowApi;
+    private CountingCashFlowImport cashFlowImportApi;
     private ProvisionCategoriesService service;
 
     @BeforeEach
     void setUp() {
-        cashFlowApi = new CountingCashFlowApi();
-        service = new ProvisionCategoriesService(cashFlowApi, Clock.fixed(NOW, ZoneOffset.UTC));
+        cashFlowImportApi = new CountingCashFlowImport();
+        service = new ProvisionCategoriesService(cashFlowImportApi, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -57,7 +58,7 @@ class ProvisionCategoriesComponentTest {
                 .plus(ROZRYWKA, null, Type.OUTFLOW)
                 .plus(SUBSKRYPCJE, ROZRYWKA, Type.OUTFLOW)));
 
-        assertThat(cashFlowApi.created)
+        assertThat(cashFlowImportApi.created)
                 .withFailMessage("apply(CategoryCreatedEvent) throws without the parent, so the order "
                         + "is the contract")
                 .containsExactly("Rozrywka", "Subskrypcje");
@@ -76,7 +77,7 @@ class ProvisionCategoriesComponentTest {
         assertThat(reply.failure().retryable())
                 .withFailMessage("a plan in the wrong order will be in the wrong order next time too")
                 .isFalse();
-        assertThat(cashFlowApi.created)
+        assertThat(cashFlowImportApi.created)
                 .withFailMessage("half a category tree is worse than none")
                 .isEmpty();
     }
@@ -85,7 +86,7 @@ class ProvisionCategoriesComponentTest {
     void shouldPassIsImportTrue() {
         service.provision(instruction(CategoryPlan.empty().plus(ROZRYWKA, null, Type.OUTFLOW)));
 
-        assertThat(cashFlowApi.importFlags)
+        assertThat(cashFlowImportApi.importFlags)
                 .withFailMessage("the flag is an argument, not something baked into a URL")
                 .containsExactly(true);
     }
@@ -93,8 +94,8 @@ class ProvisionCategoriesComponentTest {
     /** A category the owner made earlier is a category the import can use. */
     @Test
     void shouldTreatAlreadyExistingAsExisted() {
-        cashFlowApi.alreadyExisting.add("Subskrypcje");
-        cashFlowApi.alreadyExisting.add("Transport");
+        cashFlowImportApi.alreadyExisting.add("Subskrypcje");
+        cashFlowImportApi.alreadyExisting.add("Transport");
 
         StepReply reply = service.provision(instruction(CategoryPlan.empty()
                 .plus(ROZRYWKA, null, Type.OUTFLOW)
@@ -112,7 +113,7 @@ class ProvisionCategoriesComponentTest {
 
     @Test
     void shouldFailWhenCategoryCreationBreaksForAnyOtherReason() {
-        cashFlowApi.breakOn = "Subskrypcje";
+        cashFlowImportApi.breakOn = "Subskrypcje";
 
         StepReply reply = service.provision(instruction(CategoryPlan.empty()
                 .plus(ROZRYWKA, null, Type.OUTFLOW)
@@ -130,14 +131,14 @@ class ProvisionCategoriesComponentTest {
     /** The exact behaviour the swallowed catch produces, asserted as not happening. */
     @Test
     void shouldNotSwallowFailureAndContinue() {
-        cashFlowApi.breakOn = "Rozrywka";
+        cashFlowImportApi.breakOn = "Rozrywka";
 
         service.provision(instruction(CategoryPlan.empty()
                 .plus(ROZRYWKA, null, Type.OUTFLOW)
                 .plus(new CategoryName("Transport"), null, Type.OUTFLOW)
                 .plus(new CategoryName("Jedzenie"), null, Type.OUTFLOW)));
 
-        assertThat(cashFlowApi.attempted)
+        assertThat(cashFlowImportApi.attempted)
                 .withFailMessage("carrying on is what turns one failure into N")
                 .containsExactly("Rozrywka");
     }
@@ -145,7 +146,7 @@ class ProvisionCategoriesComponentTest {
     /** Compensation deletes what this list names, so it has to name what really came into being. */
     @Test
     void shouldReportCreatedNamesForCompensation() {
-        cashFlowApi.breakOn = "Jedzenie";
+        cashFlowImportApi.breakOn = "Jedzenie";
 
         StepReply reply = service.provision(instruction(CategoryPlan.empty()
                 .plus(ROZRYWKA, null, Type.OUTFLOW)
@@ -157,7 +158,7 @@ class ProvisionCategoriesComponentTest {
                 .withFailMessage("a failed reply carries no outcome - what was created is read from "
                         + "the session's compensations, which earlier replies filled in")
                 .isNull();
-        assertThat(cashFlowApi.created).containsExactly("Rozrywka", "Transport");
+        assertThat(cashFlowImportApi.created).containsExactly("Rozrywka", "Transport");
     }
 
     @Test
@@ -165,7 +166,7 @@ class ProvisionCategoriesComponentTest {
         StepReply reply = service.provision(instruction(CategoryPlan.empty()));
 
         assertThat(reply.status()).isEqualTo(StepStatus.SUCCEEDED);
-        assertThat(cashFlowApi.attempted).isEmpty();
+        assertThat(cashFlowImportApi.attempted).isEmpty();
         assertThat(reply.outcome()).isInstanceOfSatisfying(CategoriesProvisioned.class, provisioned -> {
             assertThat(provisioned.created()).isEmpty();
             assertThat(provisioned.existed()).isEmpty();
@@ -215,7 +216,7 @@ class ProvisionCategoriesComponentTest {
      * <p>The six methods that throw are the ones this module may not call here; a double that is loud
      * about them is the cheapest way to notice if that ever changes before task T2 checks it.
      */
-    private static final class CountingCashFlowApi implements CashFlowModuleApi {
+    private static final class CountingCashFlowImport implements CashFlowImportModuleApi {
 
         private final List<String> attempted = new ArrayList<>();
         private final List<String> created = new ArrayList<>();
@@ -237,50 +238,11 @@ class ProvisionCategoriesComponentTest {
             importFlags.add(isImport);
         }
 
+        /** The mirror of ImportRowsComponentTest: that service imports, this one provisions. */
         @Override
-        public CashFlowSkeletonView skeletonOf(CashFlowId cashFlowId) {
-            throw new UnsupportedOperationException("provisioning does not read the skeleton");
+        public CashChangeId importHistorical(CashFlowId cashFlowId, HistoricalCashChange change) {
+            throw new UnsupportedOperationException("ImportRowsService does this - see its own test");
         }
 
-        @Override
-        public boolean exists(CashFlowId cashFlowId) {
-            throw new UnsupportedOperationException("the conductor asks this, not the writer");
-        }
-
-        @Override
-        public CashChangeId importHistorical(CashFlowId cashFlowId,
-                com.multi.vidulum.cashflow.api.HistoricalCashChange change) {
-            throw new UnsupportedOperationException("that is the IMPORT step, task Z2");
-        }
-
-        @Override
-        public List<CashChangeId> appendExpected(CashFlowId cashFlowId, String sourceRuleId,
-                List<com.multi.vidulum.cashflow.api.ExpectedCashChange> changes) {
-            throw new UnsupportedOperationException("not ingestion's business");
-        }
-
-        @Override
-        public com.multi.vidulum.cashflow.api.DeletedExpectedCashChanges deleteExpected(
-                CashFlowId cashFlowId, String sourceRuleId, List<CashChangeId> cashChangeIds) {
-            throw new UnsupportedOperationException("not ingestion's business");
-        }
-
-        @Override
-        public com.multi.vidulum.cashflow.api.CashChangeCountsByStatus countCashChangesByStatus(
-                CashFlowId cashFlowId, String sourceRuleId) {
-            throw new UnsupportedOperationException("not ingestion's business");
-        }
-
-        @Override
-        public com.multi.vidulum.cashflow.api.RollbackResult rollbackImport(CashFlowId cashFlowId,
-                                                                           boolean deleteCategories) {
-            throw new UnsupportedOperationException("that is the UNIMPORT step");
-        }
-
-        @Override
-        public com.multi.vidulum.cashflow.api.view.ImportedTransactions alreadyImported(
-                CashFlowId cashFlowId) {
-            throw new UnsupportedOperationException("staging asks this");
-        }
     }
 }

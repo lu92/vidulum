@@ -75,7 +75,8 @@ public class CashFlowSummaryMapper {
                 // On the wire so that a consumer in another process can ask which source
                 // transactions a cash flow already holds - which is exactly what
                 // HttpCashFlowServiceClient.extractTransactionIds could not answer before.
-                .bankTransactionId(snapshot.bankTransactionId())
+                .bankTransactionId(snapshot.bankTransactionId() == null ? null
+                        : snapshot.bankTransactionId().value())
                 .build();
     }
 }

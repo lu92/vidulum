@@ -1,6 +1,6 @@
 package com.multi.vidulum.ingestion_cashflow_writer.app;
 
-import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
+import com.multi.vidulum.cashflow.api.CashFlowImportModuleApi;
 import com.multi.vidulum.cashflow.api.error.CategoryAlreadyExistsException;
 import com.multi.vidulum.common.error.BusinessException;
 import com.multi.vidulum.common.error.ErrorCode;
@@ -46,7 +46,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ProvisionCategoriesService {
 
-    private final CashFlowModuleApi cashFlowApi;
+    private final CashFlowImportModuleApi cashFlowImportApi;
     private final Clock clock;
 
     /**
@@ -69,7 +69,7 @@ public class ProvisionCategoriesService {
 
         for (CategoryPlanEntry entry : plan.entries()) {
             try {
-                cashFlowApi.createCategory(instruction.cashFlowId(), entry.name(), entry.parent(),
+                cashFlowImportApi.createCategory(instruction.cashFlowId(), entry.name(), entry.parent(),
                         entry.type(), true);
                 created.add(new TypedCategory(entry.name(), entry.type()));
             } catch (CategoryAlreadyExistsException alreadyThere) {

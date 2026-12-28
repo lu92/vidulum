@@ -1,16 +1,16 @@
 package com.multi.vidulum.ingestion_staging.app.commands.validate_rows;
 
+import com.multi.vidulum.common.BankTransactionId;
+import com.multi.vidulum.cashflow.api.CashFlowImportQueryModuleApi;
+import com.multi.vidulum.cashflow.api.CashFlowSkeletonModuleApi;
 import com.multi.vidulum.cashflow.api.forecast.CashFlowForecastApi;
 import com.multi.vidulum.cashflow.api.forecast.MonthStatus;
 import com.multi.vidulum.cashflow.api.forecast.MonthStatuses;
 import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
-import com.multi.vidulum.cashflow.api.view.ImportedTransaction;
 import com.multi.vidulum.cashflow.api.view.ImportedTransactions;
 import com.multi.vidulum.common.BankAccountId;
 import com.multi.vidulum.common.CashChangeId;
 import com.multi.vidulum.common.CashFlowId;
-import com.multi.vidulum.common.CategoryName;
-import com.multi.vidulum.common.Money;
 import com.multi.vidulum.common.Currency;
 import com.multi.vidulum.common.UserId;
 import com.multi.vidulum.ingestion_canonical.CanonicalRow;
@@ -29,7 +29,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -37,7 +36,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -104,7 +102,10 @@ class GoldenFileGroupingTest {
     @BeforeEach
     void setUp() {
         repository = new InMemoryIngestionRows();
-        service = new ValidateRowsService(new OpenCashFlow(), new EveryMonthOpen(), repository,
+        // One double answers both read contracts, so it is handed over twice - the narrow interfaces
+        // are about what a module may ask, not about how many objects answer.
+        OpenCashFlow cashFlow = new OpenCashFlow();
+        service = new ValidateRowsService(cashFlow, cashFlow, new EveryMonthOpen(), repository,
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -181,7 +182,8 @@ class GoldenFileGroupingTest {
      */
     @Test
     void shouldLeaveDuplicatesAndRejectsOutOfTheGroups() {
-        service = new ValidateRowsService(new EverythingAlreadyImported(), new EveryMonthOpen(),
+        EverythingAlreadyImported cashFlow = new EverythingAlreadyImported();
+        service = new ValidateRowsService(cashFlow, cashFlow, new EveryMonthOpen(),
                 repository, Clock.fixed(NOW, ZoneOffset.UTC));
 
         RowsValidated outcome = validate();
@@ -251,7 +253,7 @@ class GoldenFileGroupingTest {
     // ——————————————————————————————————————————————————— doubles
 
     /** A cash flow in SETUP that accepts the whole statement and holds nothing yet. */
-    private static class OpenCashFlow extends CashFlowApiDouble {
+    private static class OpenCashFlow implements CashFlowSkeletonModuleApi, CashFlowImportQueryModuleApi {
 
         @Override
         public CashFlowSkeletonView skeletonOf(CashFlowId cashFlowId) {
@@ -271,15 +273,11 @@ class GoldenFileGroupingTest {
 
         @Override
         public ImportedTransactions alreadyImported(CashFlowId cashFlowId) {
-            Map<String, ImportedTransaction> all = new LinkedHashMap<>();
+            Map<BankTransactionId, CashChangeId> all = new LinkedHashMap<>();
             int next = 1_000_000_001;
             for (CanonicalRow row : goldenRows) {
                 // CashChangeId is format-checked - CC plus ten digits - so a hash will not do.
-                all.put(row.bankTransactionId(), new ImportedTransaction(row.bankTransactionId(),
-                        CashChangeId.of("CC" + next++),
-                        row.bookingDate().atStartOfDay(ZoneOffset.UTC),
-                        Money.of(row.amount(), row.currency()),
-                        new CategoryName("Zakupy")));
+                all.put(row.bankTransactionId(), CashChangeId.of("CC" + next++));
             }
             return new ImportedTransactions(all);
         }

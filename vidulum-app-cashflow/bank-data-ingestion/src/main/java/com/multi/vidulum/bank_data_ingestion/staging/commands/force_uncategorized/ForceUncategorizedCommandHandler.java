@@ -1,13 +1,14 @@
 package com.multi.vidulum.bank_data_ingestion.staging.commands.force_uncategorized;
 
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.bank_data_ingestion.staging.domain.*;
 import com.multi.vidulum.bank_data_ingestion.staging.infrastructure.StagingSessionMongoRepository;
 import com.multi.vidulum.bank_data_ingestion.staging.infrastructure.entity.StagingSessionEntity;
 import com.multi.vidulum.common.CategoryName;
 import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
 import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
-import com.multi.vidulum.cashflow.api.view.ImportedTransaction;
 import com.multi.vidulum.cashflow.api.view.ImportedTransactions;
+import com.multi.vidulum.common.CashChangeId;
 import com.multi.vidulum.cashflow.api.Type;
 import com.multi.vidulum.cashflow.api.error.CategoryAlreadyExistsException;
 import com.multi.vidulum.shared.cqrs.commands.CommandHandler;
@@ -214,10 +215,10 @@ public class ForceUncategorizedCommandHandler
             ImportedTransactions alreadyImported,
             ZonedDateTime now) {
 
-        Optional<ImportedTransaction> alreadyHere =
-                alreadyImported.find(st.originalData().bankTransactionId());
+        Optional<CashChangeId> alreadyHere =
+                alreadyImported.find(BankTransactionId.orNull(st.originalData().bankTransactionId()));
         if (alreadyHere.isPresent()) {
-            return TransactionValidation.duplicate(alreadyHere.get().cashChangeId());
+            return TransactionValidation.duplicate(alreadyHere.get());
         }
 
         // Cashflow's own rule, not a third copy of it. Step 18 replaced the copy in

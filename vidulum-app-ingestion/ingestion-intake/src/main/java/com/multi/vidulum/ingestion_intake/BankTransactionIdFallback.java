@@ -1,5 +1,6 @@
 package com.multi.vidulum.ingestion_intake;
 
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.ingestion_canonical.CanonicalRow;
 
 import java.nio.charset.StandardCharsets;
@@ -63,7 +64,7 @@ public final class BankTransactionIdFallback {
     private static final String FIELD_SEPARATOR = String.valueOf((char) 31);
 
     /** The id for the first - usually only - row with this content. */
-    public static String of(CanonicalRow row) {
+    public static BankTransactionId of(CanonicalRow row) {
         return of(row, 1);
     }
 
@@ -71,13 +72,13 @@ public final class BankTransactionIdFallback {
      * @param occurrence 1-based position among rows identical in every column; only the second and
      *                   further ones are suffixed, so the common case stays a bare hash
      */
-    public static String of(CanonicalRow row, int occurrence) {
+    public static BankTransactionId of(CanonicalRow row, int occurrence) {
         Objects.requireNonNull(row, "row is required");
         if (occurrence < 1) {
             throw new IllegalArgumentException("occurrence is 1-based, got " + occurrence);
         }
         String digest = sha256(fingerprintOf(row));
-        return occurrence == 1 ? digest : digest + "-" + occurrence;
+        return BankTransactionId.of(occurrence == 1 ? digest : digest + "-" + occurrence);
     }
 
     /**

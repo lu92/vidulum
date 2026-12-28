@@ -1,6 +1,6 @@
 package com.multi.vidulum.ingestion_cashflow_writer.app;
 
-import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
+import com.multi.vidulum.cashflow.api.CashFlowImportModuleApi;
 import com.multi.vidulum.cashflow.api.HistoricalCashChange;
 import com.multi.vidulum.common.CashChangeId;
 import com.multi.vidulum.common.error.BusinessException;
@@ -56,7 +56,7 @@ public class ImportRowsService {
 
     private static final int DEFAULT_PAGE = 100;
 
-    private final CashFlowModuleApi cashFlowApi;
+    private final CashFlowImportModuleApi cashFlowImportApi;
     private final IngestionRowsApi rows;
     private final StepReplyPublisher replies;
     private final Clock clock;
@@ -83,7 +83,7 @@ public class ImportRowsService {
             for (StagedRowView row : fetched.rows()) {
                 try {
                     CashChangeId cashChangeId =
-                            cashFlowApi.importHistorical(instruction.cashFlowId(), toCashChange(row));
+                            cashFlowImportApi.importHistorical(instruction.cashFlowId(), toCashChange(row));
                     imported.add(new ImportedPair(row.rowId(),
                             row.original().bankTransactionId(), cashChangeId));
                 } catch (BusinessException refusal) {

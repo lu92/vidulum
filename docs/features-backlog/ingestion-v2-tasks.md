@@ -58,8 +58,8 @@ Przeliczane skryptem. Nie edytuj ręcznie.
 
 | | P0 | P1 | P2 | P3 | razem |
 |---|---|---|---|---|---|
-| `finished` | 31 | 0 | 0 | 0 | **31** |
-| `open` | 7 | 42 | 17 | 5 | **71** |
+| `finished` | 31 | 0 | 1 | 0 | **32** |
+| `open` | 7 | 42 | 16 | 5 | **70** |
 | **razem** | 38 | 42 | 17 | 5 | **102** |
 
 ## Gotowe do wzięcia
@@ -221,7 +221,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **T10** | P1 | `open` | Test słownika klasyfikacji wobec adaptera | K5, T1 | — |
 | **T11** | P0 | `open` | Bootstrap: wiring, zależności, cleanery | S5, T1 | — |
 | **T12** | P1 | `open` | Zegar testowy rodziny: stały i przesuwalny | T1 | — |
-| **T13** | P2 | `open` | Atrapy kontraktu cash flow: najpierw jedna, potem żadna | X10 | — |
+| **T13** | P2 | **finished** | Atrapy kontraktu cash flow: najpierw jedna, potem żadna | — | — |
 
 ### U — Interfejs użytkownika
 
@@ -251,7 +251,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **X7** | P0 | **finished** | Rachunek bankowy w kontrakcie cashflow | K3 | M7, M8, X9 |
 | **X8** | P3 | `open` | Endpoint atestacji miesiąca — opcjonalny po S18 | S17 | — |
 | **X9** | P1 | `open` | confirmBalance w cashflow-api | X7 | S18 |
-| **X10** | P2 | `open` | Porządek w CashFlowModuleApi: jedna nazwa, cztery klastry | X4 | T13 |
+| **X10** | P2 | `open` | Porządek w CashFlowModuleApi: jedna nazwa, cztery klastry | X4 | — |
 
 ## Opisy zadań
 
@@ -1469,6 +1469,21 @@ Conductor nie zależy od implementacji workera i nie zna AI, tylko writer pisze 
   nie ma — reguła musi dopuszczać oba rodzaje gniazd, nie jeden
 - miejsce i narzędzie gotowe od T1: `archunit-junit5` jest w pomie `vidulum-ingestion-tests`, a reguły
   mają tam stanąć, bo tylko ten moduł widzi całą rodzinę naraz
+- ✅ **3 z 13 reguł stoją od 2026-12-28** — `IngestionBoundariesArchTest` powstał przy T13:
+  „tylko writer pisze do cash flow", „tylko staging pyta o zaimportowane", „rodzina nie bierze
+  kompozytu". Plik istnieje, więc pozostałe dziesięć dopisuje się do niego, nie tworzy od zera
+- **dwie dalsze reguły stanęły poza tym plikiem, i to nie jest niedbalstwo** — granica kontraktu cash
+  flow dotyczy też `recurring-rules`, którego `vidulum-ingestion-tests` **nie ma na classpathzie**.
+  Poszły więc do `ModuleBoundariesArchTest` w `vidulum-app`, jedynym module widzącym wszystko:
+  `recurringRulesDoesNotTakeTheWholeCashFlowContract` i
+  `nobodyButTheWriterAndV1WritesAStatementIntoACashFlow` (szersza od odpowiednika w rodzinie, z jawnym
+  zwolnieniem dla v1 do czasu X4). **Każda reguła ma w javadocu zapisane, czemu mieszka w tym module,
+  a nie w drugim** — razem pięć reguł granicznych zamiast 47 odmów
+- **potwierdzone empirycznie, czemu TU, a nie w `ModuleBoundariesArchTest`:** te trzy reguły napisano
+  najpierw w `vidulum-app` i **przeszły jako puste** — bootstrap nie zależy od żadnego modułu rodziny
+  conductora, więc reguła nie dopasowała ani jednej klasy. Wyłapał to `failOnEmptyShould` ArchUnita,
+  nie przegląd kodu. **Każdą nową regułę tej rodziny trzeba sprawdzić sabotażem**, bo zielony test w
+  złym module niczego nie dowodzi
 
 **Pliki:** `vidulum-ingestion-tests/src/test/`
 **Specyfikacja:** [projekt](2026-10-24-data-ingestion-conductor-saga.md) §15
@@ -1917,7 +1932,7 @@ Kontrola salda po każdym wgraniu wymaga metody, której nie ma: kontrakt nie pr
 ### X10 · Porządek w CashFlowModuleApi: jedna nazwa, cztery klastry
 
 **PR:** `refactor(cashflow-api): jedna nazwa dla id źródłowego i kontrakt podzielony po konsumentach`  
-**Priorytet:** P2 · **Status:** `open` · **Zależy od:** X4 · **Odblokowuje:** T13
+**Priorytet:** P2 · **Status:** `open` — zostało tylko to, co naprawdę czeka na X4 · **Zależy od:** X4 · **Odblokowuje:** —
 
 Kontrakt ma dziewięć metod, a ZMIERZONA średnia użycia to **2,7 metody na konsumenta** — stąd atrapa `CashFlowApiDouble`, w której siedem z dziewięciu metod rzuca wyjątkiem. To objaw, nie przyczyna. **Po X4 znika v1**, jedyny konsument sześciu metod naraz, i kontrakt zostaje z siedmioma metodami w czterech czystych klastrach — dlatego porządek robi się wtedy, a nie wcześniej: dzielenie dziś objęłoby metody, które za chwilę stracą wywołania.
 
@@ -1933,28 +1948,81 @@ Macierz z 2026-12-27 (`bank-data-ingestion` znika w X4):
 | bank-data-adapter | exists |
 
 **Definicja ukończenia:**
-- **jedna nazwa dla jednej rzeczy:** `sourceId` → `bankTransactionId`. Ta nazwa występuje w DWÓCH typach
+- ✅ **ZROBIONE 2026-12-27 — jedna nazwa dla jednej rzeczy:** `sourceId` → `bankTransactionId`. Ta nazwa występuje w DWÓCH typach
   (`ImportedTransaction`, `ImportedTransactions.bySourceId`) i nigdzie indziej w repo, a ten SAM kontrakt
   po stronie zapisu mówi `bankTransactionId` (`HistoricalCashChange`). Uogólnienie „id systemu
   źródłowego" było sensowne, ale zastosowane w jednym miejscu z dwunastu jest synonimem, nie
   uogólnieniem. Ujednolicać na `bankTransactionId`, bo to słowo jest już kontraktem **tekstowym** w
   kolumnie kanonicznego CSV i w payloadzie na topicu — tych dwóch nie zmienia się tanio
+- ✅ **ZROBIONE 2026-12-27 — i nie tylko nazwa, lecz typ:** powstał
+  `common.BankTransactionId` w shared-kernelu, obok `CashChangeId`. **Nie waliduje formatu**, w
+  przeciwieństwie do `CashChangeId`, który jest nasz i może wymagać `CC` + 10 cyfr: Pekao publikuje
+  `C992600910921166`, Nest nie publikuje nic i intake hashuje wiersz do `FBC0750C18A28987`, a wzorzec
+  odrzuciłby prawdziwy wyciąg. Nie waliduje też przy odczycie ze storage'u — to lekcja z
+  `user_financial_profile`, gdzie pożyczony typ IBAN-u walidował przy każdym odczycie i jeden zapisany
+  numer uczynił cały profil nieczytelnym. Nosi `@JsonValue`/`@JsonCreator`, bo przechodzi przez Kafkę,
+  siedzi w Mongo i jest kluczem indeksu (lekcja `GroupKey`)
+- **granica typu:** domena, kontrakty i zdarzenia trzymają typ; encja Mongo, DTO REST i kolumna CSV
+  zostają tekstem, z konwersją na krawędzi — precedens `Compensations`, które trzyma stringi, „bo
+  dokument Mongo nie może zależeć od cudzego typu wartości". Jeden wyjątek wymuszony kształtem:
+  `IngestionRowEntity.original` to cały `CanonicalRow`, więc pole **jest** poddokumentem i ścieżka
+  indeksu zmieniła się na `original.bankTransactionId.value` — indeks na starej ścieżce istniałby i nie
+  pasowałby do niczego, czyli dokładnie ta awaria, o którą chodziło w F1
 - **usunąć `exists`:** zbędne wobec `skeletonOf`, które rzuca `CashFlowNotFoundException` dla
   nieistniejącego cash flow. Conductor już go nie woła; po X4 zostaje jeden konsument
   (`bank-data-adapter`)
-- **odciążyć parę:** `sourceId` jest JEDNOCZEŚNIE kluczem mapy i polem wartości —
+- ✅ **ZROBIONE 2026-12-27 — odciążyć parę:** `sourceId` jest JEDNOCZEŚNIE kluczem mapy i polem wartości —
   `bySourceId.get("TXN1").sourceId()` musi zwrócić `"TXN1"`, ale nic tego nie pilnuje. Typ
   `ImportedTransactions` zostaje (niesie indeks, dzięki czemu `contains` ma sens), ale wartością może
-  być samo `CashChangeId`
-- **podzielić po klastrach:** `skeletonOf` / import (`createCategory`, `importHistorical`,
-  `alreadyImported`, `rollbackImport`) / zmiany oczekiwane (`appendExpected`, `deleteExpected`,
-  `countCashChangesByStatus`). **Interfejsy w jednym artefakcie, nie trzy nowe moduły** — precedens jest
-  obok: `cashflow-api` trzyma już dwa kontrakty (`CashFlowModuleApi` + `forecast/CashFlowForecastApi`).
-  Granicę wymusić regułą ArchUnit w **T2** („żadna klasa w `ingestion_staging` nie referuje
-  `CashFlowImportApi`"), tak jak repo pilnuje krawędzi `market → wealth`
-- atrapy w testach przestają mieć czego odmawiać — szczegóły i kolejność w **T13**
-- `BootstrapWiresEveryModuleTest` („dokładnie jeden bean i nie HTTP-owy") do przepisania na asercję per
-  interfejs — jeden bean implementuje wszystkie, a Spring wstrzykuje po typie
+  być samo `CashChangeId`. **Wykonane:** `ImportedTransaction` skasowane, mapa to
+  `Map<String, CashChangeId> byBankTransactionId`, `all()` usunięte (woływały go tylko testy). Pełny
+  reaktor zielony: 39 modułów, 2223 testy, 9:44
+
+**Te dwa punkty nie wymagały X4** i zostały zrobione osobno; ②, ④ i ⑥ nadal czekają, bo `exists` ma
+żywego konsumenta w v1, a podział po klastrach objąłby metody, które X4 kasuje.
+- ✅ **ZROBIONE 2026-12-28 — podzielone po klastrach, i NIE czekało na X4.** Cztery interfejsy w
+  jednym artefakcie (precedens obok: `cashflow-api` trzyma już `forecast/CashFlowForecastApi`), nazwane
+  wzorcem repo `<Rzecz>ModuleApi` jak `PortfolioModuleApi` i `TradingModuleApi`:
+  `CashFlowSkeletonModuleApi` · `CashFlowImportQueryModuleApi` · `CashFlowImportModuleApi` ·
+  `CashFlowExpectedChangesModuleApi`. Kompozyt `extends` całą czwórkę, więc **v1, recurring-rules i
+  oba transporty nie zmieniły ani linii** — jeden bean implementuje wszystkie, Spring wstrzykuje po
+  typie. Granica pilnowana trzema regułami ArchUnit w `IngestionBoundariesArchTest` (pierwsza porcja
+  **T2**), nie wyjątkiem rzucanym w locie
+- **klastry wyszły inne, niż zakładała tablica.** Zakładano trzy, z `alreadyImported` w klastrze
+  importu. Zmierzone zapotrzebowanie mówi co innego: staging potrzebuje `skeletonOf` **i**
+  `alreadyImported`, a writer żadnego z nich. Gdyby `alreadyImported` siedziało z zapisem, staging
+  odmawiałby trzech metod zamiast zera. Osobny interfejs ma też powód kosztowy: skeleton jest O(1)
+  niezależnie od historii, `alreadyImported` rośnie z nią — a kontrakt odmawia bycia polem skeletonu
+  dokładnie z tego powodu
+- **`exists` i `rollbackImport` zostały na kompozycie** zamiast wejść do wąskich interfejsów, bo ich
+  jedynym konsumentem jest v1. To skasowało dwie odmowy za darmo; `rollbackImport` przenosi się do
+  `CashFlowImportModuleApi` przy W2
+- **nazwy zmiennych poszły za typami, wedle reguły: pole = typ bez `Module`, lowerCamel** —
+  `cashFlowSkeletonApi` · `cashFlowImportQueryApi` · `cashFlowImportApi` ·
+  `cashFlowExpectedChangesApi`. Pierwsza wersja miała liczbę mnogą dla odczytu (`cashFlowSkeletons`)
+  i pojedynczą dla zapisu (`cashFlowImport`), bo rozumowałem o danych — a pole trzyma **kontrakt**,
+  nie dane, więc po dodaniu sufiksu `Api` liczba mnoga przestała mieć sens. Atrapy też przemianowane:
+  dwie nazywały się `CountingCashFlowApi` w różnych modułach i robiły co innego
+- **v1 celowo nietknięte:** dziewięć klas `bank_data_ingestion` nadal ma `CashFlowModuleApi cashFlowApi`.
+  Biorą kompozyt i giną w całości w X4 — przemianowanie pola w module skazanym na usunięcie to praca do
+  kosza razem z nim
+- ✅ **ZROBIONE 2026-12-28 — `recurring-rules` też zawężone**, choć pierwotny zakres X10 tego nie
+  obejmował: `CashFlowCategoryValidator` → `CashFlowSkeletonModuleApi`, `RecurringRuleExecutor` i
+  `PreviewDeleteImpactQueryHandler` → `CashFlowExpectedChangesModuleApi`. **Po tym żaden moduł poza v1
+  nie bierze kompozytu.**
+- **samo zawężenie produkcji niczego by nie dowiodło.** Po podmianie pól testy przeszły od razu, co było
+  sygnałem ostrzegawczym, nie sukcesem: trzy testy robiły `mock(CashFlowModuleApi.class)`, a mock
+  kompozytu przechodzi przez wąski parametr, bo kompozyt go rozszerza. **Mocki również zawężone** —
+  inaczej zawężenie kompilowałoby się i nie ćwiczyło niczego
+- **przy okazji dwa defekty w kontrakcie:** javadoc `rollbackImport` **wisiał osierocony** nad
+  `appendExpected` (dwa bloki pod rząd, metoda bez dokumentacji), a javadoc `importHistorical`
+  twierdził „Not idempotent, and that is a real gap… a bank's transaction id has nowhere to go" —
+  nieaktualne od poprzedniego dnia, bo `CashFlow.findImported` zwraca id z pierwszego importu.
+  Kontrakt mówił konsumentom coś odwrotnego niż prawda
+- ✅ atrapy w testach przestały mieć czego odmawiać — **T13 zrobione**, 47 odmów → 2
+- ✅ **ZROBIONE** — `BootstrapWiresEveryModuleTest` sprawdza każdy z czterech interfejsów osobno plus
+  `isSameAs`, że to jeden obiekt za wszystkimi. Sama asercja na kompozycie przeszłaby nawet wtedy, gdyby
+  wąski interfejs zyskał drugą implementację widoczną tylko dla swoich konsumentów
 
 **Czego NIE robić — zweryfikowane i odrzucone (Dziennik 2026-12-27):**
 - ~~filtr po `CashChangeStatus`~~ — `bankTransactionId` ustawia wyłącznie import, import tworzy zmianę
@@ -1977,7 +2045,7 @@ Macierz z 2026-12-27 (`bank-data-ingestion` znika w X4):
 ### T13 · Atrapy kontraktu cash flow: najpierw jedna, potem żadna
 
 **PR:** `test(ingestion): jedna atrapa CashFlowModuleApi, a po podziale kontraktu żadna`  
-**Priorytet:** P2 · **Status:** `open` · **Zależy od:** X10 · **Odblokowuje:** —
+**Priorytet:** P2 · **Status:** **finished (2026-12-28)** · **Zależy od:** — · **Odblokowuje:** —
 
 `CashFlowApiDouble` to abstrakcyjna atrapa, w której **siedem z dziewięciu** metod rzuca
 `UnsupportedOperationException`, a abstrakcyjne zostają te dwa pytania, które staging naprawdę zadaje.
@@ -1989,9 +2057,49 @@ cicho przejść na nullu, jak zrobiłby to mock albo `return null`.
 sama, gdy **X10** podzieli kontrakt po klastrach, bo moduł zależny od węższego interfejsu nie ma czego
 odmawiać.
 
+**ZROBIONE 2026-12-28 — i krok 1 okazał się niepotrzebny.** Zadanie zakładało dwa kroki: najpierw
+ujednolicić atrapy, potem skasować po podziale kontraktu. Wykonany został **tylko krok 2**, bo podział
+usuwa powód istnienia kroku 1: atrapa, która nie ma czego odmawiać, nie potrzebuje wspólnej klasy
+bazowej. Krok 1 był też niewykonalny w zakładanym kształcie — sześć atrap siedzi w **trzech różnych
+artefaktach Maven**, więc jedna wspólna wymagałaby zależności `test-jar`, których to repo nie używa.
+
+**Zależność od X10 nie była prawdziwa.** Tablica twierdziła, że podział po klastrach musi czekać na
+X4, bo objąłby `exists` i `rollbackImport`, „których główny konsument znika". Zmierzone: `exists` ma
+dwóch konsumentów, obu w v1, a `rollbackImport` ma już właściciela w v2 (writer, specyfikacja 08).
+Żadnej z nich X4 nie rozstrzyga — więc obie zostały na **kompozycie**, a cztery wąskie interfejsy
+powstały od razu. Wcześniejszy pomiar twierdził, że `exists` przeżywa X4 dzięki `bank-data-adapter`;
+to był fałszywy trafiony `cacheService.exists`, nie kontrakt.
+
+**Wynik: 47 odmów → 2.**
+
+| atrapa | moduł | przed | po |
+|---|---|---|---|
+| `StubCashFlowSkeletons` ×2 | conductor | 8 + 8 | 0 |
+| `CashFlowApiDouble` | staging | 7 | **skasowana** |
+| `CountingCashFlowReads` | staging | 7 | 0 |
+| `RecordingCashFlowImport` | writer | 9 | 1 |
+| `CountingCashFlowImport` | writer | 8 | 1 |
+
+Dwie pozostałe są **odporne na podział interfejsu**: `ProvisionCategoriesService` i `ImportRowsService`
+to dwie usługi jednego modułu o jednej roli, a test komponentowy ćwiczy jedną naraz. Zejście do zera
+wymagałoby interfejsu per metoda. Obie noszą javadoc mówiący to wprost, żeby nikt nie uznał ich za lukę.
+
+**Granica przeniesiona tam, gdzie da się jej pilnować.** To, co atrapy trzymały wykonywalnie
+(„kategorie tworzy writer", „to nie sprawa ingestion"), żyło w komunikatach wyjątków i zniknęłoby
+razem z plikami. Zastąpione trzema regułami ArchUnit w `IngestionBoundariesArchTest` — **pierwsza
+porcja T2**.
+
+**Reguły napisane najpierw w złym miejscu, i to pouczające.** Trafiły do
+`ModuleBoundariesArchTest` w `vidulum-app` — gdzie **przeszły jako puste**, bo bootstrap nie zależy od
+żadnego modułu rodziny conductora, więc reguła nie dopasowała ani jednej klasy. Wyłapał to sam
+ArchUnit (`failOnEmptyShould`), nie przegląd kodu. Sabotaż potwierdził, że w nowym miejscu reguła
+działa: wstrzyknięcie `CashFlowImportModuleApi` do conductora dało dwa naruszenia. Pierwsza próba
+sabotażu była nierozstrzygająca, bo `install -DskipTests` **kompiluje** testy i build padł, zanim
+zepsuty jar powstał — dopiero `-Dmaven.test.skip=true` przepchnął go do artefaktu.
+
 **Definicja ukończenia:**
-- **krok 1, nie wymaga niczego i warto go zrobić wcześniej:** `CountingCashFlowApi` w
-  `ValidateRowsComponentTest` rozszerza `CashFlowApiDouble` zamiast powtarzać te same siedem odmów.
+- ~~**krok 1:** `CountingCashFlowApi` w `ValidateRowsComponentTest` rozszerza `CashFlowApiDouble`~~
+  — **wykreślone**, patrz wyżej.
   Dziś są **dwie atrapy jednego kontraktu**, a javadoc tej pierwszej twierdzi, że jest współdzielona —
   i kłamie, bo używa jej jeden test. Rzecz nie jest teoretyczna: `CashFlowModuleApi` zmieniła sygnaturę
   **dwa razy w trakcie pisania jednego testu** (2026-12-27: `alreadyImported` straciło argument,
@@ -3231,6 +3339,113 @@ padł przy pełnym przebiegu modułu. Dodane `Awaitility` na projekcję — to s
 APPLY_RESOLUTION — dwa znaczenia w jednym polu, pisane przez dwa ramiona `absorb()`. Asercja w teście
 mówi, czym to pole jest na końcu importu, a sama dwuznaczność należy do **M12**.
 
+### 2026-12-28 — kontrakt podzielony, 47 odmów skasowanych, i reguła, która przeszła jako pusta (T13, X10 ⑥)
+
+Pełny reaktor zielony: **39 modułów, 2226 testów, 9:17** — przyrost o dokładnie 3, tyle ile nowych
+reguł ArchUnit. **T13 zrobione, X10 zostaje `open`** tylko na to, co naprawdę czeka na X4.
+
+**Bramka, która nie istniała.** Tablica twierdziła, że T13 czeka na X10, a X10 na X4 — domknięcie
+przechodnie dawało **19 otwartych zadań**, czyli praktycznie całą resztę migracji. Uzasadnienie brzmiało:
+podział objąłby `exists` i `rollbackImport`, „których główny konsument znika w X4". Zmierzone po polu
+kontraktu, nie po nazwie metody: `exists` ma **dwóch** konsumentów, obu w v1, a `rollbackImport` ma już
+właściciela w v2 (writer, specyfikacja 08). X4 nie rozstrzyga żadnej z nich. Obie zostały na
+**kompozycie**, cztery wąskie interfejsy powstały od razu, a T13 wykonało się bez X10.
+
+**Pierwszy pomiar był mój własny błąd.** Szukałem `.exists(` w całym repo i złapałem
+`cacheService.exists` w `bank-data-adapter`, z czego ogłosiłem, że `exists` przeżywa X4. Nie przeżywa —
+tablica miała rację. **Mierzyć po typie pola, nie po nazwie metody.**
+
+**Klastry wyszły inne, niż zakładała tablica.** Zakładano trzy, z `alreadyImported` w klastrze importu.
+Staging potrzebuje `skeletonOf` **i** `alreadyImported`, a writer żadnego z nich — gdyby `alreadyImported`
+siedziało z zapisem, staging odmawiałby trzech metod zamiast zera. Osobny interfejs ma też powód
+kosztowy: skeleton jest O(1) niezależnie od historii, `alreadyImported` rośnie z nią, i to jest dokładnie
+powód, dla którego kontrakt odmawia bycia polem skeletonu.
+
+**Reguła napisana w złym module przeszła jako pusta.** Trzy reguły granicy trafiły najpierw do
+`ModuleBoundariesArchTest` w `vidulum-app` — i **nie dopasowały ani jednej klasy**, bo bootstrap nie
+zależy od żadnego modułu rodziny conductora. Wyłapał to `failOnEmptyShould` ArchUnita, nie przegląd kodu.
+Przeniesione do `vidulum-ingestion-tests`. Natomiast reguły o `recurring-rules` musiały pójść **z
+powrotem** do `vidulum-app`, bo ten moduł testowy z kolei nie widzi recurring-rules. Wniosek na przyszłość:
+**zanim napiszesz regułę ArchUnit, sprawdź, czy jej cel jest na classpathzie tego modułu** — i potwierdź
+sabotażem, bo zielony test w złym miejscu niczego nie dowodzi.
+
+**Sabotaż dwa razy, i raz był nierozstrzygający.** `install -DskipTests` **kompiluje** testy, więc build
+padł, zanim zepsuty jar powstał — reguła przeszła na starym artefakcie i wyglądało to na dowód.
+Dopiero `-Dmaven.test.skip=true` przepchnął sabotaż do jara i reguła zgłosiła dwa naruszenia.
+
+**Zielone testy po zawężeniu też bywają sygnałem ostrzegawczym.** W `recurring-rules` podmiana pól na
+wąskie typy skompilowała się i przeszła od razu — bo trzy testy robiły `mock(CashFlowModuleApi.class)`,
+a mock kompozytu przechodzi przez wąski parametr. Zawężenie nie ćwiczyło niczego, dopóki mocki nie
+zostały zawężone razem z polami.
+
+**Dwa defekty w kontrakcie, które ujawnił dopiero rozdział plików.** Javadoc `rollbackImport` **wisiał
+osierocony** nad `appendExpected` — dwa bloki pod rząd, a sama metoda bez dokumentacji. A javadoc
+`importHistorical` twierdził „Not idempotent, and that is a real gap… a bank's transaction id has nowhere
+to go in `CashChangeSnapshot`" — nieaktualne od dnia wcześniej, bo `CashFlow.findImported` zwraca id z
+pierwszego importu i nic nie zapisuje. **Kontrakt mówił konsumentom coś odwrotnego niż prawda.**
+
+**Bilans odmów: 47 → 2.** Zostały dwie w writerze, odporne na podział interfejsu: `ProvisionCategoriesService`
+i `ImportRowsService` to dwie usługi jednego modułu o jednej roli, a test komponentowy ćwiczy jedną naraz.
+Obie noszą javadoc mówiący to wprost. Liczba wróci do ~10 po X9 i X2, gdy `CashFlowImportModuleApi` urośnie
+do pięciu metod — **nie dzielić tego z wyprzedzeniem**, rozcięcie będzie tanie, gdy konsumenci już
+wstrzykują wąskie typy.
+
+### 2026-12-27 — jedna nazwa i para zamiast rekordu (X10 w połowie)
+
+Pełny reaktor zielony: **39 modułów, 2223 testy, 9:44**. Z sześciu punktów X10 zrobione **dwa — te,
+które nie potrzebowały X4**. Zadanie zostaje `open`.
+
+**① Jedna nazwa — i typ.** `sourceId` żył w dwóch typach i nigdzie indziej w repo, a ten **sam**
+kontrakt po stronie zapisu mówi `bankTransactionId` (`HistoricalCashChange`) — zapisywało się jedną
+nazwą, odczytywało drugą. Ujednolicone na `bankTransactionId`, bo to słowo jest już kontraktem
+tekstowym w kolumnie kanonicznego CSV i w payloadzie na topicu.
+
+Przy okazji **przestało być `String`-iem**: powstał `common.BankTransactionId`, bo ta wartość jechała
+gołym stringiem przez jedenaście klas, dwa transporty i kolumnę CSV, **obok `CashChangeId`, z którym
+jest rutynowo parowana** — i nic poza nazwą parametru nie broniło przed zamianą ich miejscami.
+`find(bankTransactionId)` zwracające `CashChangeId` jest całym kontraktem `ImportedTransactions`; przy
+obu stronach typowanych pomylenie kolejności przestaje się kompilować.
+
+Granica przebiega tak, jak w `Compensations`: **domena i kontrakty trzymają typ, magazyn i DTO
+zostają tekstem**. Jeden wyjątek wymuszony kształtem — `IngestionRowEntity.original` to cały
+`CanonicalRow`, więc pole jest poddokumentem i ścieżka indeksu musiała pójść na
+`original.bankTransactionId.value`.
+
+**Trzy potknięcia warte zapisania.** `mvn install -q` nie skompilował nowej klasy, bo build był
+inkrementalny — objawiło się jako „cannot find symbol" na imporcie przy pozornie udanym install. Masowa
+podmiana regexem w testach zepsuła konkatenacje (`of("TXN") + index`) i zjadła nawias zamykający w pięciu
+miejscach. A testy integracyjne rzuciły `NoSuchMethodError`, bo `vidulum-cashflow` był **skompilowany, ale
+nie zainstalowany** — moduł zależny brał stary jar z lokalnego repozytorium, dokładnie jak ostrzega
+CLAUDE.md.
+
+**③ Para zamiast rekordu.** `ImportedTransaction` skasowany; mapa to teraz
+`Map<String, CashChangeId> byBankTransactionId`. Zniknęły: trzy nieczytane pola, **zdublowany klucz**
+(`sourceId` był kluczem mapy **i** polem wartości, przy czym nic nie pilnowało, by się zgadzały), dwa
+`importedFrom` w produkcji i wymyślanie czterech wartości w każdej atrapie. `all()` też — woływały go
+wyłącznie testy.
+
+**Czego to kosztowało i co z tym zrobiłem.** Pola `paidDate`, `money` i `categoryName` miały
+**udokumentowaną intencję** — ekran listy duplikatów, na którym człowiek może zweryfikować twierdzenie
+„12 z 402 wierszy to duplikaty". Sprawdziłem: konsument nie istnieje, a jedyne zadanie, które planuje
+raport duplikatów (**W5**), prosi o „id kolidującego cash change", nie o szczegóły. Więc pola poszły
+zgodnie z regułą domu: kontrakt pisze się, gdy istnieje konsument.
+
+**Ale jedna asercja nie była ozdobą.** `money().getAmount()` w teście HTTP było **jedynym miejscem w
+całym repozytorium**, które sprawdzało, że skala `Money` przeżywa round-trip przez JSON — czyli
+dokładnie ten defekt, który CLAUDE.md opisuje (`1234.50` wracające jako `1234.5`, równe pod
+`compareTo`, nierówne pod `equals`). Zwężenie kontraktu skasowałoby ją po cichu.
+
+Zamiast tego **przeniesiona**: nowy test w tej samej klasie czyta `GET /cash-flow/cf={id}` i asertuje
+`99.90` na `cashChanges[].money`. Pieniądze nadal tamtędy przechodzą — to jest endpoint, z którego
+czyta przeglądarka i z którego korzysta sam transport HTTP — więc własność została tam, gdzie ma sens,
+zamiast zniknąć razem z polem.
+
+**Czego nie zrobiono i dlaczego:** `exists` ma jeszcze konsumenta w v1 (`bank-data-ingestion`), a
+podział po klastrach objąłby `exists` i `rollbackImport`, których główny konsument znika w **X4**.
+Przepisanie `BootstrapWiresEveryModuleTest` na asercję per interfejs wynika z podziału, więc czeka
+razem z nim. `CashFlowApiDouble` nadal stoi — jego siedem odmów znika dopiero przy podziale, co jest
+treścią **T13**.
+
 ## Graf zależności
 
 ```mermaid
@@ -3312,7 +3527,7 @@ flowchart LR
     T10["T10 Test słownika klasyfikacji wobec adap…"]:::p1
     T11["T11 Bootstrap: wiring, zależności, cleane…"]:::p0
     T12["T12 Zegar testowy rodziny: stały i przesu…"]:::p1
-    T13["T13 Atrapy kontraktu cash flow: najpierw…"]:::p2
+    T13["T13 Atrapy kontraktu cash flow: najpierw…"]:::done
     U1["U1 Ekran startu i trzy odmowy wejściowe"]:::p1
     U2["U2 Warstwa pollingu i jedno źródło stanu"]:::p1
     U3["U3 Ekran przetwarzania z krokami i odrzu…"]:::p1
@@ -3457,7 +3672,6 @@ flowchart LR
     S5 --> T11
     T1 --> T11
     T1 --> T12
-    X10 --> T13
     S5 --> U1
     S7 --> U1
     S5 --> U2

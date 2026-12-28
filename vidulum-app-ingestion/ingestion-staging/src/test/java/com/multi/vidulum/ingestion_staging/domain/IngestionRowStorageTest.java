@@ -1,5 +1,6 @@
 package com.multi.vidulum.ingestion_staging.domain;
 
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.cashflow.api.Type;
 import com.multi.vidulum.ingestion_canonical.CanonicalRow;
 import com.multi.vidulum.ingestion_canonical.PaymentMethod;
@@ -133,7 +134,7 @@ class IngestionRowStorageTest {
                         null, null, null));
         assertThat(view.original().bankTransactionId())
                 .withFailMessage("the field that was once lost to a second mapping path")
-                .isEqualTo("FBC0750C18A28987");
+                .isEqualTo(BankTransactionId.of("FBC0750C18A28987"));
     }
 
     @Test
@@ -147,7 +148,7 @@ class IngestionRowStorageTest {
     }
 
     private static CanonicalRow canonicalRow() {
-        return new CanonicalRow("FBC0750C18A28987", "Prowizja za przelew", "Prowizja", "Opłaty",
+        return new CanonicalRow(BankTransactionId.of("FBC0750C18A28987"), "Prowizja za przelew", "Prowizja", "Opłaty",
                 new BigDecimal("10.00"), "PLN", Type.OUTFLOW, LocalDate.parse("2025-12-31"),
                 LocalDate.parse("2025-12-31"), "PL93187010452083105656550001", null, null, null,
                 PaymentMethod.OTHER, TransactionClassification.BANK_FEE, "bank fee", null);

@@ -1,5 +1,6 @@
 package com.multi.vidulum.ingestion_conductor.saga;
 
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.cashflow.api.Type;
 import com.multi.vidulum.common.CashChangeId;
 import com.multi.vidulum.common.CashFlowId;
@@ -250,7 +251,7 @@ class SagaLoopClosesTest {
         private static List<ImportedPair> pairs(int count) {
             List<ImportedPair> pairs = new ArrayList<>();
             for (int i = 0; i < count; i++) {
-                pairs.add(new ImportedPair("r" + i, "TXN" + i,
+                pairs.add(new ImportedPair("r" + i, BankTransactionId.of("TXN" + i),
                         CashChangeId.of(String.format("CC%010d", 1000000000L + i))));
             }
             return pairs;

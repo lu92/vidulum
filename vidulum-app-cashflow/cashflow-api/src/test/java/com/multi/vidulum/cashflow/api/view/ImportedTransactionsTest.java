@@ -1,11 +1,9 @@
 package com.multi.vidulum.cashflow.api.view;
 
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.common.CashChangeId;
-import com.multi.vidulum.common.CategoryName;
-import com.multi.vidulum.common.Money;
 import org.junit.jupiter.api.Test;
 
-import java.time.ZonedDateTime;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -26,27 +24,20 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class ImportedTransactionsTest {
 
-    private static final ZonedDateTime PAID = ZonedDateTime.parse("2021-11-14T13:45:30Z[UTC]");
-
-    private static ImportedTransaction entry(String sourceId, String cashChangeId) {
-        return new ImportedTransaction(
-                sourceId,
-                CashChangeId.of(cashChangeId),
-                PAID,
-                Money.of(99.99, "GBP"),
-                new CategoryName("Groceries"));
-    }
+    private static final BankTransactionId NEST_A = BankTransactionId.of("NEST-A");
+    private static final BankTransactionId NEST_B = BankTransactionId.of("NEST-B");
+    private static final BankTransactionId NEST_C = BankTransactionId.of("NEST-C");
 
     private static ImportedTransactions two() {
         return new ImportedTransactions(Map.of(
-                "NEST-A", entry("NEST-A", "CC1000000001"),
-                "NEST-B", entry("NEST-B", "CC1000000002")));
+                NEST_A, CashChangeId.of("CC1000000001"),
+                NEST_B, CashChangeId.of("CC1000000002")));
     }
 
     @Test
     void answersWhetherASourceTransactionIsAlreadyRecorded() {
-        assertThat(two().contains("NEST-A")).isTrue();
-        assertThat(two().contains("NEST-C")).isFalse();
+        assertThat(two().contains(NEST_A)).isTrue();
+        assertThat(two().contains(NEST_C)).isFalse();
     }
 
     @Test
@@ -59,19 +50,17 @@ class ImportedTransactionsTest {
 
     @Test
     void handsBackWhatTheSourceTransactionBecame() {
-        assertThat(two().find("NEST-B"))
-                .get()
-                .extracting(ImportedTransaction::cashChangeId)
+        assertThat(two().find(NEST_B))
                 .as("the answer duplicateOf was always supposed to carry")
-                .isEqualTo(CashChangeId.of("CC1000000002"));
-        assertThat(two().find("NEST-C")).isEmpty();
+                .contains(CashChangeId.of("CC1000000002"));
+        assertThat(two().find(NEST_C)).isEmpty();
     }
 
     @Test
     void anEmptyResultMeansNothingWasImportedNotThatNothingExists() {
         assertThat(ImportedTransactions.none().isEmpty()).isTrue();
         assertThat(ImportedTransactions.none().count()).isZero();
-        assertThat(ImportedTransactions.none().contains("NEST-A")).isFalse();
+        assertThat(ImportedTransactions.none().contains(NEST_A)).isFalse();
     }
 
     @Test
@@ -79,7 +68,9 @@ class ImportedTransactionsTest {
         assertThat(two().count())
                 .as("hand-entered cash changes have no source id and are simply not here")
                 .isEqualTo(2);
-        assertThat(two().all()).hasSize(2);
+        assertThat(two().byBankTransactionId())
+                .as("keyed by the bank's id, which is the question - the value is the answer")
+                .containsOnlyKeys(NEST_A, NEST_B);
     }
 
     @Test
@@ -91,16 +82,17 @@ class ImportedTransactionsTest {
 
     @Test
     void theIndexIsCopiedSoCallersCannotMutateIt() {
-        Map<String, ImportedTransaction> mutable = new HashMap<>();
-        mutable.put("NEST-A", entry("NEST-A", "CC1000000001"));
+        Map<BankTransactionId, CashChangeId> mutable = new HashMap<>();
+        mutable.put(NEST_A, CashChangeId.of("CC1000000001"));
         ImportedTransactions imported = new ImportedTransactions(mutable);
 
-        mutable.put("NEST-Z", entry("NEST-Z", "CC1000000009"));
+        mutable.put(BankTransactionId.of("NEST-Z"), CashChangeId.of("CC1000000009"));
 
-        assertThat(imported.contains("NEST-Z"))
+        assertThat(imported.contains(BankTransactionId.of("NEST-Z")))
                 .as("a view of cashflow's state must not change under the caller's feet")
                 .isFalse();
-        assertThatThrownBy(() -> imported.bySourceId().put("NEST-Y", entry("NEST-Y", "CC1000000008")))
+        assertThatThrownBy(() -> imported.byBankTransactionId()
+                .put(BankTransactionId.of("NEST-Y"), CashChangeId.of("CC1000000008")))
                 .isInstanceOf(UnsupportedOperationException.class);
     }
 }

@@ -1,5 +1,6 @@
 package com.multi.vidulum.cashflow.infrastructure.entity;
 import com.multi.vidulum.cashflow.api.Type;
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.common.CashChangeId;
 import com.multi.vidulum.cashflow.domain.*;
 import com.multi.vidulum.common.CategoryName;
@@ -55,7 +56,10 @@ public class CashChangeEntity {
                 .endDate(endDate)
                 .sourceRuleId(snapshot.sourceRuleId())
                 .selfTransfer(snapshot.selfTransfer())
-                .bankTransactionId(snapshot.bankTransactionId())
+                // Stored as text, like every other id in a Mongo document here: a value type
+                // would be a sub-document and would move the index path with it.
+                .bankTransactionId(snapshot.bankTransactionId() == null ? null
+                        : snapshot.bankTransactionId().value())
                 .build();
     }
 
@@ -78,7 +82,7 @@ public class CashChangeEntity {
                 endDateTime,
                 sourceRuleId,
                 selfTransfer,
-                bankTransactionId
+                BankTransactionId.orNull(bankTransactionId)
         );
     }
 }

@@ -1,6 +1,6 @@
 package com.multi.vidulum.ingestion_conductor.app;
 
-import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
+import com.multi.vidulum.cashflow.api.CashFlowSkeletonModuleApi;
 import com.multi.vidulum.cashflow.api.Type;
 import com.multi.vidulum.cashflow.api.error.CashFlowNotFoundException;
 import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
@@ -71,7 +71,7 @@ class IngestionRestControllerComponentTest {
 
     private InMemorySessions repository;
     private RecordingDispatcher dispatcher;
-    private StubCashFlowApi cashFlowApi;
+    private StubCashFlowSkeletons cashFlowSkeletonApi;
     private UserId caller = ALICE;
     private IngestionRestController controller;
 
@@ -79,10 +79,10 @@ class IngestionRestControllerComponentTest {
     void setUp() {
         repository = new InMemorySessions();
         dispatcher = new RecordingDispatcher();
-        cashFlowApi = new StubCashFlowApi(CashFlowSkeletonView.LifecyclePhase.SETUP);
+        cashFlowSkeletonApi = new StubCashFlowSkeletons(CashFlowSkeletonView.LifecyclePhase.SETUP);
 
         CommandGateway commandGateway = new CommandGateway();
-        commandGateway.registerCommandHandler(new StartIngestionCommandHandler(cashFlowApi,
+        commandGateway.registerCommandHandler(new StartIngestionCommandHandler(cashFlowSkeletonApi,
                 owner -> OwnedAccounts.of(List.of("PL61109010140000071219812874")), new CanonicalCsvParser(),
                 repository, new IngestionSaga(), dispatcher, () -> MINTED,
                 Clock.fixed(NOW, ZoneOffset.UTC)));
@@ -160,7 +160,7 @@ class IngestionRestControllerComponentTest {
 
     @Test
     void shouldRefuseAnUnknownCashFlowBeforeWritingAnything() {
-        cashFlowApi.exists = false;
+        cashFlowSkeletonApi.exists = false;
 
         assertThatThrownBy(() -> controller.start(csv(3), "CF99999999", null, null))
                 .isInstanceOf(CashFlowNotFoundException.class);
@@ -170,7 +170,7 @@ class IngestionRestControllerComponentTest {
 
     @Test
     void shouldRefuseAClosedCashFlow() {
-        cashFlowApi.phase = CashFlowSkeletonView.LifecyclePhase.CLOSED;
+        cashFlowSkeletonApi.phase = CashFlowSkeletonView.LifecyclePhase.CLOSED;
 
         assertThatThrownBy(() -> controller.start(csv(3), CASH_FLOW, null, null))
                 .isInstanceOf(CashFlowClosedForImportException.class);
@@ -378,12 +378,12 @@ class IngestionRestControllerComponentTest {
     }
 
     /** The cash flow contract, answered from two fields; everything else refuses. */
-    private static final class StubCashFlowApi implements CashFlowModuleApi {
+    private static final class StubCashFlowSkeletons implements CashFlowSkeletonModuleApi {
 
         private CashFlowSkeletonView.LifecyclePhase phase;
         private boolean exists = true;
 
-        private StubCashFlowApi(CashFlowSkeletonView.LifecyclePhase phase) {
+        private StubCashFlowSkeletons(CashFlowSkeletonView.LifecyclePhase phase) {
             this.phase = phase;
         }
 
@@ -396,61 +396,6 @@ class IngestionRestControllerComponentTest {
             return new CashFlowSkeletonView(cashFlowId, ALICE, phase, YearMonth.of(2026, 1),
                     YearMonth.of(2023, 1), new BankAccountId("PL61109010140000071219812874"),
                     Currency.of("PLN"), List.of(), List.of());
-        }
-
-        /**
-         * Refused rather than answered.
-         *
-         * <p>The conductor stopped calling this: {@code skeletonOf} already throws for an absent cash
-         * flow, so asking first was a second call for data the first one brings back. A double that
-         * throws here is what keeps that from creeping back.
-         */
-        @Override
-        public boolean exists(CashFlowId cashFlowId) {
-            throw new UnsupportedOperationException(
-                    "skeletonOf answers this too - see StartIngestionCommandHandler");
-        }
-
-        @Override
-        public void createCategory(CashFlowId cashFlowId, CategoryName categoryName,
-                                   CategoryName parentCategoryName, Type type, boolean isImport) {
-            throw new UnsupportedOperationException("only the writer may create categories");
-        }
-
-        @Override
-        public CashChangeId importHistorical(CashFlowId cashFlowId,
-                com.multi.vidulum.cashflow.api.HistoricalCashChange change) {
-            throw new UnsupportedOperationException("only the writer may import");
-        }
-
-        @Override
-        public List<CashChangeId> appendExpected(CashFlowId cashFlowId, String sourceRuleId,
-                List<com.multi.vidulum.cashflow.api.ExpectedCashChange> changes) {
-            throw new UnsupportedOperationException("not ingestion's business");
-        }
-
-        @Override
-        public com.multi.vidulum.cashflow.api.DeletedExpectedCashChanges deleteExpected(
-                CashFlowId cashFlowId, String sourceRuleId, List<CashChangeId> cashChangeIds) {
-            throw new UnsupportedOperationException("not ingestion's business");
-        }
-
-        @Override
-        public com.multi.vidulum.cashflow.api.CashChangeCountsByStatus countCashChangesByStatus(
-                CashFlowId cashFlowId, String sourceRuleId) {
-            throw new UnsupportedOperationException("not ingestion's business");
-        }
-
-        @Override
-        public com.multi.vidulum.cashflow.api.RollbackResult rollbackImport(CashFlowId cashFlowId,
-                                                                           boolean deleteCategories) {
-            throw new UnsupportedOperationException("only the writer may roll back");
-        }
-
-        @Override
-        public com.multi.vidulum.cashflow.api.view.ImportedTransactions alreadyImported(
-                CashFlowId cashFlowId) {
-            throw new UnsupportedOperationException("staging asks this");
         }
     }
 }

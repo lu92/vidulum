@@ -1,5 +1,6 @@
 package com.multi.vidulum.ingestion_intake;
 
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.cashflow.api.Type;
 import com.multi.vidulum.ingestion_canonical.CanonicalRow;
 import com.multi.vidulum.ingestion_canonical.PaymentMethod;
@@ -63,7 +64,8 @@ class GoldenCanonicalFileTest {
         assertThat(result.successfulRows()).isEqualTo((int) dataLines);
         assertThat(result.totalRows()).isEqualTo((int) dataLines);
         assertThat(result.rows()).allSatisfy(row -> {
-            assertThat(row.bankTransactionId()).isNotBlank();
+            assertThat(row.bankTransactionId()).isNotNull();
+            assertThat(row.bankTransactionId().value()).isNotBlank();
             assertThat(row.name()).isNotBlank();
             assertThat(row.amount()).isPositive();
             assertThat(row.operationDate()).isNotNull();
@@ -79,8 +81,7 @@ class GoldenCanonicalFileTest {
     void shouldReadTheFirstNestRowExactly() throws IOException {
         ParseResult result = parser.parse(read("nestbank-canonical.csv"));
 
-        CanonicalRow expected = new CanonicalRow(
-                "FBC0750C18A28987",
+        CanonicalRow expected = new CanonicalRow(BankTransactionId.of("FBC0750C18A28987"),
                 "Prowizja za przelew natychmiastowy wychodzący KIR",
                 "Prowizja za przelew natychmiastowy wychodzący KIR",
                 "Opłaty i prowizje",

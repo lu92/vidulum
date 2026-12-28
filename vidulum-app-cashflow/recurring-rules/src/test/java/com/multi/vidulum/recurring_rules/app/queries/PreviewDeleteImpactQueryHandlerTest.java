@@ -1,7 +1,7 @@
 package com.multi.vidulum.recurring_rules.app.queries;
 
 import com.multi.vidulum.cashflow.api.CashChangeCountsByStatus;
-import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
+import com.multi.vidulum.cashflow.api.CashFlowExpectedChangesModuleApi;
 import com.multi.vidulum.common.CashChangeId;
 import com.multi.vidulum.common.CashFlowId;
 import com.multi.vidulum.common.CategoryName;
@@ -47,10 +47,10 @@ class PreviewDeleteImpactQueryHandlerTest {
     private static final Clock FIXED_CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
 
     private final DomainRecurringRuleRepository rules = mock(DomainRecurringRuleRepository.class);
-    private final CashFlowModuleApi cashFlowApi = mock(CashFlowModuleApi.class);
+    private final CashFlowExpectedChangesModuleApi cashFlowExpectedChangesApi = mock(CashFlowExpectedChangesModuleApi.class);
 
     private final PreviewDeleteImpactQueryHandler handler =
-            new PreviewDeleteImpactQueryHandler(rules, cashFlowApi, FIXED_CLOCK);
+            new PreviewDeleteImpactQueryHandler(rules, cashFlowExpectedChangesApi, FIXED_CLOCK);
 
     @Test
     void aRuleThatDoesNotExistHasNoImpactToPreview() {
@@ -59,7 +59,7 @@ class PreviewDeleteImpactQueryHandlerTest {
         assertThatThrownBy(() -> handler.query(new PreviewDeleteImpactQuery(RULE_ID.id())))
                 .isInstanceOf(RuleNotFoundException.class);
 
-        verifyNoInteractions(cashFlowApi);
+        verifyNoInteractions(cashFlowExpectedChangesApi);
     }
 
     /**
@@ -110,7 +110,7 @@ class PreviewDeleteImpactQueryHandlerTest {
     void whatTheOwnerConfirmedIsCountedAsStayingAndIsNotDeletable() {
         RecurringRule rule = storedActiveRule();
         recorded(rule, 12);
-        when(cashFlowApi.countCashChangesByStatus(CASH_FLOW_ID, RULE_ID.id()))
+        when(cashFlowExpectedChangesApi.countCashChangesByStatus(CASH_FLOW_ID, RULE_ID.id()))
                 .thenReturn(new CashChangeCountsByStatus(9, 2, 1));
 
         DeleteImpactPreviewResponse response = handler.query(new PreviewDeleteImpactQuery(RULE_ID.id()));
@@ -139,7 +139,7 @@ class PreviewDeleteImpactQueryHandlerTest {
 
         DeleteImpactPreviewResponse response = handler.query(new PreviewDeleteImpactQuery(RULE_ID.id()));
 
-        verifyNoInteractions(cashFlowApi);
+        verifyNoInteractions(cashFlowExpectedChangesApi);
         assertThat(response.impact().generatedTransactions().total()).isZero();
         assertThat(response.impact().generatedTransactions().pending()).isZero();
         assertThat(response.warnings())
@@ -180,7 +180,7 @@ class PreviewDeleteImpactQueryHandlerTest {
     }
 
     private void noCashChangesRecorded() {
-        when(cashFlowApi.countCashChangesByStatus(any(), anyString()))
+        when(cashFlowExpectedChangesApi.countCashChangesByStatus(any(), anyString()))
                 .thenThrow(new AssertionError("nothing was generated, so nothing should be counted"));
     }
 

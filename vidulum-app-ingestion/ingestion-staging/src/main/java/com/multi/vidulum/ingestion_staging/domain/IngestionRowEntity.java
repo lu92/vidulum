@@ -43,7 +43,10 @@ import java.util.List;
  */
 @Document("ingestion_rows")
 @CompoundIndex(name = "session_status_idx", def = "{'sessionId': 1, 'status': 1}")
-@CompoundIndex(name = "cf_bank_txn_idx", def = "{'cashFlowId': 1, 'original.bankTransactionId': 1}")
+// The path ends in .value because bankTransactionId is a value type and Mongo stores it as a
+// sub-document. An index on the old path would exist and match nothing - decoration again, which is
+// the exact failure F1 was about.
+@CompoundIndex(name = "cf_bank_txn_idx", def = "{'cashFlowId': 1, 'original.bankTransactionId.value': 1}")
 @Getter
 @Builder(toBuilder = true)
 @AllArgsConstructor

@@ -1,5 +1,6 @@
 package com.multi.vidulum.bank_data_ingestion.staging.commands.stage_transactions;
 
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.bank_data_ai_categorization.api.PatternMatches;
 import com.multi.vidulum.bank_data_ai_categorization.api.TransactionCategorizationApi;
 import com.multi.vidulum.bank_data_ai_categorization.api.TransactionToMatch;
@@ -16,8 +17,8 @@ import com.multi.vidulum.cashflow.api.forecast.CashFlowForecastApi;
 import com.multi.vidulum.cashflow.api.forecast.MonthStatus;
 import com.multi.vidulum.cashflow.api.forecast.MonthStatuses;
 import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
-import com.multi.vidulum.cashflow.api.view.ImportedTransaction;
 import com.multi.vidulum.cashflow.api.view.ImportedTransactions;
+import com.multi.vidulum.common.CashChangeId;
 import com.multi.vidulum.common.BankAccountId;
 import com.multi.vidulum.common.CashFlowId;
 import com.multi.vidulum.common.CategoryName;
@@ -468,9 +469,9 @@ public class StageTransactionsCommandHandler
         List<String> errors = new ArrayList<>();
 
         // Check for duplicate
-        Optional<ImportedTransaction> alreadyHere = alreadyImported.find(txn.bankTransactionId());
+        Optional<CashChangeId> alreadyHere = alreadyImported.find(BankTransactionId.orNull(txn.bankTransactionId()));
         if (alreadyHere.isPresent()) {
-            return TransactionValidation.duplicate(alreadyHere.get().cashChangeId());
+            return TransactionValidation.duplicate(alreadyHere.get());
         }
 
         YearMonth paidPeriod = YearMonth.from(txn.paidDate());

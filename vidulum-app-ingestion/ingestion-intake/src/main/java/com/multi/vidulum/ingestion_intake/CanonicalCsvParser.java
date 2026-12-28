@@ -3,6 +3,7 @@ package com.multi.vidulum.ingestion_intake;
 import com.multi.vidulum.cashflow.api.Type;
 import com.multi.vidulum.common.error.ErrorCode;
 import com.multi.vidulum.ingestion_canonical.CanonicalColumns;
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.ingestion_canonical.CanonicalRow;
 import com.multi.vidulum.ingestion_canonical.PaymentMethod;
 import com.multi.vidulum.ingestion_canonical.TransactionClassification;
@@ -132,7 +133,9 @@ public final class CanonicalCsvParser {
     private CanonicalRow readRow(CSVRecord record, Map<String, Integer> mintedIdOccurrences) {
         String currency = required(record, CanonicalColumns.CURRENCY);
         CanonicalRow row = new CanonicalRow(
-                optional(record, CanonicalColumns.BANK_TRANSACTION_ID),
+                // The column is text and may be empty; orNull keeps the absence visible so
+                // withMintedId below can answer it, and nothing downstream holds a maybe.
+                BankTransactionId.orNull(optional(record, CanonicalColumns.BANK_TRANSACTION_ID)),
                 required(record, CanonicalColumns.NAME),
                 optional(record, CanonicalColumns.DESCRIPTION),
                 optional(record, CanonicalColumns.BANK_CATEGORY),
@@ -152,7 +155,7 @@ public final class CanonicalCsvParser {
                 optional(record, CanonicalColumns.LOCATION));
 
         row = withPaymentMethod(row, optional(record, CanonicalColumns.PAYMENT_METHOD));
-        return row.bankTransactionId() == null || row.bankTransactionId().isBlank()
+        return row.bankTransactionId() == null
                 ? withMintedId(row, mintedIdOccurrences)
                 : row;
     }
@@ -183,9 +186,9 @@ public final class CanonicalCsvParser {
     }
 
     private CanonicalRow withMintedId(CanonicalRow row, Map<String, Integer> occurrences) {
-        String first = BankTransactionIdFallback.of(row);
-        int occurrence = occurrences.merge(first, 1, Integer::sum);
-        String id = BankTransactionIdFallback.of(row, occurrence);
+        BankTransactionId first = BankTransactionIdFallback.of(row);
+        int occurrence = occurrences.merge(first.value(), 1, Integer::sum);
+        BankTransactionId id = BankTransactionIdFallback.of(row, occurrence);
         return new CanonicalRow(id, row.name(), row.description(), row.bankCategory(), row.amount(),
                 row.currency(), row.type(), row.operationDate(), row.bookingDate(),
                 row.sourceAccountNumber(), row.targetAccountNumber(), row.merchant(),

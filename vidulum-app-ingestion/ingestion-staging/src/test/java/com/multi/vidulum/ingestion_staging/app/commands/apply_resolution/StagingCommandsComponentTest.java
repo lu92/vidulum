@@ -1,5 +1,6 @@
 package com.multi.vidulum.ingestion_staging.app.commands.apply_resolution;
 
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.cashflow.api.Type;
 import com.multi.vidulum.common.CashChangeId;
 import com.multi.vidulum.common.CategoryName;
@@ -266,7 +267,7 @@ class StagingCommandsComponentTest {
     }
 
     private static CanonicalRow row(int index) {
-        return new CanonicalRow("TXN" + index, "ZABKA NYSA " + index, "card payment", "Zakupy kartą",
+        return new CanonicalRow(BankTransactionId.of("TXN" + index), "ZABKA NYSA " + index, "card payment", "Zakupy kartą",
                 new BigDecimal("21.99"), "PLN", Type.OUTFLOW,
                 LocalDate.of(2025, 6, 15), LocalDate.of(2025, 6, 15),
                 "PL61109010140000071219812874", null, "ŻABKA", 0.95, PaymentMethod.CARD,
@@ -279,6 +280,6 @@ class StagingCommandsComponentTest {
     }
 
     private static ImportedPair pair(String rowId, String cashChangeId) {
-        return new ImportedPair(rowId, "TXN", CashChangeId.of(cashChangeId));
+        return new ImportedPair(rowId, BankTransactionId.of("TXN"), CashChangeId.of(cashChangeId));
     }
 }

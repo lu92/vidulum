@@ -67,6 +67,41 @@ class ModuleBoundariesArchTest {
     }
 
     @Test
+    void recurringRulesDoesNotTakeTheWholeCashFlowContract() {
+        // It asks four of the nine: skeletonOf for category validation, and the three that are about
+        // one rule's expected changes. Narrowing its fields is what this checks stays narrowed.
+        //
+        // The equivalent rules for the conductor family live in IngestionBoundariesArchTest, not here:
+        // vidulum-app depends on no module of that family, so a rule about it placed here matches no
+        // classes and ArchUnit reports it as vacuous. It sees recurring-rules, which is why this one
+        // belongs here.
+        ArchRule rule = noClasses()
+                .that().resideInAPackage("..recurring_rules..")
+                .should().dependOnClassesThat()
+                .haveFullyQualifiedName("com.multi.vidulum.cashflow.api.CashFlowModuleApi")
+                .because("it needs a skeleton and the expected-changes trio, not nine methods - "
+                        + "the composite still carries exists and rollbackImport, which are v1's");
+
+        rule.check(classesUnderTest);
+    }
+
+    @Test
+    void nobodyButTheWriterAndV1WritesAStatementIntoACashFlow() {
+        // The import side of the contract, from the one classpath that sees every module. Ingestion's
+        // own modules are covered more precisely in IngestionBoundariesArchTest; this catches anyone
+        // else reaching for it - bank-data-ingestion is v1 and is exempt until X4 deletes it.
+        ArchRule rule = noClasses()
+                .that().resideOutsideOfPackages("..ingestion_cashflow_writer..",
+                        "..bank_data_ingestion..", "..cashflow.api..", "..cashflow.app..",
+                        "..cashflow.infrastructure..")
+                .should().dependOnClassesThat()
+                .haveFullyQualifiedName("com.multi.vidulum.cashflow.api.CashFlowImportModuleApi")
+                .because("writing a bank statement in belongs to ingestion-cashflow-writer alone");
+
+        rule.check(classesUnderTest);
+    }
+
+    @Test
     void aContractDoesNotDependOnSpring() {
         ArchRule rule = noClasses().that().areAssignableTo(ModuleApi.class).and().areInterfaces()
                 .and().doNotHaveFullyQualifiedName(ModuleApi.class.getName())

@@ -1,6 +1,6 @@
 package com.multi.vidulum.recurring_rules.app;
 
-import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
+import com.multi.vidulum.cashflow.api.CashFlowExpectedChangesModuleApi;
 import com.multi.vidulum.cashflow.api.DeletedExpectedCashChanges;
 import com.multi.vidulum.cashflow.api.ExpectedCashChange;
 import com.multi.vidulum.cashflow.api.Type;
@@ -37,7 +37,7 @@ import java.util.List;
  *
  * <p><b>No HTTP client here any more, and no {@code authToken} in either signature.</b> Both halves
  * of the job - writing a rule's predictions and taking them back - go through
- * {@link CashFlowModuleApi}, one call each. The module's own hand-written client is gone entirely
+ * {@link CashFlowExpectedChangesModuleApi}, one call each. The module's own hand-written client is gone entirely
  * (F60), which is what closed task F26.
  */
 @Slf4j
@@ -46,7 +46,7 @@ import java.util.List;
 public class RecurringRuleExecutor {
 
     private final DomainRecurringRuleRepository ruleRepository;
-    private final CashFlowModuleApi cashFlowApi;
+    private final CashFlowExpectedChangesModuleApi cashFlowExpectedChangesApi;
     private final Clock clock;
 
     /**
@@ -55,7 +55,7 @@ public class RecurringRuleExecutor {
      * <p>No {@code authToken}, and that is the visible half of the change: this used to be a loop
      * calling the module's own HTTP client once per occurrence, so a daily rule made 365 requests,
      * each with its own aggregate load, whole-document save, id reservation and topic message. It
-     * now asks {@link CashFlowModuleApi#appendExpected}, which does all of it once.
+     * now asks {@link CashFlowExpectedChangesModuleApi#appendExpected}, which does all of it once.
      *
      * <p>The invisible half matters more. The loop was not atomic: failing on occurrence 200 left
      * 199 cash changes in the cash flow while {@code recordGeneratedCashChanges} below was never
@@ -85,7 +85,7 @@ public class RecurringRuleExecutor {
                         occurrence.atStartOfDay(ZoneOffset.UTC)))
                 .toList();
 
-        List<CashChangeId> generatedIds = cashFlowApi.appendExpected(
+        List<CashChangeId> generatedIds = cashFlowExpectedChangesApi.appendExpected(
                 rule.getCashFlowId(), rule.getRuleId().id(), changes);
 
         rule.recordGeneratedCashChanges(generatedIds, window.from(), window.to(), now);
@@ -126,7 +126,7 @@ public class RecurringRuleExecutor {
             return;
         }
 
-        DeletedExpectedCashChanges result = cashFlowApi.deleteExpected(
+        DeletedExpectedCashChanges result = cashFlowExpectedChangesApi.deleteExpected(
                 rule.getCashFlowId(), rule.getRuleId().id(), toDelete);
 
         log.info("Withdrew {} expected cash changes for rule {} ({} were already confirmed and stay)",

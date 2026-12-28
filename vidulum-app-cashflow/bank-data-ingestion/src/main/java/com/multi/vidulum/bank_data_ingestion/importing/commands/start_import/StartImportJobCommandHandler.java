@@ -1,5 +1,6 @@
 package com.multi.vidulum.bank_data_ingestion.importing.commands.start_import;
 
+import com.multi.vidulum.common.BankTransactionId;
 import com.multi.vidulum.bank_data_ingestion.BankDataIngestionConfig;
 import com.multi.vidulum.bank_data_ingestion.mappings.domain.*;
 import com.multi.vidulum.bank_data_ingestion.staging.domain.*;
@@ -360,7 +361,7 @@ public class StartImportJobCommandHandler implements CommandHandler<StartImportJ
                                 st.mappedData().paidDate(),
                                 st.mappedData().paidDate(),
                                 st.mappedData().selfTransfer(),
-                                st.originalData().bankTransactionId()));
+                                BankTransactionId.orNull(st.originalData().bankTransactionId())));
 
                 importJob = importJob.recordCreatedCashChange(cashChangeId.id());
                 processed++;
