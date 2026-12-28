@@ -10,6 +10,7 @@ import com.multi.vidulum.cashflow.api.forecast.MonthStatuses;
 import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
 import com.multi.vidulum.cashflow.api.view.ImportedTransactions;
 import com.multi.vidulum.common.BankAccountId;
+import com.multi.vidulum.common.error.ErrorCode;
 import com.multi.vidulum.common.CashChangeId;
 import com.multi.vidulum.common.CashFlowId;
 import com.multi.vidulum.common.CategoryName;
@@ -263,6 +264,61 @@ class ValidateRowsComponentTest {
         return new CanonicalRow(BankTransactionId.of(id), merchant + " SHOP", null, bankCategory, new BigDecimal(amount),
                 "PLN", Type.OUTFLOW, LocalDate.parse("2025-06-15"), null, null, null, merchant, 0.92,
                 PaymentMethod.CARD, TransactionClassification.MERCHANT, null, null);
+    }
+
+    // ————————————————————————————————————————————— the statement's own account (M8)
+
+    /**
+     * The claim M8's definition of done actually makes: refused <b>before the rows are written</b>.
+     *
+     * <p>The end-to-end test cannot assert this half. It can see the session fail with the right code,
+     * but it cannot look at the row store - reading a session's rows over HTTP is {@code S11}, still
+     * open - so the only evidence available there is a counter that would read zero anyway. Here the
+     * repository is in memory and can simply be asked.
+     */
+    @Test
+    void shouldRefuseAStatementFromAnotherAccountWithoutWritingARow() {
+        StepReply reply = service.validate(instruction(rowsFrom(SOMEBODY_ELSES_ACCOUNT, 10)));
+
+        assertThat(reply.status()).isEqualTo(StepStatus.REJECTED);
+        assertThat(reply.failure().code())
+                .isEqualTo(ErrorCode.INGESTION_STATEMENT_ACCOUNT_MISMATCH);
+        assertThat(reply.failure().retryable())
+                .as("retrying cannot make the file belong to this cash flow")
+                .isFalse();
+        assertThat(reply.failure().message())
+                .contains(SOMEBODY_ELSES_ACCOUNT)
+                .contains("PL93187010452083105656550001");
+
+        assertThat(repository.rows)
+                .withFailMessage("ten rows were staged for a statement that was refused - the check ran "
+                        + "too late to be the guard it claims to be")
+                .isEmpty();
+    }
+
+    /** The other half: naming this cash flow's own account is not a reason to refuse anything. */
+    @Test
+    void shouldAcceptAStatementNamingThisCashFlowsOwnAccount() {
+        StepReply reply = service.validate(
+                instruction(rowsFrom("PL93187010452083105656550001", 10)));
+
+        assertThat(reply.status()).isEqualTo(StepStatus.SUCCEEDED);
+        assertThat(repository.rows).hasSize(10);
+    }
+
+    private static final String SOMEBODY_ELSES_ACCOUNT = "PL98124014441111001078171074";
+
+    /** Rows that name an account, unlike {@link #row} - which names none and so is never refused. */
+    private static List<CanonicalRow> rowsFrom(String ownerAccount, int count) {
+        List<CanonicalRow> rows = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            rows.add(new CanonicalRow(BankTransactionId.of("TXN-ACC-" + i), "ŻABKA SHOP", null,
+                    "Zakupy kartą", new BigDecimal("21.99"), "PLN", Type.OUTFLOW,
+                    LocalDate.parse("2023-06-0" + (i % 9 + 1)), null,
+                    ownerAccount, "PL27114020040000300201355387", "ŻABKA", 0.92,
+                    PaymentMethod.CARD, TransactionClassification.MERCHANT, null, null));
+        }
+        return rows;
     }
 
     private static CanonicalRow row(String id, String date) {

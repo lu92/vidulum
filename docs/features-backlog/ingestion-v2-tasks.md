@@ -58,8 +58,8 @@ Przeliczane skryptem. Nie edytuj ręcznie.
 
 | | P0 | P1 | P2 | P3 | razem |
 |---|---|---|---|---|---|
-| `finished` | 32 | 1 | 2 | 0 | **35** |
-| `open` | 6 | 41 | 15 | 5 | **67** |
+| `finished` | 33 | 1 | 2 | 0 | **36** |
+| `open` | 5 | 41 | 15 | 5 | **66** |
 | **razem** | 38 | 42 | 17 | 5 | **102** |
 
 ## Gotowe do wzięcia
@@ -70,7 +70,6 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 |---|---|---|---|
 | **K13** | P0 | Katalog kluczy konfiguracyjnych z wartościami domyślnymi | — |
 | **M7** | P0 | Waluta wiersza wobec waluty cash flow | — |
-| **M8** | P0 | Wyciąg musi należeć do tego cash flow | — |
 | **S13** | P0 | Tabela przejść sagi jako dokument, nie tylko nazwy testów | — |
 | **T11** | P0 | Bootstrap: wiring, zależności, cleanery | — |
 | **T2** | P0 | Reguły architektoniczne rodziny, zero zwolnień | — |
@@ -156,7 +155,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **M5** | P0 | **finished** | Zastosowanie rozstrzygnięcia, oznaczenie importu, kasowanie | K8, M2 | W2, Z4 |
 | **M6** | P1 | `open` | Chunkowanie polecenia walidacji | M3 | T9 |
 | **M7** | P0 | `open` | Waluta wiersza wobec waluty cash flow | K9, M3, X7 | — |
-| **M8** | P0 | `open` | Wyciąg musi należeć do tego cash flow | M3, X7 | — |
+| **M8** | P0 | **finished** | Wyciąg musi należeć do tego cash flow | M3, X7 | — |
 | **M9** | P2 | `open` | Która data rządzi miesiącem transakcji | M3 | — |
 | **M12** | P1 | `open` | Autoryzacja, storno i rozliczenie to jedna płatność | M4 | — |
 | **M14** | P1 | `open` | Pusty kontrahent: opłata banku nie ma drugiej strony | M3 | — |
@@ -987,14 +986,64 @@ Pekao ma 2 wiersze EUR w 789 PLN, a cash flow jest jednowalutowy. Money.plus bie
 ### M8 · Wyciąg musi należeć do tego cash flow
 
 **PR:** `feat(ingestion): walidacja rachunku wyciągu wobec rachunku cash flow`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** M3, X7 · **Odblokowuje:** —
+**Priorytet:** P0 · **Status:** **finished (2026-12-28)** · **Zależy od:** M3, X7 · **Odblokowuje:** —
 
 Okresy obu wyciągów nachodzą się na cały 2025 rok, więc import Pekao do cash flow Nest przechodzi dziś po cichu: daty się zgadzają, kategorie powstają, 791 cash changes wchodzi, a błąd wychodzi dopiero przy atestacji salda. Rachunek właściciela jest w każdym wierszu (źródłowy dla wypłat, docelowy dla wpłat), więc da się to sprawdzić raz na sesję.
 
+**ZROBIONE 2026-12-28.** `StatementAccount` (polityka w `ingestion-staging`) rozstrzyga, o czyj rachunek
+chodzi; `ValidateRowsService` pyta o to jako **pierwszą rzecz**, przed osądzeniem choćby jednego wiersza.
+
+**To była blokada bez klucza.** `CashFlowSkeletonView.isSameAccount` powstało w X7 **wprost po to**, żeby
+M8 było wykonalne — i do dziś jego jedynymi wołającymi były własny test oraz `OwnedAccounts`, które
+odpowiada na inne pytanie (czy *kontrahent* jest kontem właściciela). Metoda istniała, nikt jej nie wołał,
+a zielony test dowodził tylko, że działa.
+
+**Reguła: większością, nie jednomyślnością — zmierzone.** Nest nazywa jeden rachunek we wszystkich 402
+wierszach, ale **Pekao nazywa swój główny w 784 z 791**, a pozostałe siedem wskazuje dwa inne rachunki
+(jeden zapisany gołym NRB). Reguła „każdy wiersz musi się zgadzać" odrzuciłaby prawdziwy wyciąg, a „weź
+pierwszy wiersz" oddałaby werdykt temu, od którego końca bank wyeksportował. **Milczenie nie jest
+niezgodnością:** wyciąg bez kolumn rachunku nie mówi nic o tym, czyj jest, więc `of` odpowiada pusto i
+import przechodzi — kontrola salda zostaje jako wolniejszy strażnik.
+
 **Definicja ukończenia:**
-- wyciąg innego rachunku → cała sesja odrzucona przed zapisem wierszy, z ErrorCode
-- komunikat podaje oba numery rachunków
-- test: fixture Pekao do cash flow Nest = odmowa
+- ✅ wyciąg innego rachunku → cała sesja odrzucona **przed zapisem wierszy**, `StepReply.rejected`
+  z `INGESTION_STATEMENT_ACCOUNT_MISMATCH` (422). `REJECTED`, nie `FAILED`: ponowienie nie sprawi, że plik
+  zacznie należeć do tego cash flow, a saga kompensuje porażkę i kończy odmowę
+- ✅ komunikat podaje **oba** numery plus ile wierszy stało za twierdzeniem — bo tylko właściciel wie,
+  który z dwóch jest pomyłką
+- ✅ test: fixture Pekao do cash flow Nest = odmowa (`IngestionValidationTest`)
+- ✅ **„przed zapisem wierszy" dowiedzione dopiero testem komponentowym** — i to była realna luka, znaleziona
+  po pytaniu „czy mamy to pokryte testami?". Test integracyjny **nie umie** tego sprawdzić: widzi padniętą
+  sesję z właściwym kodem, ale do magazynu wierszy nie zajrzy, bo czytanie ich przez HTTP to **S11**. Zostaje
+  mu licznik, który i tak byłby zerowy — asercja bliska pustej. `ValidateRowsComponentTest` ma repozytorium
+  w pamięci, więc może je po prostu zapytać: dwa nowe przypadki (odmowa z pustym `repository.rows`, oraz
+  przeciwny — wyciąg nazywający rachunek tego cash flow przechodzi i zapisuje 10 wierszy)
+- ✅ **sprawdzone sabotażem:** wyłączenie strażnika (`if (false && ...)`) wywala dokładnie ten test
+- **uwaga na przyszłość:** wszystkie 11 wcześniejszych przypadków `ValidateRowsComponentTest` przechodziło
+  gałęzią „milczenie nie jest niezgodnością", bo ich wiersze mają `null` w obu kolumnach rachunku — ścieżki
+  odmowy nie dotykały wcale. **Zielony komplet testów komponentowych nie znaczy, że nowa gałąź jest pokryta**
+
+**ZNALEZISKO, naprawione przy okazji: prowizje bankowe były klasyfikowane jako przelewy własne.**
+`CanonicalRow.counterpartyAccount()` cofa się do przeciwnej kolumny, gdy semantyczna jest pusta — celowo,
+bo AI czasem zapisuje rachunek nie tam. Ale **31 wierszy fixture'u Nest nie ma kontrahenta w ogóle, 30 z
+nich to prowizje**, więc dla nich cofnięcie oddaje **własny rachunek właściciela**. Gdy ten rachunek jest
+w profilu — a po M8 musi zgadzać się z cash flow — każda prowizja stawała się przelewem między własnymi
+kontami i **wypadała z wydatków**. Prognoza zaniżałaby koszty banku po cichu.
+
+Defekt był utajony, bo test używał IBAN-u nieobecnego w pliku i cofnięcie nigdy nie trafiało. **M8 go
+uruchomiło, wymuszając zgodność rachunków.** Naprawa: `RowValidator` dostaje rachunek *tego* cash flow i
+wyklucza go — przy podmianie kolumn w źródle stoi **inny** rachunek właściciela, przy prowizji **ten sam**,
+i to jest jedyne, co te dwa przypadki rozróżnia. Dowodem jest `GoldenFileGroupingTest`: liczba grup spadła
+z 22 na 21, zanim to naprawiłem.
+
+**ZNALEZISKO: javadoc `FIXTURE_IBAN` kłamał.** Twierdził „IBAN, do którego należą kanoniczne fixture'y", a
+ta stała była numerem **niewystępującym w żadnym z nich**. Zastąpiona przez `NEST_IBAN` i `PEKAO_IBAN`, z
+liczbami wierszy. Dopóki nic nie porównywało rachunków, nieprawda w javadocu nie miała jak wyjść.
+
+**ZOSTAJE OTWARTE: v1 nadal wpuszcza cudzy wyciąg.** `bank-data-ingestion` nie ma tej walidacji i jej nie
+dostał — zadanie celowo obejmuje `ingestion-staging`, a v1 ginie w X4. Ale **v1 jest dziś ścieżką
+produkcyjną**, więc dziura, którą M8 opisuje, jest tam nadal otwarta aż do X4. Świadoma decyzja o zakresie,
+nie przeoczenie.
 
 **Pliki:** `vidulum-app-ingestion/ingestion-staging/`
 **Specyfikacja:** [11](ingestion-conductor-design/11-znaleziska-z-danych.md)
@@ -3425,6 +3474,56 @@ padł przy pełnym przebiegu modułu. Dodane `Awaitility` na projekcję — to s
 APPLY_RESOLUTION — dwa znaczenia w jednym polu, pisane przez dwa ramiona `absorb()`. Asercja w teście
 mówi, czym to pole jest na końcu importu, a sama dwuznaczność należy do **M12**.
 
+### 2026-12-28 — wyciąg z cudzego konta wchodził po cichu, a prowizje udawały przelewy własne (M8)
+
+`vidulum-ingestion-staging` **66 testów**, `vidulum-ingestion-tests` **22** — zielone. M8 zamknięte.
+
+**To była blokada bez klucza — czwarty raz tego samego wzorca w ciągu jednego dnia.**
+`CashFlowSkeletonView.isSameAccount` powstało w X7 **wprost po to**, żeby M8 dało się zrobić, i przez cały
+ten czas jego jedynymi wołającymi były własny test i `OwnedAccounts` (odpowiadające na inne pytanie).
+Razem z `CashFlowStatus.CLOSED`, którego nic nie ustawia, i atestacją miesiąca bez endpointu — trzy
+mechanizmy obronne napisane i niepodłączone. **Zielony test na metodzie walidacyjnej dowodzi, że metoda
+działa, nie że ktoś jej używa.** Reguła na przyszłość: nowa metoda walidacyjna w kontrakcie bez wołającego
+w produkcji to nie jest skończone zadanie.
+
+**Reguła rozstrzygania: większością, nie jednomyślnością.** Nest nazywa jeden rachunek we wszystkich 402
+wierszach, ale **Pekao nazywa swój główny w 784 z 791**, a siedem pozostałych wskazuje dwa inne rachunki,
+jeden zapisany gołym NRB. „Każdy wiersz musi się zgadzać" odrzuciłoby prawdziwy wyciąg; „weź pierwszy
+wiersz" oddałoby werdykt temu, od którego końca bank wyeksportował. **Milczenie nie jest niezgodnością** —
+plik bez kolumn rachunku nie mówi nic o tym, czyj jest, i odrzucenie go byłoby wymyśleniem dowodu.
+
+**Znalezisko, które wyszło dopiero z wymuszenia zgodności: prowizje bankowe były przelewami własnymi.**
+`counterpartyAccount()` cofa się do przeciwnej kolumny, gdy semantyczna jest pusta — celowo, bo AI czasem
+zapisuje rachunek nie tam. Ale **31 wierszy Nesta nie ma kontrahenta w ogóle, 30 z nich to prowizje**, więc
+cofnięcie oddaje dla nich **własny rachunek właściciela**. Gdy ten rachunek jest w profilu — a po M8 musi
+zgadzać się z cash flow — każda prowizja stawała się transferem między własnymi kontami i **wypadała z
+wydatków**. Prognoza po cichu zaniżałaby koszty banku.
+
+Defekt był **utajony, nie nieobecny**: test używał IBAN-u nieobecnego w pliku, więc cofnięcie nigdy nie
+trafiało. **Wymuszenie jednej reguły uruchomiło drugi, dotąd nieosiągalny błąd** — i to jest argument za
+tym, żeby takie zmiany robić z pełnym przebiegiem testów, nie modułowym. Rozróżnienie jest subtelne, bo
+oba przypadki czytają **tę samą kolumnę**: przy podmianie kolumn stoi tam *inny* rachunek właściciela, przy
+prowizji *ten* cash flow. Naprawa: `RowValidator` dostaje rachunek swojego cash flow i wyklucza go.
+Dowodem był `GoldenFileGroupingTest` — liczba grup spadła z 22 na 21, zanim to naprawiłem.
+
+**Znalezisko: `FIXTURE_IBAN` miał kłamliwy javadoc.** „IBAN, do którego należą kanoniczne fixture'y" — a
+była to liczba **niewystępująca w żadnym z nich**, której jedyną zaletą była poprawność formatu. Dopóki nic
+nie porównywało rachunków, nieprawda nie miała jak wyjść. Zastąpione `NEST_IBAN` i `PEKAO_IBAN`, z liczbami
+wierszy w javadocu.
+
+**Luka w pokryciu, znaleziona dopiero na pytanie o pokrycie.** Po napisaniu walidacji miałem testy
+jednostkowe reguły, regresję prowizji i test end-to-end — i wyglądało to komplet. Nie było jednak dowodu na
+**najważniejsze zdanie z DoD: „odrzucona przed zapisem wierszy"**. Test integracyjny nie umie go postawić,
+bo do magazynu wierszy nie zajrzy (S11), a licznik, którego użyłem, byłby zerowy tak czy inaczej.
+`ValidateRowsComponentTest` mógł zapytać repozytorium wprost — ale **nie miał ani jednego przypadku
+odmowy**, bo jego wiersze mają `null` w kolumnach rachunku i wszystkie 11 testów przechodziło gałęzią
+„milczenie nie jest niezgodnością". **Komplet zielonych testów komponentowych nie znaczy, że nowa gałąź jest
+dotknięta.** Dołożone dwa przypadki i sabotaż; 66 → 68 testów modułu.
+
+**Zakres świadomie niepełny: v1 nadal wpuszcza cudzy wyciąg.** `bank-data-ingestion` tej walidacji nie
+dostał, bo zadanie obejmuje `ingestion-staging`, a v1 ginie w X4 — ale **v1 jest dziś ścieżką produkcyjną**,
+więc dziura opisana w M8 jest tam otwarta do czasu X4.
+
 ### 2026-12-28 — prognoza jako dowód, i trzy scenariusze, których nie da się wysterować (T3, T5)
 
 `vidulum-ingestion-tests`: **21 testów, 1:30, zielone.** T3 i T5 zrobione; T4 i T6 **nietknięte** — blokuje
@@ -3661,7 +3760,7 @@ flowchart LR
     M5["M5 Zastosowanie rozstrzygnięcia, oznacze…"]:::done
     M6["M6 Chunkowanie polecenia walidacji"]:::p1
     M7["M7 Waluta wiersza wobec waluty cash flow"]:::p0
-    M8["M8 Wyciąg musi należeć do tego cash flow"]:::p0
+    M8["M8 Wyciąg musi należeć do tego cash flow"]:::done
     M9["M9 Która data rządzi miesiącem transakcji"]:::p2
     M12["M12 Autoryzacja, storno i rozliczenie to…"]:::p1
     M14["M14 Pusty kontrahent: opłata banku nie ma…"]:::p1

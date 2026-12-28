@@ -16,7 +16,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
-import static com.multi.vidulum.ingestion.actor.CashFlowHttpActor.FIXTURE_IBAN;
+import static com.multi.vidulum.ingestion.actor.CashFlowHttpActor.NEST_IBAN;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -104,7 +104,7 @@ class IngestionValidationTest extends IngestionIntegrationTest {
         waitForKafkaListeners();
 
         ResponseEntity<String> created = cashFlow.createWithHistory(userId, "T5 wider window",
-                "2021-01", Money.of(new BigDecimal("863.94"), "PLN"), FIXTURE_IBAN);
+                "2021-01", Money.of(new BigDecimal("863.94"), "PLN"), NEST_IBAN);
         String cashFlowId = created.getBody().replace("\"", "");
 
         byte[] csv = statementPlus(
@@ -226,11 +226,52 @@ class IngestionValidationTest extends IngestionIntegrationTest {
                 .isEmpty();
     }
 
+    /**
+     * Task M8's own definition of done: Pekao's statement into Nest's cash flow is a refusal.
+     *
+     * <p><b>This is the import that used to succeed in silence.</b> The two fixtures overlap for the
+     * whole of 2025, so every date was inside the window, categories were created, 791 cash changes
+     * went in - and the only complaint arrived at balance attestation, long after the money was there
+     * and with nothing pointing at the cause.
+     *
+     * <p>The refusal is whole-session and arrives before a single row is written, because a statement
+     * from another account is not a file with bad rows - it is the wrong file.
+     */
+    @Test
+    @DisplayName("A statement from another bank account is refused before a single row is written")
+    void shouldRefuseAStatementThatBelongsToAnotherAccount() {
+        registerAndAuthenticate();
+        waitForKafkaListeners();
+
+        String cashFlowId = aCashFlowStartingWhereTheStatementDoes();
+
+        String sessionId = ingestion.start(cashFlowId, cardHeavyCanonicalCsv(),
+                "pekao-canonical.csv", "AUTOPILOT").getBody().sessionId();
+
+        IngestionDto.IngestionSessionJson refused =
+                ingestion.awaitPhase(sessionId, IngestionPhase.FAILED, PATIENCE);
+
+        assertThat(refused.failure()).isNotNull();
+        assertThat(refused.failure().code())
+                .isEqualTo("INGESTION_STATEMENT_ACCOUNT_MISMATCH");
+        assertThat(refused.failure().retryable())
+                .as("retrying will not make this file belong to this cash flow")
+                .isFalse();
+        assertThat(refused.failure().message())
+                .as("both numbers, because only the owner can tell which of the two is the mistake")
+                .contains("PL98124014441111001078171074")
+                .contains("PL93187010452083105656550001");
+
+        assertThat(refused.counters().valid() + refused.counters().duplicate())
+                .withFailMessage("nothing was staged - the refusal came before the rows")
+                .isZero();
+    }
+
     // ———————————————————————————————————————————————— fixtures
 
     private String aCashFlowStartingWhereTheStatementDoes() {
         ResponseEntity<String> created = cashFlow.createWithHistory(userId, "T5 validation",
-                STATEMENT_STARTS, Money.of(new BigDecimal("863.94"), "PLN"), FIXTURE_IBAN);
+                STATEMENT_STARTS, Money.of(new BigDecimal("863.94"), "PLN"), NEST_IBAN);
 
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.OK);
         return created.getBody().replace("\"", "");
@@ -278,7 +319,7 @@ class IngestionValidationTest extends IngestionIntegrationTest {
                 "OUTFLOW",                           // type
                 date,                                // operationDate
                 date,                                // bookingDate
-                FIXTURE_IBAN,                        // sourceAccountNumber
+                NEST_IBAN,                        // sourceAccountNumber
                 "",                                  // targetAccountNumber
                 "",                                  // merchant
                 "",                                  // merchantConfidence

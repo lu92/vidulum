@@ -11,7 +11,7 @@ import org.springframework.http.ResponseEntity;
 import java.math.BigDecimal;
 import java.util.List;
 
-import static com.multi.vidulum.ingestion.actor.CashFlowHttpActor.FIXTURE_IBAN;
+import static com.multi.vidulum.ingestion.actor.CashFlowHttpActor.NEST_IBAN;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -92,7 +92,7 @@ class EndpointsStillExistTest extends IngestionIntegrationTest {
     /** A cash flow with historical months, because that is the only kind an import can go into. */
     private String aCashFlowThatExists() {
         ResponseEntity<String> created = cashFlow.createWithHistory(userId, "Endpoint check",
-                "2023-01", Money.of(new BigDecimal("863.94"), "PLN"), FIXTURE_IBAN);
+                "2023-01", Money.of(new BigDecimal("863.94"), "PLN"), NEST_IBAN);
 
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.OK);
         return created.getBody().replace("\"", "");

@@ -19,7 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import static com.multi.vidulum.ingestion.actor.CashFlowHttpActor.FIXTURE_IBAN;
+import static com.multi.vidulum.ingestion.actor.CashFlowHttpActor.NEST_IBAN;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
@@ -308,7 +308,7 @@ class FirstImportEndToEndTest extends IngestionIntegrationTest {
 
     private String aCashFlowStartingWhereTheStatementDoes() {
         ResponseEntity<String> created = cashFlow.createWithHistory(userId, "Z4 end to end",
-                "2023-01", Money.of(new BigDecimal("863.94"), "PLN"), FIXTURE_IBAN);
+                "2023-01", Money.of(new BigDecimal("863.94"), "PLN"), NEST_IBAN);
 
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.OK);
         return created.getBody().replace("\"", "");
