@@ -1,6 +1,10 @@
 package com.multi.vidulum;
 
+import com.multi.vidulum.cashflow.api.CashFlowExpectedChangesModuleApi;
+import com.multi.vidulum.cashflow.api.CashFlowImportModuleApi;
+import com.multi.vidulum.cashflow.api.CashFlowImportQueryModuleApi;
 import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
+import com.multi.vidulum.cashflow.api.CashFlowSkeletonModuleApi;
 import com.multi.vidulum.cashflow.api.forecast.CashFlowForecastApi;
 import com.multi.vidulum.exchange_connection.api.ExchangeConnectionApi;
 import com.multi.vidulum.portfolio.api.PortfolioModuleApi;
@@ -54,6 +58,20 @@ class BootstrapWiresEveryModuleTest extends AppIntegrationTest {
                 .isNot(new org.assertj.core.api.Condition<>(
                         api -> api.getClass().getSimpleName().startsWith("Http"),
                         "an HTTP adapter"));
+
+        // The contract is four narrower ones plus a composite, and a consumer that narrowed its field
+        // is injected by type - so each interface has to resolve to exactly one bean on its own. One
+        // object answers all five; asserting only the composite would pass even if a narrow interface
+        // had gained a second implementation that only its own consumers see.
+        assertThat(context.getBeansOfType(CashFlowSkeletonModuleApi.class)).hasSize(1);
+        assertThat(context.getBeansOfType(CashFlowImportQueryModuleApi.class)).hasSize(1);
+        assertThat(context.getBeansOfType(CashFlowImportModuleApi.class)).hasSize(1);
+        assertThat(context.getBeansOfType(CashFlowExpectedChangesModuleApi.class)).hasSize(1);
+        assertThat(context.getBean(CashFlowSkeletonModuleApi.class))
+                .as("and it is the same object behind all of them, which is why narrowing a field "
+                        + "changed no wiring")
+                .isSameAs(context.getBean(CashFlowImportModuleApi.class));
+
         assertThat(context.getBeansOfType(CashFlowForecastApi.class))
                 .as("the forecast answers for itself. Its one consumer used to ask for month "
                         + "statuses through a port whose only implementation was HTTP, so staging "

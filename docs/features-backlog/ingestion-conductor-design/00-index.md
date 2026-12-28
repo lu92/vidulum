@@ -22,6 +22,7 @@ nie ma i gdzie to jest**.
 | 11 | [`11-znaleziska-z-danych.md`](11-znaleziska-z-danych.md) | — | **znaleziska z drugiego wyciągu bankowego**: mechanizmy, pomiary i scenariusze dla zadań M7, M8, M9, M14, K15, X7, R9, R10 | — |
 | 13 | [`13-import-ciagly.md`](13-import-ciagly.md) | — | **wgrywanie kolejnych wyciągów po atestacji**: co cashflow już przewiduje, która blokada jest wyłączona przez brak endpointu, tryb `BACKFILL` vs `ONGOING` | S17, X8, X2, U8 |
 | 12 | [`12-ui-flow.md`](12-ui-flow.md) | — | **przepływ po stronie UI**: faza → ekran, dostępność endpointów, czego userowi nie wolno policzyć samemu, poprawa w liczbach. Mockupy: [`docs/design/ingestion-v2-ui-mockups.html`](../../design/ingestion-v2-ui-mockups.html) | ścieżka U |
+| 14 | [`14-kontrakt-cashflow-kto-co-wola.md`](14-kontrakt-cashflow-kto-co-wola.md) | — | **kto woła którą metodę `CashFlowModuleApi` i po co**: macierz po X4, metody planowane (X9, X2, X1) i wynikający z nich podział na cztery interfejsy | X10, T13 |
 
 > **Plik 10 jest nadrzędny wobec pozostałych tam, gdzie się różnią.** Powstał z pomiaru
 > dzisiejszego `bank-data-ingestion` i poprawił sześć rzeczy w specyfikacjach 01, 05, 06, 07 i 09 —

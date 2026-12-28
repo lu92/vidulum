@@ -1,7 +1,7 @@
 package com.multi.vidulum.ingestion_cashflow_writer.app;
 
 import com.multi.vidulum.common.BankTransactionId;
-import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
+import com.multi.vidulum.cashflow.api.CashFlowImportModuleApi;
 import com.multi.vidulum.cashflow.api.HistoricalCashChange;
 import com.multi.vidulum.cashflow.api.Type;
 import com.multi.vidulum.cashflow.api.error.CashFlowNotFoundException;
@@ -57,17 +57,17 @@ class ImportRowsComponentTest {
     private static final CashFlowId CASH_FLOW = CashFlowId.of("CF10000001");
     private static final SessionId SESSION = SessionId.of("ING-7f3a9c21");
 
-    private RecordingCashFlowApi cashFlowApi;
+    private RecordingCashFlowImport cashFlowImport;
     private StubRows rows;
     private RecordingReplies replies;
     private ImportRowsService service;
 
     @BeforeEach
     void setUp() {
-        cashFlowApi = new RecordingCashFlowApi();
+        cashFlowImport = new RecordingCashFlowImport();
         rows = new StubRows();
         replies = new RecordingReplies();
-        service = new ImportRowsService(cashFlowApi, rows, replies, Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new ImportRowsService(cashFlowImport, rows, replies, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -76,7 +76,7 @@ class ImportRowsComponentTest {
 
         StepReply reply = service.importRows(instruction(100, 50));
 
-        assertThat(cashFlowApi.imported).hasSize(381);
+        assertThat(cashFlowImport.imported).hasSize(381);
         assertThat(reply.status()).isEqualTo(StepStatus.SUCCEEDED);
         assertThat(reply.outcome()).isInstanceOfSatisfying(RowsImported.class, imported -> {
             assertThat(imported.pairs()).hasSize(381);
@@ -105,7 +105,7 @@ class ImportRowsComponentTest {
 
         service.importRows(instruction(100, 50));
 
-        assertThat(cashFlowApi.imported).singleElement().satisfies(change -> {
+        assertThat(cashFlowImport.imported).singleElement().satisfies(change -> {
             assertThat(change.money().getAmount()).isEqualTo(new BigDecimal("1234.50"));
             assertThat(change.money().getCurrency()).isEqualTo("PLN");
         });
@@ -118,7 +118,7 @@ class ImportRowsComponentTest {
 
         service.importRows(instruction(100, 50));
 
-        assertThat(cashFlowApi.imported).singleElement().satisfies(change -> {
+        assertThat(cashFlowImport.imported).singleElement().satisfies(change -> {
             assertThat(change.dueDate()).isEqualTo(change.paidDate());
             assertThat(change.paidDate()).isEqualTo(
                     ZonedDateTime.parse("2023-01-13T00:00:00Z"));
@@ -132,7 +132,7 @@ class ImportRowsComponentTest {
 
         service.importRows(instruction(100, 50));
 
-        assertThat(cashFlowApi.imported).singleElement()
+        assertThat(cashFlowImport.imported).singleElement()
                 .satisfies(change -> assertThat(change.bankTransactionId())
                         .isEqualTo(BankTransactionId.of("FBC0750C18A28987")));
     }
@@ -143,7 +143,7 @@ class ImportRowsComponentTest {
 
         service.importRows(instruction(100, 50));
 
-        assertThat(cashFlowApi.imported).singleElement().satisfies(change -> {
+        assertThat(cashFlowImport.imported).singleElement().satisfies(change -> {
             assertThat(change.selfTransfer()).isTrue();
             assertThat(change.categoryName()).isEqualTo(new CategoryName("Przelewy własne"));
         });
@@ -169,11 +169,11 @@ class ImportRowsComponentTest {
     @Test
     void shouldContinueAfterSingleRowFailure() {
         rows.give(381);
-        cashFlowApi.breakOnBankTransactionId = BankTransactionId.of("TXN100");
+        cashFlowImport.breakOnBankTransactionId = BankTransactionId.of("TXN100");
 
         StepReply reply = service.importRows(instruction(100, 50));
 
-        assertThat(cashFlowApi.imported).hasSize(380);
+        assertThat(cashFlowImport.imported).hasSize(380);
         assertThat(reply.outcome()).isInstanceOfSatisfying(RowsImported.class, imported -> {
             assertThat(imported.failed()).singleElement().satisfies(failed -> {
                 assertThat(failed.rowId()).isEqualTo("r100");
@@ -186,7 +186,7 @@ class ImportRowsComponentTest {
     @Test
     void shouldReplyPartialWhenAnyRowFailed() {
         rows.give(10);
-        cashFlowApi.breakOnBankTransactionId = BankTransactionId.of("TXN3");
+        cashFlowImport.breakOnBankTransactionId = BankTransactionId.of("TXN3");
 
         assertThat(service.importRows(instruction(100, 50)).status()).isEqualTo(StepStatus.PARTIAL);
     }
@@ -195,13 +195,13 @@ class ImportRowsComponentTest {
     @Test
     void shouldReplyRejectedWhenCashFlowRefusesTheWholeImport() {
         rows.give(381);
-        cashFlowApi.refuseEverything = true;
+        cashFlowImport.refuseEverything = true;
 
         StepReply reply = service.importRows(instruction(100, 50));
 
         assertThat(reply.status()).isEqualTo(StepStatus.REJECTED);
         assertThat(reply.failure().retryable()).isFalse();
-        assertThat(cashFlowApi.imported)
+        assertThat(cashFlowImport.imported)
                 .withFailMessage("381 attempts against a cash flow that refused the first is waste")
                 .isEmpty();
     }
@@ -212,7 +212,7 @@ class ImportRowsComponentTest {
         rows.give(50);
 
         StepReply first = service.importRows(instruction(100, 50));
-        cashFlowApi.imported.clear();
+        cashFlowImport.imported.clear();
         StepReply second = service.importRows(instruction(100, 50));
 
         assertThat(idsOf(second)).isEqualTo(idsOf(first));
@@ -236,7 +236,7 @@ class ImportRowsComponentTest {
         StepReply reply = service.importRows(instruction(100, 50));
 
         assertThat(reply.status()).isEqualTo(StepStatus.SUCCEEDED);
-        assertThat(cashFlowApi.imported).isEmpty();
+        assertThat(cashFlowImport.imported).isEmpty();
         assertThat(replies.partials).isEmpty();
     }
 
@@ -317,6 +317,7 @@ class ImportRowsComponentTest {
         public RowPage rowsOfGroup(SessionId sessionId, GroupKey groupKey, int page, int size) {
             throw new UnsupportedOperationException("the classifier asks this, not the writer");
         }
+
     }
 
     private static final class RecordingReplies implements StepReplyPublisher {
@@ -330,7 +331,7 @@ class ImportRowsComponentTest {
     }
 
     /** Records every cash change it was given, and can be told to refuse. */
-    private static final class RecordingCashFlowApi implements CashFlowModuleApi {
+    private static final class RecordingCashFlowImport implements CashFlowImportModuleApi {
 
         private final List<HistoricalCashChange> imported = new ArrayList<>();
         private final Map<BankTransactionId, CashChangeId> issued = new LinkedHashMap<>();
@@ -352,50 +353,19 @@ class ImportRowsComponentTest {
                     id -> CashChangeId.of(String.format("CC%010d", 1000000000L + issued.size())));
         }
 
-        @Override
-        public CashFlowSkeletonView skeletonOf(CashFlowId cashFlowId) {
-            throw new UnsupportedOperationException("the import does not read the skeleton");
-        }
-
-        @Override
-        public boolean exists(CashFlowId cashFlowId) {
-            throw new UnsupportedOperationException("the conductor asks this");
-        }
-
+        /**
+         * The one refusal the split does not remove, and it is not a gap in the interface.
+         *
+         * <p>{@code CashFlowImportModuleApi} is the writer's whole contract and the writer does call this -
+         * from {@code ProvisionCategoriesService}, which is a different service with its own component
+         * test. A test that exercises one service refuses the methods of the other, and no interface
+         * boundary can fix that short of one interface per method.
+         */
         @Override
         public void createCategory(CashFlowId cashFlowId, CategoryName categoryName,
                                    CategoryName parentCategoryName, Type type, boolean isImport) {
-            throw new UnsupportedOperationException("that is the PROVISION step");
+            throw new UnsupportedOperationException("ProvisionCategoriesService does this - see its own test");
         }
 
-        @Override
-        public List<CashChangeId> appendExpected(CashFlowId cashFlowId, String sourceRuleId,
-                List<com.multi.vidulum.cashflow.api.ExpectedCashChange> changes) {
-            throw new UnsupportedOperationException("not ingestion's business");
-        }
-
-        @Override
-        public com.multi.vidulum.cashflow.api.DeletedExpectedCashChanges deleteExpected(
-                CashFlowId cashFlowId, String sourceRuleId, List<CashChangeId> cashChangeIds) {
-            throw new UnsupportedOperationException("not ingestion's business");
-        }
-
-        @Override
-        public com.multi.vidulum.cashflow.api.CashChangeCountsByStatus countCashChangesByStatus(
-                CashFlowId cashFlowId, String sourceRuleId) {
-            throw new UnsupportedOperationException("not ingestion's business");
-        }
-
-        @Override
-        public com.multi.vidulum.cashflow.api.RollbackResult rollbackImport(CashFlowId cashFlowId,
-                                                                           boolean deleteCategories) {
-            throw new UnsupportedOperationException("that is the UNIMPORT step");
-        }
-
-        @Override
-        public com.multi.vidulum.cashflow.api.view.ImportedTransactions alreadyImported(
-                CashFlowId cashFlowId) {
-            throw new UnsupportedOperationException("staging asks this");
-        }
     }
 }

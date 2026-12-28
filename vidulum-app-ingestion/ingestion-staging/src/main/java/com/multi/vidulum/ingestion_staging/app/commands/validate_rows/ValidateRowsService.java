@@ -1,6 +1,7 @@
 package com.multi.vidulum.ingestion_staging.app.commands.validate_rows;
 
-import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
+import com.multi.vidulum.cashflow.api.CashFlowImportQueryModuleApi;
+import com.multi.vidulum.cashflow.api.CashFlowSkeletonModuleApi;
 import com.multi.vidulum.cashflow.api.Type;
 import com.multi.vidulum.cashflow.api.forecast.CashFlowForecastApi;
 import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
@@ -60,7 +61,8 @@ public class ValidateRowsService {
     /** Three names a person can see, which is what makes a group decidable without opening the rows. */
     private static final int SAMPLES_PER_GROUP = 3;
 
-    private final CashFlowModuleApi cashFlowApi;
+    private final CashFlowSkeletonModuleApi cashFlowSkeletons;
+    private final CashFlowImportQueryModuleApi cashFlowImports;
     private final CashFlowForecastApi forecastApi;
     private final DomainIngestionRowRepository repository;
     private final Clock clock;
@@ -74,11 +76,11 @@ public class ValidateRowsService {
         ZonedDateTime nowAt = now.atZone(ZoneOffset.UTC);
 
         try {
-            CashFlowSkeletonView skeleton = cashFlowApi.skeletonOf(instruction.cashFlowId());
+            CashFlowSkeletonView skeleton = cashFlowSkeletons.skeletonOf(instruction.cashFlowId());
             RowValidator validator = new RowValidator(
                     skeleton.importWindow(),
                     forecastApi.monthStatusesOf(instruction.cashFlowId()),
-                    cashFlowApi.alreadyImported(instruction.cashFlowId()),
+                    cashFlowImports.alreadyImported(instruction.cashFlowId()),
                     instruction.ownedAccounts(),
                     skeleton.isOpen());
 

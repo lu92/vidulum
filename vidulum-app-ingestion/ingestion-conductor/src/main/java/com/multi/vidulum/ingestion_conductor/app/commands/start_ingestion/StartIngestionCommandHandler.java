@@ -1,6 +1,6 @@
 package com.multi.vidulum.ingestion_conductor.app.commands.start_ingestion;
 
-import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
+import com.multi.vidulum.cashflow.api.CashFlowSkeletonModuleApi;
 import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
 import com.multi.vidulum.ingestion_canonical.CanonicalRow;
 import com.multi.vidulum.ingestion_conductor.api.SessionId;
@@ -58,7 +58,7 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class StartIngestionCommandHandler implements CommandHandler<StartIngestionCommand, SessionId> {
 
-    private final CashFlowModuleApi cashFlowApi;
+    private final CashFlowSkeletonModuleApi cashFlowSkeletons;
     private final OwnedAccountsProvider ownedAccounts;
     private final CanonicalCsvParser parser;
     private final DomainIngestionSessionRepository repository;
@@ -75,7 +75,7 @@ public class StartIngestionCommandHandler implements CommandHandler<StartIngesti
         // CashFlowNotFoundException when there is no such cash flow, and both of its transports do.
         // Asking exists() first would be a second call - over HTTP, a second request - for data this
         // one already brings back.
-        CashFlowSkeletonView skeleton = cashFlowApi.skeletonOf(command.cashFlowId());
+        CashFlowSkeletonView skeleton = cashFlowSkeletons.skeletonOf(command.cashFlowId());
         if (skeleton.isClosed()) {
             throw new CashFlowClosedForImportException(command.cashFlowId());
         }

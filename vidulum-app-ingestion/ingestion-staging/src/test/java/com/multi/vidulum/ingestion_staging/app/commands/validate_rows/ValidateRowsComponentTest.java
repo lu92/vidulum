@@ -1,7 +1,8 @@
 package com.multi.vidulum.ingestion_staging.app.commands.validate_rows;
 
 import com.multi.vidulum.common.BankTransactionId;
-import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
+import com.multi.vidulum.cashflow.api.CashFlowImportQueryModuleApi;
+import com.multi.vidulum.cashflow.api.CashFlowSkeletonModuleApi;
 import com.multi.vidulum.cashflow.api.Type;
 import com.multi.vidulum.cashflow.api.forecast.CashFlowForecastApi;
 import com.multi.vidulum.cashflow.api.forecast.MonthStatus;
@@ -60,17 +61,17 @@ class ValidateRowsComponentTest {
     private static final CashFlowId CASH_FLOW = CashFlowId.of("CF10000001");
     private static final SessionId SESSION = SessionId.of("ING-7f3a9c21");
 
-    private CountingCashFlowApi cashFlowApi;
+    private CountingCashFlowReads cashFlowReads;
     private CountingForecastApi forecastApi;
     private InMemoryRows repository;
     private ValidateRowsService service;
 
     @BeforeEach
     void setUp() {
-        cashFlowApi = new CountingCashFlowApi();
+        cashFlowReads = new CountingCashFlowReads();
         forecastApi = new CountingForecastApi();
         repository = new InMemoryRows();
-        service = new ValidateRowsService(cashFlowApi, forecastApi, repository,
+        service = new ValidateRowsService(cashFlowReads, cashFlowReads, forecastApi, repository,
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -102,10 +103,10 @@ class ValidateRowsComponentTest {
     void shouldAskTheOutsideWorldThreeQuestionsForAnyNumberOfRows() {
         service.validate(instruction(rows(402)));
 
-        assertThat(cashFlowApi.skeletonCalls).isEqualTo(1);
-        assertThat(cashFlowApi.alreadyImportedCalls).isEqualTo(1);
+        assertThat(cashFlowReads.skeletonCalls).isEqualTo(1);
+        assertThat(cashFlowReads.alreadyImportedCalls).isEqualTo(1);
         assertThat(forecastApi.monthStatusCalls).isEqualTo(1);
-        assertThat(cashFlowApi.skeletonCalls + cashFlowApi.alreadyImportedCalls
+        assertThat(cashFlowReads.skeletonCalls + cashFlowReads.alreadyImportedCalls
                 + forecastApi.monthStatusCalls)
                 .withFailMessage("the number of questions must not grow with the number of rows")
                 .isEqualTo(3);
@@ -116,14 +117,14 @@ class ValidateRowsComponentTest {
     void shouldTakeTheOwnerFromTheCommandNotTheSkeleton() {
         service.validate(instruction(rows(5)));
 
-        assertThat(cashFlowApi.ownerRead)
+        assertThat(cashFlowReads.ownerRead)
                 .withFailMessage("the conductor has the owner from the JWT")
                 .isFalse();
     }
 
     @Test
     void shouldReportCountersThatAgree() {
-        cashFlowApi.imported = imported("TXN3", "CC1000000001");
+        cashFlowReads.imported = imported("TXN3", "CC1000000001");
         List<CanonicalRow> mixed = new ArrayList<>(rows(5));
         mixed.add(row("TXN99", "2022-01-01"));
 
@@ -161,7 +162,7 @@ class ValidateRowsComponentTest {
      */
     @Test
     void shouldLeaveDuplicatesAndRejectsOutOfGroupTotals() {
-        cashFlowApi.imported = imported("TXN1", "CC1000000001");
+        cashFlowReads.imported = imported("TXN1", "CC1000000001");
         List<CanonicalRow> mixed = new ArrayList<>(rows(3));
         mixed.add(row("TXN99", "2022-01-01"));
 
@@ -197,7 +198,7 @@ class ValidateRowsComponentTest {
 
     @Test
     void shouldReplyFailedWhenTheOutsideWorldBreaks() {
-        cashFlowApi.breakOnSkeleton = true;
+        cashFlowReads.breakOnSkeleton = true;
 
         StepReply reply = service.validate(instruction(rows(5)));
 
@@ -276,7 +277,7 @@ class ValidateRowsComponentTest {
     }
 
     /** Counts the questions, which is what two of these tests are about. */
-    private static final class CountingCashFlowApi implements CashFlowModuleApi {
+    private static final class CountingCashFlowReads implements CashFlowSkeletonModuleApi, CashFlowImportQueryModuleApi {
 
         private int skeletonCalls;
         private int alreadyImportedCalls;
@@ -302,46 +303,6 @@ class ValidateRowsComponentTest {
             return imported;
         }
 
-        @Override
-        public boolean exists(CashFlowId cashFlowId) {
-            throw new UnsupportedOperationException("the conductor asks this");
-        }
-
-        @Override
-        public void createCategory(CashFlowId cashFlowId, CategoryName categoryName,
-                                   CategoryName parentCategoryName, Type type, boolean isImport) {
-            throw new UnsupportedOperationException("only the writer may create categories");
-        }
-
-        @Override
-        public CashChangeId importHistorical(CashFlowId cashFlowId,
-                com.multi.vidulum.cashflow.api.HistoricalCashChange change) {
-            throw new UnsupportedOperationException("only the writer may import");
-        }
-
-        @Override
-        public List<CashChangeId> appendExpected(CashFlowId cashFlowId, String sourceRuleId,
-                List<com.multi.vidulum.cashflow.api.ExpectedCashChange> changes) {
-            throw new UnsupportedOperationException("not ingestion's business");
-        }
-
-        @Override
-        public com.multi.vidulum.cashflow.api.DeletedExpectedCashChanges deleteExpected(
-                CashFlowId cashFlowId, String sourceRuleId, List<CashChangeId> cashChangeIds) {
-            throw new UnsupportedOperationException("not ingestion's business");
-        }
-
-        @Override
-        public com.multi.vidulum.cashflow.api.CashChangeCountsByStatus countCashChangesByStatus(
-                CashFlowId cashFlowId, String sourceRuleId) {
-            throw new UnsupportedOperationException("not ingestion's business");
-        }
-
-        @Override
-        public com.multi.vidulum.cashflow.api.RollbackResult rollbackImport(CashFlowId cashFlowId,
-                                                                           boolean deleteCategories) {
-            throw new UnsupportedOperationException("only the writer may roll back");
-        }
     }
 
     private static final class CountingForecastApi implements CashFlowForecastApi {

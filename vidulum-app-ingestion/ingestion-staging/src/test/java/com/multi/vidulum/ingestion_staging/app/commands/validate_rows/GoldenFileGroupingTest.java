@@ -1,6 +1,8 @@
 package com.multi.vidulum.ingestion_staging.app.commands.validate_rows;
 
 import com.multi.vidulum.common.BankTransactionId;
+import com.multi.vidulum.cashflow.api.CashFlowImportQueryModuleApi;
+import com.multi.vidulum.cashflow.api.CashFlowSkeletonModuleApi;
 import com.multi.vidulum.cashflow.api.forecast.CashFlowForecastApi;
 import com.multi.vidulum.cashflow.api.forecast.MonthStatus;
 import com.multi.vidulum.cashflow.api.forecast.MonthStatuses;
@@ -100,7 +102,10 @@ class GoldenFileGroupingTest {
     @BeforeEach
     void setUp() {
         repository = new InMemoryIngestionRows();
-        service = new ValidateRowsService(new OpenCashFlow(), new EveryMonthOpen(), repository,
+        // One double answers both read contracts, so it is handed over twice - the narrow interfaces
+        // are about what a module may ask, not about how many objects answer.
+        OpenCashFlow cashFlow = new OpenCashFlow();
+        service = new ValidateRowsService(cashFlow, cashFlow, new EveryMonthOpen(), repository,
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -177,7 +182,8 @@ class GoldenFileGroupingTest {
      */
     @Test
     void shouldLeaveDuplicatesAndRejectsOutOfTheGroups() {
-        service = new ValidateRowsService(new EverythingAlreadyImported(), new EveryMonthOpen(),
+        EverythingAlreadyImported cashFlow = new EverythingAlreadyImported();
+        service = new ValidateRowsService(cashFlow, cashFlow, new EveryMonthOpen(),
                 repository, Clock.fixed(NOW, ZoneOffset.UTC));
 
         RowsValidated outcome = validate();
@@ -247,7 +253,7 @@ class GoldenFileGroupingTest {
     // ——————————————————————————————————————————————————— doubles
 
     /** A cash flow in SETUP that accepts the whole statement and holds nothing yet. */
-    private static class OpenCashFlow extends CashFlowApiDouble {
+    private static class OpenCashFlow implements CashFlowSkeletonModuleApi, CashFlowImportQueryModuleApi {
 
         @Override
         public CashFlowSkeletonView skeletonOf(CashFlowId cashFlowId) {
