@@ -58,8 +58,8 @@ Przeliczane skryptem. Nie edytuj ręcznie.
 
 | | P0 | P1 | P2 | P3 | razem |
 |---|---|---|---|---|---|
-| `finished` | 33 | 1 | 2 | 0 | **36** |
-| `open` | 5 | 41 | 15 | 5 | **66** |
+| `finished` | 34 | 1 | 2 | 0 | **37** |
+| `open` | 4 | 41 | 15 | 5 | **65** |
 | **razem** | 38 | 42 | 17 | 5 | **102** |
 
 ## Gotowe do wzięcia
@@ -69,7 +69,6 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | # | prio | zadanie | odblokowuje |
 |---|---|---|---|
 | **K13** | P0 | Katalog kluczy konfiguracyjnych z wartościami domyślnymi | — |
-| **M7** | P0 | Waluta wiersza wobec waluty cash flow | — |
 | **S13** | P0 | Tabela przejść sagi jako dokument, nie tylko nazwy testów | — |
 | **T11** | P0 | Bootstrap: wiring, zależności, cleanery | — |
 | **T2** | P0 | Reguły architektoniczne rodziny, zero zwolnień | — |
@@ -154,7 +153,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **M4** | P0 | **finished** | Grupowanie wierszy i udział w wartości | K11, M3 | M12, Z4 |
 | **M5** | P0 | **finished** | Zastosowanie rozstrzygnięcia, oznaczenie importu, kasowanie | K8, M2 | W2, Z4 |
 | **M6** | P1 | `open` | Chunkowanie polecenia walidacji | M3 | T9 |
-| **M7** | P0 | `open` | Waluta wiersza wobec waluty cash flow | K9, M3, X7 | — |
+| **M7** | P0 | **finished** | Waluta wiersza wobec waluty cash flow | K9, M3, X7 | — |
 | **M8** | P0 | **finished** | Wyciąg musi należeć do tego cash flow | M3, X7 | — |
 | **M9** | P2 | `open` | Która data rządzi miesiącem transakcji | M3 | — |
 | **M12** | P1 | `open` | Autoryzacja, storno i rozliczenie to jedna płatność | M4 | — |
@@ -969,16 +968,44 @@ Jedyne polecenie z danymi wierszowymi: 402 wiersze to ~160 KB i mieści się w d
 ### M7 · Waluta wiersza wobec waluty cash flow
 
 **PR:** `feat(ingestion): odrzucenie wiersza w obcej walucie na etapie walidacji`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** K9, M3, X7 · **Odblokowuje:** —
+**Priorytet:** P0 · **Status:** **finished (2026-12-28)** · **Zależy od:** K9, M3, X7 · **Odblokowuje:** —
 
 Pekao ma 2 wiersze EUR w 789 PLN, a cash flow jest jednowalutowy. Money.plus bierze kwotę drugiej strony i SWOJĄ walutę bez żadnej kontroli, a ścieżka importu w cashflow nie patrzy na walutę ani razu — więc 22,14 EUR wchodzi jako 22,14 PLN i wychodzi dopiero jako CASHFLOW_BALANCE_MISMATCH przy atestacji, bez wyjaśnienia.
 
+**ZROBIONE 2026-12-28.** Krok **0** w `RowValidator.judge` — przed wszystkimi pozostałymi, bo waluta jest
+jedynym pytaniem, na które odpowiada sam wiersz; trzy kolejne kroki konsultują to, co cash flow już
+zawiera.
+
+**Piąty raz tego samego wzorca: blokada bez klucza.** X7 dodał do `CashFlowSkeletonView` **dwie** metody
+dla **dwóch** zadań — `isSameAccount` dla M8 i `refusalFor(Money)` dla M7. M8 podłączyło pierwszą dzień
+wcześniej; druga do dziś nie miała **ani jednego wołającego w produkcji** (wszystkie wywołania
+`refusalFor` w repo to `ImportWindow.refusalFor(date, now)`, czyli kontrola daty). Javadoc `RowValidator`
+wymieniał oba gniazda z nazwy: *„currency the cash flow does not hold - are tasks M8 and M7"*.
+
 **Definicja ukończenia:**
-- wiersz w walucie innej niż cash flow → REJECTED z INGESTION_CURRENCY_MISMATCH, nie import
+- ✅ wiersz w obcej walucie → `REJECTED`, reszta wyciągu wchodzi normalnie
+- ⚠️ **kod błędu to `CASHFLOW_CURRENCY_MISMATCH`, nie `INGESTION_CURRENCY_MISMATCH`** — świadome
+  odstępstwo od brzmienia zadania. `refusalFor(Money)` zwraca gotowy `CurrencyMismatchException`, który
+  **już niesie kod producenta**; wymyślenie własnego kodu po stronie ingestion to dokładnie ten błąd,
+  który repo ma spisany: „konsument wymyślił nazwę dla cudzej porażki, więc ErrorCode, który producent już
+  miał, nigdy do nikogo nie dociera". Tak samo działają odmowy okna importu
 - UWAGA: waluta cash flow jest dziś NIEOSIĄGALNA przez kontrakt — CashFlowSkeletonView ma 7 pól i nie ma wśród nich ani rachunku, ani waluty; dlatego to zadanie zależy od X7
-- komunikat nazywa obie waluty
-- reszta wyciągu wchodzi normalnie (odrzut nie blokuje)
-- test na fixture Pekao: dokładnie 2 wiersze odrzucone z tego powodu
+- ✅ komunikat nazywa obie waluty — niesie go wyjątek cashflow, nie ingestion
+- ✅ **test na fixture Pekao: dokładnie 2 wiersze odrzucone** (`CLAUDE.AI SUBSCRIPTION` 22,14 i
+  `ETSY.COM` 12,18 — zmierzone, 789 PLN i 2 EUR na 791 wierszy). Test asertuje **liczbę i walutę**
+  odrzuconych, a komunikat porażki wypisuje id i walutę każdego, co zarobiło na siebie od razu: pierwszy
+  przebieg dał 14 odrzuceń i od razu było widać, że 12 jest w PLN
+- **pułapka, którą ten test odsłonił:** `activePeriod` musi stać **poza** ostatnim miesiącem wyciągu. W
+  SETUP okno przyjmuje tylko miesiące historyczne, a te 12 wierszy ze stycznia 2026 było odrzucanych za
+  bycie miesiącem bieżącym — poprawne zachowanie, ale liczba w teście znaczyłaby wtedy dwie rzeczy naraz
+- ✅ **kolejność względem duplikatów zamrożona testem:** wiersz w obcej walucie nie może nigdy tu należeć,
+  więc nie jest kandydatem na cokolwiek — także na duplikat. Odpowiedź „już zaimportowany" kazałaby
+  właścicielowi nic nie robić z wierszem, który nigdy nie powinien był wejść
+
+**Przy okazji zwinięty konstruktor `RowValidator`:** `ImportWindow` + `OwnedAccounts thisCashFlowsAccount`
++ `boolean cashFlowIsOpen` → jeden `CashFlowSkeletonView`. Sześć parametrów zeszło do czterech, a trzy
+plasterki jednego obiektu przestały móc się rozjechać. To nie jest ozdobnik: M7 potrzebował **czwartego**
+kawałka tego samego skeletonu, więc albo zwinięcie, albo doklejanie.
 
 **Pliki:** `vidulum-app-ingestion/ingestion-staging/`
 **Specyfikacja:** [11](ingestion-conductor-design/11-znaleziska-z-danych.md)
@@ -3488,6 +3515,38 @@ padł przy pełnym przebiegu modułu. Dodane `Awaitility` na projekcję — to s
 APPLY_RESOLUTION — dwa znaczenia w jednym polu, pisane przez dwa ramiona `absorb()`. Asercja w teście
 mówi, czym to pole jest na końcu importu, a sama dwuznaczność należy do **M12**.
 
+### 2026-12-28 — ta sama dziura, tylko o walutę: 22,14 EUR wchodziło jako 22,14 PLN (M7)
+
+Pełny reaktor: **39 modułów, 2689 testów, 9:42, zielone.** `ingestion-staging` 72.
+
+**X7 dodał dwie metody dla dwóch zadań; drugiej nikt nie podłączył przez cały ten czas.**
+`isSameAccount` dla M8 i `refusalFor(Money)` dla M7 — wczoraj wpiąłem pierwszą, dziś drugą. Javadoc
+`RowValidator` wymieniał oba gniazda z nazwy (*„are tasks M8 and M7"*), więc to nawet nie było ukryte.
+**Piąty raz tego samego wzorca w dwa dni** — i wart odnotowania jest wniosek, nie liczba: *zadanie, które
+dostarcza metodę walidacyjną, a nie jej wołającego, zostawia po sobie dokładnie to.*
+
+**Krok 0, przed duplikatem — i ta kolejność jest decyzją, nie wygodą.** Waluta jest jedynym pytaniem, na
+które odpowiada sam wiersz; pozostałe trzy kroki konsultują stan cash flow. Wiersz w walucie, której ten
+cash flow nie trzyma, nie może tu nigdy należeć, więc nie jest kandydatem na cokolwiek — także na
+duplikat. Odpowiedź „już zaimportowany" kazałaby właścicielowi nic nie robić z wierszem, który nigdy nie
+powinien był wejść. Zamrożone osobnym testem.
+
+**Kod błędu wzięty od producenta, wbrew brzmieniu zadania.** DoD mówiło
+`INGESTION_CURRENCY_MISMATCH`; użyty jest `CASHFLOW_CURRENCY_MISMATCH`, bo `refusalFor(Money)` zwraca
+gotowy `CurrencyMismatchException`, który **już go niesie**. Wymyślenie własnego kodu po stronie konsumenta
+to błąd spisany w CLAUDE.md — *ErrorCode, który producent już miał, nigdy do nikogo nie dociera*.
+
+**Test DoD odsłonił pułapkę w konstrukcji fixture'a.** Pierwszy przebieg odrzucił **14 wierszy zamiast 2**,
+a komunikat porażki wypisał id i walutę każdego — od razu było widać, że 12 jest w PLN. To styczeń 2026: w
+SETUP okno przyjmuje tylko miesiące **historyczne**, a `activePeriod` stał dokładnie na ostatnim miesiącu
+wyciągu. Zachowanie poprawne, ale liczba w teście znaczyłaby dwie rzeczy naraz. **Komunikat porażki
+wypisujący dane, a nie samą liczbę, zarobił na siebie w pierwszym uruchomieniu.**
+
+**Konstruktor `RowValidator` zwinięty przy okazji, bo alternatywą było doklejanie.** `ImportWindow` +
+`thisCashFlowsAccount` + `cashFlowIsOpen` → jeden `CashFlowSkeletonView`; sześć parametrów na cztery. M7
+potrzebował **czwartego** plasterka tego samego obiektu — trzy slajsy jednego widoku to już nie parametry,
+tylko zaproszenie do rozjechania się.
+
 ### 2026-12-28 — wyciąg z cudzego konta wchodził po cichu, a prowizje udawały przelewy własne (M8)
 
 `vidulum-ingestion-staging` **66 testów**, `vidulum-ingestion-tests` **22** — zielone. M8 zamknięte.
@@ -3786,7 +3845,7 @@ flowchart LR
     M4["M4 Grupowanie wierszy i udział w wartości"]:::done
     M5["M5 Zastosowanie rozstrzygnięcia, oznacze…"]:::done
     M6["M6 Chunkowanie polecenia walidacji"]:::p1
-    M7["M7 Waluta wiersza wobec waluty cash flow"]:::p0
+    M7["M7 Waluta wiersza wobec waluty cash flow"]:::done
     M8["M8 Wyciąg musi należeć do tego cash flow"]:::done
     M9["M9 Która data rządzi miesiącem transakcji"]:::p2
     M12["M12 Autoryzacja, storno i rozliczenie to…"]:::p1

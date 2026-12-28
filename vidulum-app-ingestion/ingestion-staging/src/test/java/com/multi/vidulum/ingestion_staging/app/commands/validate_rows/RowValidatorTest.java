@@ -7,6 +7,9 @@ import com.multi.vidulum.cashflow.api.forecast.MonthStatuses;
 import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
 import com.multi.vidulum.cashflow.api.view.ImportWindow;
 import com.multi.vidulum.cashflow.api.view.ImportedTransactions;
+import com.multi.vidulum.common.BankAccountId;
+import com.multi.vidulum.common.Currency;
+import com.multi.vidulum.common.UserId;
 import com.multi.vidulum.common.CashChangeId;
 import com.multi.vidulum.common.CashFlowId;
 import com.multi.vidulum.ingestion_canonical.CanonicalRow;
@@ -132,6 +135,64 @@ class RowValidatorTest {
         assertThat(verdict.duplicateOfCashChangeId()).isNull();
     }
 
+    /**
+     * Task M7: a row in a currency the cash flow does not hold is refused, not absorbed.
+     *
+     * <p>The guard existed from X7 and had no caller until now - {@code refusalFor(Money)} on the
+     * skeleton, sibling of the {@code isSameAccount} M8 wired up. Until then {@code Money.plus} kept the
+     * cash flow's currency and took the row's amount, so 22.14 EUR entered a PLN cash flow as 22.14 PLN
+     * and surfaced as a balance mismatch at attestation with nothing pointing at the cause.
+     */
+    @Test
+    void shouldRejectARowInAnotherCurrency() {
+        RowValidator validator = validator(openWindow(), allMonthsOpen(), ImportedTransactions.none(),
+                List.of(), false, "PLN");
+
+        RowValidator.Verdict verdict = validator.judge(inCurrency("EUR"), NOW);
+
+        assertThat(verdict.status()).isEqualTo(ValidationStatus.REJECTED);
+        assertThat(verdict.errors())
+                .as("the message names both currencies - the owner decides which is the mistake")
+                .anySatisfy(reason -> assertThat(reason).contains("EUR").contains("PLN"));
+    }
+
+    @Test
+    void shouldAcceptARowInTheCashFlowsOwnCurrency() {
+        RowValidator validator = validator(openWindow(), allMonthsOpen(), ImportedTransactions.none(),
+                List.of(), false, "PLN");
+
+        assertThat(validator.judge(inCurrency("PLN"), NOW).status())
+                .isEqualTo(ValidationStatus.VALID);
+    }
+
+    /**
+     * The currency is judged before the duplicate check, and this pins that order.
+     *
+     * <p>A row the cash flow cannot hold is not a candidate for being anything here, not even for being
+     * something it has already seen - and reporting "already imported" for a row in the wrong currency
+     * would tell the owner to do nothing about a row that should never have gone in.
+     */
+    @Test
+    void shouldJudgeCurrencyBeforeAskingWhetherTheRowIsADuplicate() {
+        CanonicalRow foreign = inCurrency("EUR");
+        RowValidator validator = validator(openWindow(), allMonthsOpen(),
+                new ImportedTransactions(Map.of(foreign.bankTransactionId(),
+                        CashChangeId.of("CC1000000001"))),
+                List.of(), false, "PLN");
+
+        assertThat(validator.judge(foreign, NOW).status())
+                .withFailMessage("the duplicate check answered first, so a foreign-currency row reads "
+                        + "as business as usual")
+                .isEqualTo(ValidationStatus.REJECTED);
+    }
+
+    private static CanonicalRow inCurrency(String currency) {
+        return new CanonicalRow(BankTransactionId.of("TXN-CUR-" + currency), "HOTEL BERLIN", null,
+                "Płatności kartą", new BigDecimal("22.14"), currency, Type.OUTFLOW,
+                LocalDate.parse("2025-06-01"), null, THIS_CASH_FLOWS_ACCOUNT, null, "HOTEL", 0.9,
+                PaymentMethod.CARD, TransactionClassification.MERCHANT, null, null);
+    }
+
     // ————————————————————————————————————————————————————— self-transfer
 
     @Test
@@ -239,8 +300,26 @@ class RowValidatorTest {
     private static RowValidator validator(ImportWindow window, MonthStatuses months,
                                           ImportedTransactions imported, List<String> owned,
                                           boolean cashFlowIsOpen) {
-        return new RowValidator(window, months, imported, OwnedAccounts.of(owned),
-                OwnedAccounts.of(List.of(THIS_CASH_FLOWS_ACCOUNT)), cashFlowIsOpen);
+        return validator(window, months, imported, owned, cashFlowIsOpen, "PLN");
+    }
+
+    /**
+     * The validator now takes the whole skeleton, so the window handed in here is rebuilt into one -
+     * the phase comes from {@code cashFlowIsOpen} rather than from the window, which is what the real
+     * view does too.
+     */
+    private static RowValidator validator(ImportWindow window, MonthStatuses months,
+                                          ImportedTransactions imported, List<String> owned,
+                                          boolean cashFlowIsOpen, String cashFlowCurrency) {
+        CashFlowSkeletonView skeleton = new CashFlowSkeletonView(CASH_FLOW,
+                UserId.of("U10000001"),
+                cashFlowIsOpen ? CashFlowSkeletonView.LifecyclePhase.OPEN
+                        : CashFlowSkeletonView.LifecyclePhase.SETUP,
+                window.activePeriod(), window.startPeriod(),
+                new BankAccountId(THIS_CASH_FLOWS_ACCOUNT), Currency.of(cashFlowCurrency),
+                List.of(), List.of());
+
+        return new RowValidator(skeleton, months, imported, OwnedAccounts.of(owned));
     }
 
     /**
