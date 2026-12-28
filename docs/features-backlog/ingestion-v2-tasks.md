@@ -990,8 +990,21 @@ Pekao ma 2 wiersze EUR w 789 PLN, a cash flow jest jednowalutowy. Money.plus bie
 
 Okresy obu wyciągów nachodzą się na cały 2025 rok, więc import Pekao do cash flow Nest przechodzi dziś po cichu: daty się zgadzają, kategorie powstają, 791 cash changes wchodzi, a błąd wychodzi dopiero przy atestacji salda. Rachunek właściciela jest w każdym wierszu (źródłowy dla wypłat, docelowy dla wpłat), więc da się to sprawdzić raz na sesję.
 
-**ZROBIONE 2026-12-28.** `StatementAccount` (polityka w `ingestion-staging`) rozstrzyga, o czyj rachunek
-chodzi; `ValidateRowsService` pyta o to jako **pierwszą rzecz**, przed osądzeniem choćby jednego wiersza.
+**ZROBIONE 2026-12-28.** `ValidateRowsService.whoseStatementThisIs(...)` rozstrzyga, o czyj rachunek
+chodzi, a serwis pyta o to jako **pierwszą rzecz** — przed osądzeniem choćby jednego wiersza.
+
+**Reguła nie dostała własnej klasy, i to była korekta w trakcie.** Najpierw powstał rekord
+`StatementAccount(BankAccountId, int namedByRows, int rowsTotal)` w `policy/`. Przegląd obnażył dwie
+rzeczy po kolei: liczniki miały **jednego czytelnika w produkcji** — napis w komunikacie odmowy, przy
+regule bez żadnego progu — więc poszły; a bez nich został rekord o jednym polu, które samo jest typem
+wartości, czyli opakowanie bez zawartości. Została metoda prywatna w jedynym module, który ją woła.
+
+**Uzasadnienie wydzielenia, którego broniłem, nie wytrzymało pomiaru.** Twierdziłem, że osobna klasa
+kupuje tanie testy jednostkowe zamiast drogich komponentowych. Nieprawda: `@BeforeEach`
+`ValidateRowsComponentTest` **już istniał**, więc pięć nowych przypadków nie kosztowało setupu, a cały
+moduł nadal chodzi poniżej sekundy. Realna strata jest jedna i drobna — komunikat porażki mówi „sesja
+odrzucona" zamiast „wybrano ten rachunek". W zamian testy sprawdzają **skutek** (nic nie trafiło do
+magazynu), a nie wartość zwróconą przez funkcję.
 
 **To była blokada bez klucza.** `CashFlowSkeletonView.isSameAccount` powstało w X7 **wprost po to**, żeby
 M8 było wykonalne — i do dziś jego jedynymi wołającymi były własny test oraz `OwnedAccounts`, które
@@ -1018,7 +1031,8 @@ import przechodzi — kontrola salda zostaje jako wolniejszy strażnik.
   mu licznik, który i tak byłby zerowy — asercja bliska pustej. `ValidateRowsComponentTest` ma repozytorium
   w pamięci, więc może je po prostu zapytać: dwa nowe przypadki (odmowa z pustym `repository.rows`, oraz
   przeciwny — wyciąg nazywający rachunek tego cash flow przechodzi i zapisuje 10 wierszy)
-- ✅ **sprawdzone sabotażem:** wyłączenie strażnika (`if (false && ...)`) wywala dokładnie ten test
+- ✅ **sprawdzone sabotażem:** wyłączenie strażnika (`if (false && ...)`) wywala **trzy** testy naraz —
+  odmowę z pustym magazynem, większość po stronie obcego rachunku i kierunek kolumn
 - **uwaga na przyszłość:** wszystkie 11 wcześniejszych przypadków `ValidateRowsComponentTest` przechodziło
   gałęzią „milczenie nie jest niezgodnością", bo ich wiersze mają `null` w obu kolumnach rachunku — ścieżki
   odmowy nie dotykały wcale. **Zielony komplet testów komponentowych nie znaczy, że nowa gałąź jest pokryta**
@@ -3519,6 +3533,19 @@ bo do magazynu wierszy nie zajrzy (S11), a licznik, którego użyłem, byłby ze
 odmowy**, bo jego wiersze mają `null` w kolumnach rachunku i wszystkie 11 testów przechodziło gałęzią
 „milczenie nie jest niezgodnością". **Komplet zielonych testów komponentowych nie znaczy, że nowa gałąź jest
 dotknięta.** Dołożone dwa przypadki i sabotaż; 66 → 68 testów modułu.
+
+**Reguła bez własnej klasy — dwie korekty pod rząd, obie na przeglądzie.** Walidacja wylądowała
+najpierw w rekordzie `StatementAccount(BankAccountId, int namedByRows, int rowsTotal)` w `policy/`.
+Pierwsze pytanie obnażyło liczniki: **jeden czytelnik w produkcji**, napis w komunikacie, przy regule bez
+progu — czyli dokładnie ten kształt pola, który cicho się dezaktualizuje. Drugie obnażyło resztę: rekord o
+jednym polu, które samo jest typem wartości, to opakowanie bez zawartości. Reguła jest dziś prywatną
+metodą w jedynym module, który ją woła.
+
+**Argument, którym broniłem wydzielenia, nie wytrzymał pomiaru** — i to jest lekcja z tego fragmentu.
+Twierdziłem, że osobna klasa kupuje tanie testy jednostkowe zamiast drogich komponentowych. Sprawdzone:
+`@BeforeEach` testu komponentowego **już istniał**, więc pięć nowych przypadków kosztowało zero setupu.
+**Koszt testowania przez serwis trzeba zmierzyć, a nie oszacować** — bo szacunek wyszedł na korzyść
+rozwiązania, które akurat napisałem.
 
 **Zakres świadomie niepełny: v1 nadal wpuszcza cudzy wyciąg.** `bank-data-ingestion` tej walidacji nie
 dostał, bo zadanie obejmuje `ingestion-staging`, a v1 ginie w X4 — ale **v1 jest dziś ścieżką produkcyjną**,
