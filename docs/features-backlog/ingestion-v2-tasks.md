@@ -58,8 +58,8 @@ Przeliczane skryptem. Nie edytuj ręcznie.
 
 | | P0 | P1 | P2 | P3 | razem |
 |---|---|---|---|---|---|
-| `finished` | 34 | 1 | 2 | 0 | **37** |
-| `open` | 4 | 41 | 15 | 5 | **65** |
+| `finished` | 34 | 2 | 2 | 0 | **38** |
+| `open` | 4 | 40 | 15 | 5 | **64** |
 | **razem** | 38 | 42 | 17 | 5 | **102** |
 
 ## Gotowe do wzięcia
@@ -72,7 +72,6 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **S13** | P0 | Tabela przejść sagi jako dokument, nie tylko nazwy testów | — |
 | **T11** | P0 | Bootstrap: wiring, zależności, cleanery | — |
 | **T2** | P0 | Reguły architektoniczne rodziny, zero zwolnień | — |
-| **K15** | P1 | Money.plus i minus nie pilnują waluty | — |
 | **L1** | P1 | Worker klasyfikacji i mapowanie na kontrakt silnika | L2, L3, L4 |
 | **M12** | P1 | Autoryzacja, storno i rozliczenie to jedna płatność | — |
 | **M14** | P1 | Pusty kontrahent: opłata banku nie ma drugiej strony | — |
@@ -117,7 +116,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **K12** | P0 | **finished** | Fixture kanoniczny dla dwóch banków | K3 | T1 |
 | **K13** | P0 | `open` | Katalog kluczy konfiguracyjnych z wartościami domyślnymi | K7 | — |
 | **K14** | P0 | **finished** | Dopełnienie pól typów wyników kroków | K7 | — |
-| **K15** | P1 | `open` | Money.plus i minus nie pilnują waluty | K9 | — |
+| **K15** | P1 | **finished** | Money.plus i minus nie pilnują waluty | K9 | — |
 
 ### S — Saga i sesja
 
@@ -505,14 +504,76 @@ Pięć wyników kroków ma w specyfikacji tylko podpis w tabeli (CategoriesResol
 ### K15 · Money.plus i minus nie pilnują waluty
 
 **PR:** `fix(shared-kernel): Money odmawia arytmetyki na różnych walutach`  
-**Priorytet:** P1 · **Status:** `open` · **Zależy od:** K9 · **Odblokowuje:** —
+**Priorytet:** P1 · **Status:** **finished (2026-12-29)** · **Zależy od:** K9 · **Odblokowuje:** —
 
 new Money(amount.add(other.amount), currency) — kwota z drugiej strony, waluta z tej. Zero kontroli, zero wyjątku. Dotyczy nie tylko ingestion: Money.plus liczy salda cash flow, wyceny portfela i pnl, więc każde zmieszanie walut jest dziś cichym błędem arytmetycznym. Zmiana w shared-kernelu, czyli pełny przebieg reaktora — do zrobienia razem z K9.
 
+**ZROBIONE 2026-12-28.** Strażnik `sameCurrencyAs` na **czterech** metodach, nie dwóch.
+
 **Definicja ukończenia:**
-- plus/minus na różnych walutach rzuca, z komunikatem nazywającym obie
-- przegląd wywołań w portfolio, pnl i cashflow: czy któreś polegało na dzisiejszym zachowaniu
-- pełne ./mvnw clean test zielone
+- ✅ **`plus`/`minus` rzucają, z komunikatem nazywającym obie waluty i obie kwoty** — kwoty dlatego, że
+  komunikat trafia do logu, w którym trzeba rozpoznać miejsce wywołania
+- ✅ **rozszerzone o `divide(Money)` i `diffPct`**, których zadanie nie wymieniało, a mają identyczny
+  defekt: biorą kwotę drugiej strony i zachowują swoją walutę. Dla tych dwóch wynik jest w dodatku
+  **proporcją**, więc waluta w zwracanym `Money` nigdy niczego nie znaczyła. Naprawienie dwóch z czterech
+  drzwi byłoby gorsze niż nic, bo wyglądałoby na domknięte
+- ✅ **`IllegalArgumentException`, nie `BusinessException` z `ErrorCode`** — i to jest decyzja, nie
+  niedbalstwo. Wiersz w obcej walucie to porażka biznesowa i odpowiada na nią **M7**, wyżej. Dotarcie
+  tutaj z dwiema walutami znaczy, że tamten strażnik był pominięty — czyli defekt w naszym kodzie, nie
+  coś, co zrobił właściciel; odpowiedź 4xx kazałaby mu naprawiać coś, w czym nie ma udziału. Dlatego też
+  **nic tego nie powinno łapać**. Precedens: Joda-Money robi to tak samo
+- ✅ **`null` waluta przechodzi.** `Money` nie wymaga waluty przy konstrukcji, więc odmowa tutaj
+  zamieniłaby jeden stary dokument w awarię — dokładnie ten tryb porażki, za który repo już raz
+  zapłaciło, gdy zapisany IBAN re-walidowany przy każdym odczycie uczynił profil nieczytelnym
+- ✅ **pięć testów, bo `Money` nie miał ANI JEDNEGO** — `vidulum-shared-kernel` zawierał testy
+  `CostBasis`, `BusinessIdGenerator` i `JsonContent`, ale nie `Money`. To samo w sobie tłumaczy, jak
+  defekt w najczęściej używanym typie wartości przetrwał do dziś
+- ✅ **przegląd wywołań zrobiony przebiegiem, nie czytaniem.** 111 wywołań w produkcji — 44 w portfolio,
+  5 risk, 4 trading, 3 pnl. Czytanie 111 miejsc jest mniej wiarygodne niż 2689 testów, więc przeglądem
+  jest reaktor. Statycznie sprawdzone zostały tylko dwa miejsca, w których dwie waluty mogą się spotkać
+  **z projektu**: `RiskManagementEngine:96` (suma ryzyka po aktywach) i `MakeTradeCommandHandler:66`
+  (`value.plus(fee.totalFee())`, gdzie otwarty dokument `2026-10-13-fee-in-cost-basis.md` mówi wprost o
+  **opłacie zapłaconej w trzecim aktywie**). Oba moduły przeszły: portfolio 208/208, trading 12/12
+- ❌ **pełne `./mvnw clean test` — `BUILD FAILURE`, i to jest wartość tego zadania, nie jego porażka.**
+  Jeden test padł: `TradingPortfolioIntegrationTest.shouldBuyBitcoinTest`, na żądaniu wyceny portfela w
+  **EUR** — `cannot subtract 57000.0000 EUR and 57000.000 USD` w `PortfolioSummaryMapper:591`.
+  **Odpowiedź na pytanie z DoD „czy któreś polegało na dzisiejszym zachowaniu" brzmi: tak, jedno.**
+  Przedtem ta odejmowanie dawało liczbę z etykietą jednej waluty i wartością policzoną z dwóch,
+  prezentowaną jako zysk pozycji
+- **zdiagnozowane do przyczyny:** `changePrice(broker, origin, destination, amount, currency, pct)`
+  rejestruje parę `origin/destination` z ceną oznaczoną przez `currency`. Wiersz 57 tego testu mówi
+  `changePrice("BINANCE", "USD", "EUR", 0.95, "USD", 0)` — para **USD/EUR**, cena oznaczona **USD**. Cena
+  pary X/Y musi być w Y: jeden dolar to `0,95 EUR`, nie `0,95 USD`. Sąsiedni wiersz 58 (`EUR/USD`,
+  `1.05 USD`) jest poprawny, co pokazuje, że to literówka w jednym argumencie, a nie przyjęta konwencja
+- ✅ **zbadane do końca, i moja hipoteza była błędna.** Podejrzewałem, że moduł kwotowań wyprowadza
+  `BTC/EUR` i dziedziczy złą etykietę. **Nie — kod produkcyjny jest poprawny na całej długości:**
+  `FxRate.convert` waliduje walutę wejścia i stempluje wynik walutą docelową, a `find` zwraca to, co
+  opublikowano. Łańcuch `BTC/USD × USD→EUR` nawet się tu nie uruchomił, bo `USD/EUR` było w cache
+- **prawdziwy przebieg zdarzeń:** portfel wpłaca 100 000 USD, kupuje BTC i zostaje z **60 000 USD
+  gotówki**. Przy wycenie w euro gotówka jest zwykłym aktywem o tickerze `USD`, więc pytanie brzmi
+  `USD/EUR` — i dostaje z cache cenę `0.95 USD`. Stąd `60000 × 0,95 = 57000` **USD** po stronie wartości,
+  przy `57000 EUR` po stronie kosztu. Zgodność co do grosza po obu stronach wyklucza przypadek
+- **dlaczego jedna strona wyszła dobrze, a druga źle — to jest ciekawsze niż sama literówka.**
+  `denominateInCurrency` kończy się `Money.of(updatedAmount, currency.getId())`, czyli **wymusza**
+  etykietę docelową niezależnie od tego, co mówi kwotowanie; druga ścieżka mnoży cenę wprost i dziedziczy
+  jej etykietę. **Ta sama zła dana, dwa różne losy** — wymuszenie przepuściło ją niezauważoną
+- ✅ **fixture poprawiony** (`"USD"` → `"EUR"` w jednym argumencie), z komentarzem wyjaśniającym, bo sam
+  argument nie powie następnej osobie, dlaczego to miało znaczenie
+- ✅ **pełne `./mvnw clean test` zielone: 39 modułów, 2694 testy, 10:35.**
+  `TradingPortfolioIntegrationTest` 5/5 — ten sam, który padał
+- **reguła wyniesiona z tego zadania:** status przestawiłem raz przedwcześnie, na podstawie „36/39 bez
+  błędów", a awaria przyszła w module, którego jeszcze nie było widać. Jeden punkt DoD miał wtedy ⏳ i
+  mimo to zadanie było odhaczone. **⏳ przy choćby jednym punkcie znaczy `open`** — a przy zmianie w
+  shared-kernelu „prawie przeszło" nie znaczy nic, bo testy krzyżowe są na końcu kolejności
+
+**ZNALEZISKO NA OSOBNE ZADANIE (rodzina `market`, nie ingestion): nic nie sprawdza, że kwotowanie pary
+X/Y jest denominowane w Y.** `BrokerQuotationProvider.onPriceChange` przyjmuje etykietę publikującego na
+wiarę — fixture opublikował `USD/EUR` z ceną „0.95 USD" i system to przyjął. Tuż obok, w tym samym
+artefakcie, `FxRate.convert` **ma** tę walidację i rzuca. Poprawka fixture'u usuwa objaw, nie lukę; ta
+luka jest tej samej klasy co K15, tylko warstwę dalej. Zadanie należy do `vidulum-quotation`, więc nie ma
+go na tej tablicy — do założenia tam, gdzie żyją zadania rodziny market.
+- **fałszywy alarm, warto wiedzieć:** `AggregatedPortfolio` sumuje po aktywach, ale to `Quantity.plus`,
+  nie `Money.plus` — inny typ, nietknięty
 
 **Pliki:** `vidulum-shared-kernel/src/main/java/com/multi/vidulum/common/Money.java`
 **Specyfikacja:** [11](ingestion-conductor-design/11-znaleziska-z-danych.md)
@@ -3834,7 +3895,7 @@ flowchart LR
     K12["K12 Fixture kanoniczny dla dwóch banków"]:::done
     K13["K13 Katalog kluczy konfiguracyjnych z war…"]:::p0
     K14["K14 Dopełnienie pól typów wyników kroków"]:::done
-    K15["K15 Money.plus i minus nie pilnują waluty"]:::p1
+    K15["K15 Money.plus i minus nie pilnują waluty"]:::done
     L1["L1 Worker klasyfikacji i mapowanie na ko…"]:::p1
     L2["L2 Cache odpowiedzi modelu z czyszczeniem"]:::p1
     L3["L3 Odwzorowanie odpowiedzi silnika na gr…"]:::p1
