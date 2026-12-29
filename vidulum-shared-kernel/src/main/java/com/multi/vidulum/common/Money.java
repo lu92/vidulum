@@ -45,14 +45,17 @@ public class Money {
     }
 
     public Money minus(Money other) {
+        sameCurrencyAs(other, "subtract");
         return new Money(amount.subtract(other.amount), currency);
     }
 
     public double diffPct(Money other) {
+        sameCurrencyAs(other, "compare");
         return amount.compareTo(other.amount) == 0 || amount.compareTo(BigDecimal.ZERO) == 0? 0 : amount.divide(other.amount, 8, RoundingMode.FLOOR).subtract(BigDecimal.ONE).doubleValue();
     }
 
     public Money plus(Money other) {
+        sameCurrencyAs(other, "add");
         return new Money(amount.add(other.amount), currency);
     }
 
@@ -65,6 +68,7 @@ public class Money {
     }
 
     public Money divide(Money other) {
+        sameCurrencyAs(other, "divide");
         return Money.of(amount.divide(other.getAmount(), RoundingMode.CEILING), currency);
     }
 
@@ -98,4 +102,36 @@ public class Money {
     public boolean isNegative() {
         return amount.compareTo(BigDecimal.ZERO) < 0;
     }
+
+    /**
+     * Refuses arithmetic between two different currencies.
+     *
+     * <p><b>What this replaces was silent and wrong.</b> {@code plus} took the amount from the right
+     * operand and the currency from the left, with no check at all - so a cash flow in PLN absorbed
+     * 22.14 EUR as 22.14 PLN. It is not an ingestion problem: {@code plus} and {@code minus} compute cash
+     * flow balances, portfolio valuations and pnl, so every mixing of currencies anywhere was a silent
+     * arithmetic error rather than a visible failure.
+     *
+     * <p><b>An {@link IllegalArgumentException}, deliberately, and not a {@code BusinessException} with
+     * an {@code ErrorCode}.</b> A statement row in a foreign currency is a business failure and is
+     * answered as one, upstream, by the validation task M7. Reaching this method with two currencies
+     * means that guard was missing - which is a defect in our code, not something the owner did, and
+     * answering it with a 4xx would tell them to fix something they have no part in. It is also why
+     * nothing should catch it.
+     *
+     * <p>{@code null} currencies are let through: {@code Money} does not enforce one at construction,
+     * and refusing here would turn an old document into an outage rather than reporting the one thing
+     * this method knows about.
+     */
+    private void sameCurrencyAs(Money other, String operation) {
+        if (currency == null || other == null || other.currency == null) {
+            return;
+        }
+        if (!currency.equalsIgnoreCase(other.currency)) {
+            throw new IllegalArgumentException("cannot " + operation + " " + other.amount + " "
+                    + other.currency + " and " + amount + " " + currency
+                    + " - these are different currencies and converting between them is not Money's job");
+        }
+    }
+
 }

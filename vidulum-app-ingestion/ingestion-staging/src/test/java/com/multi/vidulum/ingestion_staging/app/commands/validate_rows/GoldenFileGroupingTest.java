@@ -21,6 +21,7 @@ import com.multi.vidulum.ingestion_conductor.api.saga.validate_rows.ValidateRows
 import com.multi.vidulum.ingestion_conductor.api.value.GroupSummary;
 import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
 import com.multi.vidulum.ingestion_staging.app.commands.InMemoryIngestionRows;
+import com.multi.vidulum.ingestion_staging.api.ValidationStatus;
 import com.multi.vidulum.ingestion_intake.CanonicalCsvParser;
 import com.multi.vidulum.ingestion_intake.ParseResult;
 import org.junit.jupiter.api.BeforeAll;
@@ -73,6 +74,9 @@ class GoldenFileGroupingTest {
      * name the same one - as they would in life.
      */
     private static final String OWNERS_IBAN = "PL93187010452083105656550001";
+
+    /** The account the card-heavy Pekao fixture is about - 784 of its 791 rows name it. */
+    private static final String PEKAO_IBAN = "PL98124014441111001078171074";
 
     /** The oldest row in the Nest fixture is 2023-01-13, so the cash flow starts that month. */
     private static final YearMonth START_PERIOD = YearMonth.of(2023, 1);
@@ -256,6 +260,60 @@ class GoldenFileGroupingTest {
                     + " - K12 generates the canonical fixtures into vidulum-cashflow-tests",
                     cannotRead);
         }
+    }
+
+    /**
+     * Task M7 on the statement that has the problem: 789 PLN rows and two in EUR.
+     *
+     * <p><b>The two are real transactions, not informational copies.</b> Measured: {@code CLAUDE.AI
+     * SUBSCRIPTION} for 22.14 and {@code ETSY.COM} for 12.18, neither with a PLN counterpart anywhere
+     * in the file - the bank did not convert them. Refusing them is therefore the honest answer, not
+     * merely the safe one; absorbing them is what {@code Money.plus} did, turning 22.14 EUR into 22.14
+     * PLN and surfacing it as a balance mismatch at attestation with nothing naming the cause.
+     *
+     * <p>The window is opened wide on purpose. This statement runs to 2026-01-09 and the test clock sits
+     * at 2026-01-15, so nothing here is out of window - which means every rejection the validator
+     * produces has exactly one possible cause, and the count is the assertion.
+     */
+    @Test
+    void shouldRejectExactlyTheTwoForeignCurrencyRowsOfTheCardHeavyStatement() {
+        List<CanonicalRow> pekao = new CanonicalCsvParser().parse(fixture("pekao-canonical.csv")).rows();
+
+        assertThat(pekao)
+                .as("the fixture this assertion is about")
+                .hasSize(791);
+
+        RowValidator validator = new RowValidator(
+                skeletonFor(PEKAO_IBAN, "PLN"),
+                MonthStatuses.none(CASH_FLOW),
+                ImportedTransactions.none(),
+                OwnedAccounts.none());
+
+        List<CanonicalRow> refused = pekao.stream()
+                .filter(row -> validator.judge(row, NOW.atZone(ZoneOffset.UTC)).status()
+                        == ValidationStatus.REJECTED)
+                .toList();
+
+        assertThat(refused)
+                .withFailMessage("exactly the two EUR rows should be refused, and nothing else - "
+                        + "refused instead: %s",
+                        refused.stream().map(r -> r.bankTransactionId().value() + " "
+                                + r.money().getCurrency()).toList())
+                .hasSize(2);
+        assertThat(refused).allSatisfy(row ->
+                assertThat(row.money().getCurrency()).isEqualTo("EUR"));
+    }
+
+    /** A cash flow in SETUP for one account and one currency - the two things M7 and M8 compare against. */
+    private static CashFlowSkeletonView skeletonFor(String iban, String currency) {
+        return new CashFlowSkeletonView(CASH_FLOW, UserId.of("U10000001"),
+                // activePeriod is 2026-02, not 2026-01: in SETUP the window takes only HISTORICAL
+                // months, and this statement's last twelve rows are dated 2026-01. With the active
+                // period sitting on them they are refused for being the current month - which is
+                // correct behaviour and would have made this test's count mean two things at once.
+                CashFlowSkeletonView.LifecyclePhase.SETUP, YearMonth.of(2026, 2),
+                YearMonth.of(2020, 1), new BankAccountId(iban), Currency.of(currency),
+                List.of(), List.of());
     }
 
     // ——————————————————————————————————————————————————— doubles

@@ -54,7 +54,12 @@ class TradingPortfolioIntegrationTest extends WealthIntegrationTest {
         quoteRestController.changePrice("BINANCE", "BTC", "EUR", 50000, "EUR", 3.2);
         quoteRestController.changePrice("BINANCE", "USD", "USD", 1, "USD", 0);
         quoteRestController.changePrice("BINANCE", "EUR", "EUR", 1, "EUR", 0);
-        quoteRestController.changePrice("BINANCE", "USD", "EUR", 0.95, "USD", 0);
+        // The price of a pair X/Y is denominated in Y: one dollar is 0.95 EUR, not 0.95 USD. This
+        // argument said "USD" and nothing objected - the quotation module takes the publisher's label
+        // on faith - so the cash position valued in euro came out as 57000 USD while its cost came out
+        // as 57000 EUR, and Money.minus happily produced a number from the two. K15 is what made it
+        // visible; see the journal entry for why only one of the two sides was mislabelled.
+        quoteRestController.changePrice("BINANCE", "USD", "EUR", 0.95, "EUR", 0);
         quoteRestController.changePrice("BINANCE", "EUR", "USD", 1.05, "USD", 0);
         quoteRestController.registerAssetBasicInfo("BINANCE", QuotationDto.AssetBasicInfoJson.builder()
                 .ticker("USD")

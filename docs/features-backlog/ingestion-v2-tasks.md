@@ -58,8 +58,8 @@ Przeliczane skryptem. Nie edytuj ręcznie.
 
 | | P0 | P1 | P2 | P3 | razem |
 |---|---|---|---|---|---|
-| `finished` | 33 | 1 | 2 | 0 | **36** |
-| `open` | 5 | 41 | 15 | 5 | **66** |
+| `finished` | 35 | 2 | 2 | 0 | **39** |
+| `open` | 3 | 40 | 15 | 5 | **63** |
 | **razem** | 38 | 42 | 17 | 5 | **102** |
 
 ## Gotowe do wzięcia
@@ -69,11 +69,8 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | # | prio | zadanie | odblokowuje |
 |---|---|---|---|
 | **K13** | P0 | Katalog kluczy konfiguracyjnych z wartościami domyślnymi | — |
-| **M7** | P0 | Waluta wiersza wobec waluty cash flow | — |
 | **S13** | P0 | Tabela przejść sagi jako dokument, nie tylko nazwy testów | — |
-| **T11** | P0 | Bootstrap: wiring, zależności, cleanery | — |
 | **T2** | P0 | Reguły architektoniczne rodziny, zero zwolnień | — |
-| **K15** | P1 | Money.plus i minus nie pilnują waluty | — |
 | **L1** | P1 | Worker klasyfikacji i mapowanie na kontrakt silnika | L2, L3, L4 |
 | **M12** | P1 | Autoryzacja, storno i rozliczenie to jedna płatność | — |
 | **M14** | P1 | Pusty kontrahent: opłata banku nie ma drugiej strony | — |
@@ -118,7 +115,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **K12** | P0 | **finished** | Fixture kanoniczny dla dwóch banków | K3 | T1 |
 | **K13** | P0 | `open` | Katalog kluczy konfiguracyjnych z wartościami domyślnymi | K7 | — |
 | **K14** | P0 | **finished** | Dopełnienie pól typów wyników kroków | K7 | — |
-| **K15** | P1 | `open` | Money.plus i minus nie pilnują waluty | K9 | — |
+| **K15** | P1 | **finished** | Money.plus i minus nie pilnują waluty | K9 | — |
 
 ### S — Saga i sesja
 
@@ -154,7 +151,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **M4** | P0 | **finished** | Grupowanie wierszy i udział w wartości | K11, M3 | M12, Z4 |
 | **M5** | P0 | **finished** | Zastosowanie rozstrzygnięcia, oznaczenie importu, kasowanie | K8, M2 | W2, Z4 |
 | **M6** | P1 | `open` | Chunkowanie polecenia walidacji | M3 | T9 |
-| **M7** | P0 | `open` | Waluta wiersza wobec waluty cash flow | K9, M3, X7 | — |
+| **M7** | P0 | **finished** | Waluta wiersza wobec waluty cash flow | K9, M3, X7 | — |
 | **M8** | P0 | **finished** | Wyciąg musi należeć do tego cash flow | M3, X7 | — |
 | **M9** | P2 | `open` | Która data rządzi miesiącem transakcji | M3 | — |
 | **M12** | P1 | `open` | Autoryzacja, storno i rozliczenie to jedna płatność | M4 | — |
@@ -218,7 +215,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **T8** | P1 | `open` | Storage: indeksy, wersje, cleanery | L2, M2, R1, S1, T1 | — |
 | **T9** | P1 | `open` | Kafka jako kontrakt i parytet transportów | M6, S12, T1 | — |
 | **T10** | P1 | `open` | Test słownika klasyfikacji wobec adaptera | K5, T1 | — |
-| **T11** | P0 | `open` | Bootstrap: wiring, zależności, cleanery | S5, T1 | — |
+| **T11** | P0 | **finished** | Bootstrap: wiring, zależności, cleanery | S5, T1 | — |
 | **T12** | P1 | `open` | Zegar testowy rodziny: stały i przesuwalny | T1 | — |
 | **T13** | P2 | **finished** | Atrapy kontraktu cash flow: najpierw jedna, potem żadna | — | — |
 
@@ -506,14 +503,77 @@ Pięć wyników kroków ma w specyfikacji tylko podpis w tabeli (CategoriesResol
 ### K15 · Money.plus i minus nie pilnują waluty
 
 **PR:** `fix(shared-kernel): Money odmawia arytmetyki na różnych walutach`  
-**Priorytet:** P1 · **Status:** `open` · **Zależy od:** K9 · **Odblokowuje:** —
+**Priorytet:** P1 · **Status:** **finished (2026-12-29)** · **Zależy od:** K9 · **Odblokowuje:** —
 
 new Money(amount.add(other.amount), currency) — kwota z drugiej strony, waluta z tej. Zero kontroli, zero wyjątku. Dotyczy nie tylko ingestion: Money.plus liczy salda cash flow, wyceny portfela i pnl, więc każde zmieszanie walut jest dziś cichym błędem arytmetycznym. Zmiana w shared-kernelu, czyli pełny przebieg reaktora — do zrobienia razem z K9.
 
+**ZROBIONE 2026-12-28.** Strażnik `sameCurrencyAs` na **czterech** metodach, nie dwóch.
+
 **Definicja ukończenia:**
-- plus/minus na różnych walutach rzuca, z komunikatem nazywającym obie
-- przegląd wywołań w portfolio, pnl i cashflow: czy któreś polegało na dzisiejszym zachowaniu
-- pełne ./mvnw clean test zielone
+- ✅ **`plus`/`minus` rzucają, z komunikatem nazywającym obie waluty i obie kwoty** — kwoty dlatego, że
+  komunikat trafia do logu, w którym trzeba rozpoznać miejsce wywołania
+- ✅ **rozszerzone o `divide(Money)` i `diffPct`**, których zadanie nie wymieniało, a mają identyczny
+  defekt: biorą kwotę drugiej strony i zachowują swoją walutę. Dla tych dwóch wynik jest w dodatku
+  **proporcją**, więc waluta w zwracanym `Money` nigdy niczego nie znaczyła. Naprawienie dwóch z czterech
+  drzwi byłoby gorsze niż nic, bo wyglądałoby na domknięte
+- ✅ **`IllegalArgumentException`, nie `BusinessException` z `ErrorCode`** — i to jest decyzja, nie
+  niedbalstwo. Wiersz w obcej walucie to porażka biznesowa i odpowiada na nią **M7**, wyżej. Dotarcie
+  tutaj z dwiema walutami znaczy, że tamten strażnik był pominięty — czyli defekt w naszym kodzie, nie
+  coś, co zrobił właściciel; odpowiedź 4xx kazałaby mu naprawiać coś, w czym nie ma udziału. Dlatego też
+  **nic tego nie powinno łapać**. Precedens: Joda-Money robi to tak samo
+- ✅ **`null` waluta przechodzi.** `Money` nie wymaga waluty przy konstrukcji, więc odmowa tutaj
+  zamieniłaby jeden stary dokument w awarię — dokładnie ten tryb porażki, za który repo już raz
+  zapłaciło, gdy zapisany IBAN re-walidowany przy każdym odczycie uczynił profil nieczytelnym
+- ✅ **pięć testów, bo `Money` nie miał ANI JEDNEGO** — `vidulum-shared-kernel` zawierał testy
+  `CostBasis`, `BusinessIdGenerator` i `JsonContent`, ale nie `Money`. To samo w sobie tłumaczy, jak
+  defekt w najczęściej używanym typie wartości przetrwał do dziś
+- ✅ **przegląd wywołań zrobiony przebiegiem, nie czytaniem.** 111 wywołań w produkcji — 44 w portfolio,
+  5 risk, 4 trading, 3 pnl. Czytanie 111 miejsc jest mniej wiarygodne niż 2689 testów, więc przeglądem
+  jest reaktor. Statycznie sprawdzone zostały tylko dwa miejsca, w których dwie waluty mogą się spotkać
+  **z projektu**: `RiskManagementEngine:96` (suma ryzyka po aktywach) i `MakeTradeCommandHandler:66`
+  (`value.plus(fee.totalFee())`, gdzie otwarty dokument `2026-10-13-fee-in-cost-basis.md` mówi wprost o
+  **opłacie zapłaconej w trzecim aktywie**). Oba moduły przeszły: portfolio 208/208, trading 12/12
+- ❌ **pełne `./mvnw clean test` — `BUILD FAILURE`, i to jest wartość tego zadania, nie jego porażka.**
+  Jeden test padł: `TradingPortfolioIntegrationTest.shouldBuyBitcoinTest`, na żądaniu wyceny portfela w
+  **EUR** — `cannot subtract 57000.0000 EUR and 57000.000 USD` w `PortfolioSummaryMapper:591`.
+  **Odpowiedź na pytanie z DoD „czy któreś polegało na dzisiejszym zachowaniu" brzmi: tak, jedno.**
+  Przedtem ta odejmowanie dawało liczbę z etykietą jednej waluty i wartością policzoną z dwóch,
+  prezentowaną jako zysk pozycji
+- **zdiagnozowane do przyczyny:** `changePrice(broker, origin, destination, amount, currency, pct)`
+  rejestruje parę `origin/destination` z ceną oznaczoną przez `currency`. Wiersz 57 tego testu mówi
+  `changePrice("BINANCE", "USD", "EUR", 0.95, "USD", 0)` — para **USD/EUR**, cena oznaczona **USD**. Cena
+  pary X/Y musi być w Y: jeden dolar to `0,95 EUR`, nie `0,95 USD`. Sąsiedni wiersz 58 (`EUR/USD`,
+  `1.05 USD`) jest poprawny, co pokazuje, że to literówka w jednym argumencie, a nie przyjęta konwencja
+- ✅ **zbadane do końca, i moja hipoteza była błędna.** Podejrzewałem, że moduł kwotowań wyprowadza
+  `BTC/EUR` i dziedziczy złą etykietę. **Nie — kod produkcyjny jest poprawny na całej długości:**
+  `FxRate.convert` waliduje walutę wejścia i stempluje wynik walutą docelową, a `find` zwraca to, co
+  opublikowano. Łańcuch `BTC/USD × USD→EUR` nawet się tu nie uruchomił, bo `USD/EUR` było w cache
+- **prawdziwy przebieg zdarzeń:** portfel wpłaca 100 000 USD, kupuje BTC i zostaje z **60 000 USD
+  gotówki**. Przy wycenie w euro gotówka jest zwykłym aktywem o tickerze `USD`, więc pytanie brzmi
+  `USD/EUR` — i dostaje z cache cenę `0.95 USD`. Stąd `60000 × 0,95 = 57000` **USD** po stronie wartości,
+  przy `57000 EUR` po stronie kosztu. Zgodność co do grosza po obu stronach wyklucza przypadek
+- **dlaczego jedna strona wyszła dobrze, a druga źle — to jest ciekawsze niż sama literówka.**
+  `denominateInCurrency` kończy się `Money.of(updatedAmount, currency.getId())`, czyli **wymusza**
+  etykietę docelową niezależnie od tego, co mówi kwotowanie; druga ścieżka mnoży cenę wprost i dziedziczy
+  jej etykietę. **Ta sama zła dana, dwa różne losy** — wymuszenie przepuściło ją niezauważoną
+- ✅ **fixture poprawiony** (`"USD"` → `"EUR"` w jednym argumencie), z komentarzem wyjaśniającym, bo sam
+  argument nie powie następnej osobie, dlaczego to miało znaczenie
+- ✅ **pełne `./mvnw clean test` zielone: 39 modułów, 2694 testy, 10:35.**
+  `TradingPortfolioIntegrationTest` 5/5 — ten sam, który padał
+- **reguła wyniesiona z tego zadania:** status przestawiłem raz przedwcześnie, na podstawie „36/39 bez
+  błędów", a awaria przyszła w module, którego jeszcze nie było widać. Jeden punkt DoD miał wtedy ⏳ i
+  mimo to zadanie było odhaczone. **⏳ przy choćby jednym punkcie znaczy `open`** — a przy zmianie w
+  shared-kernelu „prawie przeszło" nie znaczy nic, bo testy krzyżowe są na końcu kolejności
+
+**ZNALEZISKO NA OSOBNE ZADANIE (rodzina `market`, nie ingestion): nic nie sprawdza, że kwotowanie pary
+X/Y jest denominowane w Y.** `BrokerQuotationProvider.onPriceChange` przyjmuje etykietę publikującego na
+wiarę — fixture opublikował `USD/EUR` z ceną „0.95 USD" i system to przyjął. Tuż obok, w tym samym
+artefakcie, `FxRate.convert` **ma** tę walidację i rzuca. Poprawka fixture'u usuwa objaw, nie lukę; ta
+luka jest tej samej klasy co K15, tylko warstwę dalej. Zadanie należy do `vidulum-quotation`, więc nie ma
+go na tej tablicy — spisane osobno w
+[`2026-12-29-quote-currency-validation.md`](2026-12-29-quote-currency-validation.md).
+- **fałszywy alarm, warto wiedzieć:** `AggregatedPortfolio` sumuje po aktywach, ale to `Quantity.plus`,
+  nie `Money.plus` — inny typ, nietknięty
 
 **Pliki:** `vidulum-shared-kernel/src/main/java/com/multi/vidulum/common/Money.java`
 **Specyfikacja:** [11](ingestion-conductor-design/11-znaleziska-z-danych.md)
@@ -969,16 +1029,44 @@ Jedyne polecenie z danymi wierszowymi: 402 wiersze to ~160 KB i mieści się w d
 ### M7 · Waluta wiersza wobec waluty cash flow
 
 **PR:** `feat(ingestion): odrzucenie wiersza w obcej walucie na etapie walidacji`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** K9, M3, X7 · **Odblokowuje:** —
+**Priorytet:** P0 · **Status:** **finished (2026-12-28)** · **Zależy od:** K9, M3, X7 · **Odblokowuje:** —
 
 Pekao ma 2 wiersze EUR w 789 PLN, a cash flow jest jednowalutowy. Money.plus bierze kwotę drugiej strony i SWOJĄ walutę bez żadnej kontroli, a ścieżka importu w cashflow nie patrzy na walutę ani razu — więc 22,14 EUR wchodzi jako 22,14 PLN i wychodzi dopiero jako CASHFLOW_BALANCE_MISMATCH przy atestacji, bez wyjaśnienia.
 
+**ZROBIONE 2026-12-28.** Krok **0** w `RowValidator.judge` — przed wszystkimi pozostałymi, bo waluta jest
+jedynym pytaniem, na które odpowiada sam wiersz; trzy kolejne kroki konsultują to, co cash flow już
+zawiera.
+
+**Piąty raz tego samego wzorca: blokada bez klucza.** X7 dodał do `CashFlowSkeletonView` **dwie** metody
+dla **dwóch** zadań — `isSameAccount` dla M8 i `refusalFor(Money)` dla M7. M8 podłączyło pierwszą dzień
+wcześniej; druga do dziś nie miała **ani jednego wołającego w produkcji** (wszystkie wywołania
+`refusalFor` w repo to `ImportWindow.refusalFor(date, now)`, czyli kontrola daty). Javadoc `RowValidator`
+wymieniał oba gniazda z nazwy: *„currency the cash flow does not hold - are tasks M8 and M7"*.
+
 **Definicja ukończenia:**
-- wiersz w walucie innej niż cash flow → REJECTED z INGESTION_CURRENCY_MISMATCH, nie import
+- ✅ wiersz w obcej walucie → `REJECTED`, reszta wyciągu wchodzi normalnie
+- ⚠️ **kod błędu to `CASHFLOW_CURRENCY_MISMATCH`, nie `INGESTION_CURRENCY_MISMATCH`** — świadome
+  odstępstwo od brzmienia zadania. `refusalFor(Money)` zwraca gotowy `CurrencyMismatchException`, który
+  **już niesie kod producenta**; wymyślenie własnego kodu po stronie ingestion to dokładnie ten błąd,
+  który repo ma spisany: „konsument wymyślił nazwę dla cudzej porażki, więc ErrorCode, który producent już
+  miał, nigdy do nikogo nie dociera". Tak samo działają odmowy okna importu
 - UWAGA: waluta cash flow jest dziś NIEOSIĄGALNA przez kontrakt — CashFlowSkeletonView ma 7 pól i nie ma wśród nich ani rachunku, ani waluty; dlatego to zadanie zależy od X7
-- komunikat nazywa obie waluty
-- reszta wyciągu wchodzi normalnie (odrzut nie blokuje)
-- test na fixture Pekao: dokładnie 2 wiersze odrzucone z tego powodu
+- ✅ komunikat nazywa obie waluty — niesie go wyjątek cashflow, nie ingestion
+- ✅ **test na fixture Pekao: dokładnie 2 wiersze odrzucone** (`CLAUDE.AI SUBSCRIPTION` 22,14 i
+  `ETSY.COM` 12,18 — zmierzone, 789 PLN i 2 EUR na 791 wierszy). Test asertuje **liczbę i walutę**
+  odrzuconych, a komunikat porażki wypisuje id i walutę każdego, co zarobiło na siebie od razu: pierwszy
+  przebieg dał 14 odrzuceń i od razu było widać, że 12 jest w PLN
+- **pułapka, którą ten test odsłonił:** `activePeriod` musi stać **poza** ostatnim miesiącem wyciągu. W
+  SETUP okno przyjmuje tylko miesiące historyczne, a te 12 wierszy ze stycznia 2026 było odrzucanych za
+  bycie miesiącem bieżącym — poprawne zachowanie, ale liczba w teście znaczyłaby wtedy dwie rzeczy naraz
+- ✅ **kolejność względem duplikatów zamrożona testem:** wiersz w obcej walucie nie może nigdy tu należeć,
+  więc nie jest kandydatem na cokolwiek — także na duplikat. Odpowiedź „już zaimportowany" kazałaby
+  właścicielowi nic nie robić z wierszem, który nigdy nie powinien był wejść
+
+**Przy okazji zwinięty konstruktor `RowValidator`:** `ImportWindow` + `OwnedAccounts thisCashFlowsAccount`
++ `boolean cashFlowIsOpen` → jeden `CashFlowSkeletonView`. Sześć parametrów zeszło do czterech, a trzy
+plasterki jednego obiektu przestały móc się rozjechać. To nie jest ozdobnik: M7 potrzebował **czwartego**
+kawałka tego samego skeletonu, więc albo zwinięcie, albo doklejanie.
 
 **Pliki:** `vidulum-app-ingestion/ingestion-staging/`
 **Specyfikacja:** [11](ingestion-conductor-design/11-znaleziska-z-danych.md)
@@ -1734,12 +1822,24 @@ Kopia enuma po dwóch stronach granicy tekstowej jest celowa, ale rozjazd jest c
 ### T11 · Bootstrap: wiring, zależności, cleanery
 
 **PR:** `feat(app): wpięcie rodziny ingestion do bootstrapu`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** S5, T1 · **Odblokowuje:** —
+**Priorytet:** P0 · **Status:** **finished (2026-12-29)** · **Zależy od:** S5, T1 · **Odblokowuje:** —
 
 Sześć zależności compile w vidulum-app (bez nich moduły się zbudują, ale nie wstaną), asercje w BootstrapWiresEveryModuleTest i cztery nowe DataCleaner zbierane przez List<DataCleaner>. @SpringBootApplication skanuje com.multi.vidulum, więc pakiety ingestion_* znajdą się same — o ile są na classpathie.
 
+**ZROBIONE 2026-12-29** (status po zielonym reaktorze — patrz ostatni punkt).
+
+**Znalezisko, które to zadanie w istocie opisuje, zmierzone przed wzięciem go:** **żaden** z sześciu
+modułów rodziny v2 nie był zależnością `vidulum-app`. Saga, staging, writer, rozstrzyganie, a także
+strażnicy rachunku (**M8**) i waluty (**M7**) istniały wyłącznie na classpathzie
+`vidulum-ingestion-tests`. **Pipeline był zbudowany, a aplikacja go nie zawierała** — przez cały czas,
+gdy dokładaliśmy do niego kolejne zadania. `@SpringBootApplication` skanuje `com.multi.vidulum`, więc
+pakiety `ingestion_*` znajdują się same, ale tylko jeśli są na classpathie.
+
 **Definicja ukończenia:**
-- kontroler v2 obecny w kontekście
+- ✅ **sześć zależności `compile` w `vidulum-app`**, z komentarzem mówiącym, co naprawiają — sam blok XML
+  tego nie powie. Dwa z tych modułów (`canonical`, `intake`) celowo nie mają Springa i są potrzebne, bo
+  konfiguracja conductora buduje ich klasy ręcznie
+- ✅ kontroler v2 obecny w kontekście
 - ~~cztery cleanery widoczne jako beany~~ → **dwa**, i to jest stan faktyczny, nie obniżenie poprzeczki
   (ZMIERZONE 2026-12-26): `IngestionSessionDataCleaner` w conductorze i `IngestionRowDataCleaner` w
   stagingu. Pozostałe dwa miały należeć do `ingestion-classification` i `ingestion-category-resolution`,
@@ -1748,8 +1848,41 @@ Sześć zależności compile w vidulum-app (bez nich moduły się zbudują, ale 
   Springa, więc parser nie ma adnotacji), co wywalało start kontekstu na `StartIngestionCommandHandler`.
   Powstał `IngestionConductorConfig`, więc T11 tego już nie odkryje — a odkryłoby, bo pierwszy prawdziwy
   kontekst nad tą rodziną padł dokładnie na to
-- do sprawdzenia przy okazji: `bank-data-ingestion` deklaruje dwa startery spring-ai i nie importuje z
-  nich ani jednej klasy — ta sama nieużywana zależność, którą T1 usunęło z `vidulum-cashflow`
+- ✅ **plus `IngestionSaga` jako bean** — nie coś, co każdy test buduje sobie sam
+- ✅ **dwa cleanery widoczne jako beany**, sprawdzone po nazwie klasy
+- ✅ **nieużywany starter spring-ai usunięty** z `bank-data-ingestion`. Zapis mówił o **dwóch**, jest
+  **jeden** — drugi zniknął wcześniej; zero importów `org.springframework.ai` w module. **Sprawdzone po
+  usunięciu, czy kontekst nadal wstaje**, bo starter dostarcza beany przez autokonfigurację i brak
+  importów go nie dowodzi. Wstaje
+- **czego się spodziewałem, a nie wystąpiło:** kolizji beanów przy v1 i v2 naraz na classpathie — dwóch
+  implementacji jednego kontraktu albo zduplikowanych nazw. Kontekst wstał za pierwszym razem, co jest
+  argumentem za tym, że rozdział na `*-api` plus marker `ModuleApi` działa: obie generacje mówią do
+  cashflow przez te same kontrakty i nie wchodzą sobie w drogę
+- **dlaczego test na kompilację by tego nie wykrył** (zapisane przy asercjach): moduł nieobecny w
+  aplikacji kompiluje się tak samo dobrze jak obecny. Pyta o to wyłącznie kontekst
+- ✅ **pełny reaktor zielony: 39 modułów, 2694 testy, 12:12** — za drugim podejściem, patrz niżej
+
+**PIERWSZY PRZEBIEG PADŁ, I TO JEST NAJWAŻNIEJSZY WYNIK TEGO ZADANIA.** `ModuleBoundariesArchTest`
+zgłosił **9 naruszeń** dwóch reguł, które istnieją od dawna: osiem publicznych listenerów Kafki
+(`StepReplyListener`, `ValidateRowsListener`, `ApplyResolutionListener`, `DiscardRowsListener`,
+`MarkImportedListener`, `ImportRowsListener`, `ProvisionCategoriesListener`, `ResolveCategoriesListener`)
+oraz publiczne `IngestionRowsApiImpl`.
+
+**Ten dług narastał przez cały czas budowania v2 i nie miał jak wyjść**, bo ten test czyta
+`com.multi.vidulum` **z classpathu `vidulum-app`**, na którym tej rodziny nie było. Czyli: rodzina rosła
+**poza zasięgiem reguł, które miały jej pilnować**, a wpięcie do bootstrapu je uruchomiło. Dzień wcześniej
+trafiłem na drugą stronę tej samej monety — własne reguły granicy przeszły tam jako puste i musiałem je
+przenieść do `IngestionBoundariesArchTest`.
+
+**Wskazówka dla T2:** dwie siatki widzą co innego i pytają o co innego. `IngestionBoundariesArchTest`
+tych dziewięciu naruszeń **nie łapał** — ma reguły o granicach kontraktu cash flow, nie o widoczności
+listenerów. Część z pozostałych ośmiu reguł trzeba będzie sprawdzić w obu miejscach.
+
+- ✅ **naprawione: dziewięć klas straciło `public`.** Sprawdzone przed cięciem, nie po: żaden listener nie
+  jest nigdzie nazwany po imieniu, a `IngestionRowsApiImpl` tylko przez własny test komponentowy, który
+  leży w **tym samym pakiecie** — więc widoczność pakietowa wystarcza
+- **drobiazg metodyczny:** ósmy listener (`ValidateRowsListener`) nie zmieścił się w pierwszym wycinku
+  logu, który obejrzałem. Naprawa z pamięci zamiast z pełnej listy zostawiłaby jeden
 
 **Pliki:** `vidulum-app/pom.xml`, `vidulum-app/src/test/java/com/multi/vidulum/BootstrapWiresEveryModuleTest.java`
 **Specyfikacja:** [10](ingestion-conductor-design/10-granice-artefaktow.md) §8
@@ -3488,6 +3621,38 @@ padł przy pełnym przebiegu modułu. Dodane `Awaitility` na projekcję — to s
 APPLY_RESOLUTION — dwa znaczenia w jednym polu, pisane przez dwa ramiona `absorb()`. Asercja w teście
 mówi, czym to pole jest na końcu importu, a sama dwuznaczność należy do **M12**.
 
+### 2026-12-28 — ta sama dziura, tylko o walutę: 22,14 EUR wchodziło jako 22,14 PLN (M7)
+
+Pełny reaktor: **39 modułów, 2689 testów, 9:42, zielone.** `ingestion-staging` 72.
+
+**X7 dodał dwie metody dla dwóch zadań; drugiej nikt nie podłączył przez cały ten czas.**
+`isSameAccount` dla M8 i `refusalFor(Money)` dla M7 — wczoraj wpiąłem pierwszą, dziś drugą. Javadoc
+`RowValidator` wymieniał oba gniazda z nazwy (*„are tasks M8 and M7"*), więc to nawet nie było ukryte.
+**Piąty raz tego samego wzorca w dwa dni** — i wart odnotowania jest wniosek, nie liczba: *zadanie, które
+dostarcza metodę walidacyjną, a nie jej wołającego, zostawia po sobie dokładnie to.*
+
+**Krok 0, przed duplikatem — i ta kolejność jest decyzją, nie wygodą.** Waluta jest jedynym pytaniem, na
+które odpowiada sam wiersz; pozostałe trzy kroki konsultują stan cash flow. Wiersz w walucie, której ten
+cash flow nie trzyma, nie może tu nigdy należeć, więc nie jest kandydatem na cokolwiek — także na
+duplikat. Odpowiedź „już zaimportowany" kazałaby właścicielowi nic nie robić z wierszem, który nigdy nie
+powinien był wejść. Zamrożone osobnym testem.
+
+**Kod błędu wzięty od producenta, wbrew brzmieniu zadania.** DoD mówiło
+`INGESTION_CURRENCY_MISMATCH`; użyty jest `CASHFLOW_CURRENCY_MISMATCH`, bo `refusalFor(Money)` zwraca
+gotowy `CurrencyMismatchException`, który **już go niesie**. Wymyślenie własnego kodu po stronie konsumenta
+to błąd spisany w CLAUDE.md — *ErrorCode, który producent już miał, nigdy do nikogo nie dociera*.
+
+**Test DoD odsłonił pułapkę w konstrukcji fixture'a.** Pierwszy przebieg odrzucił **14 wierszy zamiast 2**,
+a komunikat porażki wypisał id i walutę każdego — od razu było widać, że 12 jest w PLN. To styczeń 2026: w
+SETUP okno przyjmuje tylko miesiące **historyczne**, a `activePeriod` stał dokładnie na ostatnim miesiącu
+wyciągu. Zachowanie poprawne, ale liczba w teście znaczyłaby dwie rzeczy naraz. **Komunikat porażki
+wypisujący dane, a nie samą liczbę, zarobił na siebie w pierwszym uruchomieniu.**
+
+**Konstruktor `RowValidator` zwinięty przy okazji, bo alternatywą było doklejanie.** `ImportWindow` +
+`thisCashFlowsAccount` + `cashFlowIsOpen` → jeden `CashFlowSkeletonView`; sześć parametrów na cztery. M7
+potrzebował **czwartego** plasterka tego samego obiektu — trzy slajsy jednego widoku to już nie parametry,
+tylko zaproszenie do rozjechania się.
+
 ### 2026-12-28 — wyciąg z cudzego konta wchodził po cichu, a prowizje udawały przelewy własne (M8)
 
 `vidulum-ingestion-staging` **66 testów**, `vidulum-ingestion-tests` **22** — zielone. M8 zamknięte.
@@ -3775,7 +3940,7 @@ flowchart LR
     K12["K12 Fixture kanoniczny dla dwóch banków"]:::done
     K13["K13 Katalog kluczy konfiguracyjnych z war…"]:::p0
     K14["K14 Dopełnienie pól typów wyników kroków"]:::done
-    K15["K15 Money.plus i minus nie pilnują waluty"]:::p1
+    K15["K15 Money.plus i minus nie pilnują waluty"]:::done
     L1["L1 Worker klasyfikacji i mapowanie na ko…"]:::p1
     L2["L2 Cache odpowiedzi modelu z czyszczeniem"]:::p1
     L3["L3 Odwzorowanie odpowiedzi silnika na gr…"]:::p1
@@ -3786,7 +3951,7 @@ flowchart LR
     M4["M4 Grupowanie wierszy i udział w wartości"]:::done
     M5["M5 Zastosowanie rozstrzygnięcia, oznacze…"]:::done
     M6["M6 Chunkowanie polecenia walidacji"]:::p1
-    M7["M7 Waluta wiersza wobec waluty cash flow"]:::p0
+    M7["M7 Waluta wiersza wobec waluty cash flow"]:::done
     M8["M8 Wyciąg musi należeć do tego cash flow"]:::done
     M9["M9 Która data rządzi miesiącem transakcji"]:::p2
     M12["M12 Autoryzacja, storno i rozliczenie to…"]:::p1
@@ -3830,7 +3995,7 @@ flowchart LR
     T8["T8 Storage: indeksy, wersje, cleanery"]:::p1
     T9["T9 Kafka jako kontrakt i parytet transpo…"]:::p1
     T10["T10 Test słownika klasyfikacji wobec adap…"]:::p1
-    T11["T11 Bootstrap: wiring, zależności, cleane…"]:::p0
+    T11["T11 Bootstrap: wiring, zależności, cleane…"]:::done
     T12["T12 Zegar testowy rodziny: stały i przesu…"]:::p1
     T13["T13 Atrapy kontraktu cash flow: najpierw…"]:::done
     U1["U1 Ekran startu i trzy odmowy wejściowe"]:::p1

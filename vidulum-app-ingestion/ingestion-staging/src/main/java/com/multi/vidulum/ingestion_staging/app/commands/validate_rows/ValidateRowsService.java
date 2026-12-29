@@ -13,17 +13,14 @@ import com.multi.vidulum.ingestion_canonical.GroupKey;
 import com.multi.vidulum.ingestion_conductor.api.Failure;
 import com.multi.vidulum.ingestion_conductor.api.IngestionStep;
 import com.multi.vidulum.ingestion_conductor.api.RowsValidated;
-import com.multi.vidulum.ingestion_conductor.api.SessionId;
 import com.multi.vidulum.ingestion_conductor.api.StepReply;
 import com.multi.vidulum.ingestion_conductor.api.saga.validate_rows.ValidateRows;
 import com.multi.vidulum.ingestion_conductor.api.value.DuplicateRow;
 import com.multi.vidulum.ingestion_conductor.api.value.GroupSummary;
-import com.multi.vidulum.ingestion_conductor.api.value.OwnedAccounts;
 import com.multi.vidulum.ingestion_conductor.api.value.RejectedRow;
 import com.multi.vidulum.ingestion_staging.api.ValidationStatus;
 import com.multi.vidulum.ingestion_staging.domain.DomainIngestionRowRepository;
 import com.multi.vidulum.ingestion_staging.domain.IngestionRowEntity;
-import com.multi.vidulum.common.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -31,16 +28,8 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.time.ZonedDateTime;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Optional;
-import java.util.Map;
+import java.time.*;
+import java.util.*;
 
 /**
  * Judges a statement's rows, stores them, and answers with what they came to.
@@ -93,12 +82,10 @@ public class ValidateRowsService {
             }
 
             RowValidator validator = new RowValidator(
-                    skeleton.importWindow(),
+                    skeleton,
                     forecastApi.monthStatusesOf(instruction.cashFlowId()),
                     cashFlowImportQueryApi.alreadyImported(instruction.cashFlowId()),
-                    instruction.ownedAccounts(),
-                    OwnedAccounts.of(List.of(skeleton.bankAccount().value())),
-                    skeleton.isOpen());
+                    instruction.ownedAccounts());
 
             List<IngestionRowEntity> stored = new ArrayList<>();
             List<RejectedRow> rejected = new ArrayList<>();

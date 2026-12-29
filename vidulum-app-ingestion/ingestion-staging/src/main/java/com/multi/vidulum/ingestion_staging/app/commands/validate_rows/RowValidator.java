@@ -1,6 +1,7 @@
 package com.multi.vidulum.ingestion_staging.app.commands.validate_rows;
 
 import com.multi.vidulum.cashflow.api.forecast.MonthStatuses;
+import com.multi.vidulum.cashflow.api.view.CashFlowSkeletonView;
 import com.multi.vidulum.cashflow.api.view.ImportWindow;
 import com.multi.vidulum.cashflow.api.view.ImportedTransactions;
 import com.multi.vidulum.common.CashChangeId;
@@ -49,26 +50,27 @@ public final class RowValidator {
     private final MonthStatuses monthStatuses;
     private final ImportedTransactions alreadyImported;
     private final OwnedAccounts ownedAccounts;
+    private final CashFlowSkeletonView skeleton;
     private final OwnedAccounts thisCashFlowsAccount;
     private final boolean cashFlowIsOpen;
 
     /**
-     * @param thisCashFlowsAccount the account this cash flow itself is for, so a row that names it as
-     *                             its own counterparty is not mistaken for a transfer - see
-     *                             {@link #isSelfTransfer}. An {@code OwnedAccounts} of one, because the
-     *                             tolerant spelling comparison already lives there and a second copy of
-     *                             it is the thing that drifts.
+     * @param skeleton the cash flow this statement is being judged against. <b>The whole view rather
+     *                 than pieces of it</b>: the import window, the lifecycle phase, the account and
+     *                 the currency all came from here, and three parameters carrying three slices of
+     *                 one object is how they drift apart. It also keeps the comparisons where cashflow
+     *                 wrote them - {@code refusalFor} and {@code isSameAccount} are its methods, not
+     *                 copies made here.
      */
-    public RowValidator(ImportWindow importWindow, MonthStatuses monthStatuses,
-                        ImportedTransactions alreadyImported, OwnedAccounts ownedAccounts,
-                        OwnedAccounts thisCashFlowsAccount, boolean cashFlowIsOpen) {
-        this.importWindow = importWindow;
+    public RowValidator(CashFlowSkeletonView skeleton, MonthStatuses monthStatuses,
+                        ImportedTransactions alreadyImported, OwnedAccounts ownedAccounts) {
+        this.skeleton = skeleton;
+        this.importWindow = skeleton.importWindow();
         this.monthStatuses = monthStatuses;
         this.alreadyImported = alreadyImported == null ? ImportedTransactions.none() : alreadyImported;
         this.ownedAccounts = ownedAccounts == null ? OwnedAccounts.none() : ownedAccounts;
-        this.thisCashFlowsAccount =
-                thisCashFlowsAccount == null ? OwnedAccounts.none() : thisCashFlowsAccount;
-        this.cashFlowIsOpen = cashFlowIsOpen;
+        this.thisCashFlowsAccount = OwnedAccounts.of(List.of(skeleton.bankAccount().value()));
+        this.cashFlowIsOpen = skeleton.isOpen();
     }
 
     /** What this row is, and which group it belongs to. */
@@ -76,6 +78,21 @@ public final class RowValidator {
         boolean selfTransfer = isSelfTransfer(row);
         GroupKey groupKey = GroupKey.of(row, selfTransfer);
         ZonedDateTime paidDate = paidDateOf(row);
+
+        // 0. The currency, and it comes first because it is the only question answerable from the row
+        //    alone - the three below all consult what the cash flow already holds. A row in a currency
+        //    this cash flow does not keep can never belong here, so it is not a candidate for being
+        //    compared against anything, not even for being a duplicate.
+        //
+        //    Measured harm: Money.plus keeps the left operand's currency and adds the right operand's
+        //    amount without checking, so a PLN cash flow absorbs 22.14 EUR as 22.14 PLN. The Pekao
+        //    statement has exactly two such rows in 789, and neither has a PLN counterpart - they are
+        //    real transactions the bank did not convert, not informational copies of a settlement.
+        Optional<BusinessException> foreignCurrency = skeleton.refusalFor(row.money());
+        if (foreignCurrency.isPresent()) {
+            return new Verdict(ValidationStatus.REJECTED,
+                    List.of(foreignCurrency.get().getMessage()), null, selfTransfer, groupKey);
+        }
 
         // 1. Already in the cash flow. Not an error - "15 rows were already there" is information, and
         //    the id carried is the EXISTING cash change, so the owner can click it and see for

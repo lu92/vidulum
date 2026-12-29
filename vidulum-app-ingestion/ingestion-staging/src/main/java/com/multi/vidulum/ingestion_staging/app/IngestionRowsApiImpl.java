@@ -25,7 +25,7 @@ import java.util.List;
  */
 @Component
 @RequiredArgsConstructor
-public class IngestionRowsApiImpl implements IngestionRowsApi {
+class IngestionRowsApiImpl implements IngestionRowsApi {
 
     private final DomainIngestionRowRepository repository;
 
