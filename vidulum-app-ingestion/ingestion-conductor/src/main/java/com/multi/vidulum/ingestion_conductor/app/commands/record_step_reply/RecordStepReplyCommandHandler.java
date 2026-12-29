@@ -231,7 +231,7 @@ public class RecordStepReplyCommandHandler implements CommandHandler<RecordStepR
      * compiler asking where its numbers go. The ones that produce nothing the session needs to
      * remember say so explicitly rather than falling through a default.
      */
-    private static void absorb(IngestionSessionEntity session, StepOutcome outcome, Instant now) {
+    private void absorb(IngestionSessionEntity session, StepOutcome outcome, Instant now) {
         if (outcome == null) {
             return;
         }
@@ -297,7 +297,7 @@ public class RecordStepReplyCommandHandler implements CommandHandler<RecordStepR
                 session.recordCompensations(session.getCompensations().withImported(
                         imported.pairs().stream().map(ImportedPair::cashChangeId)
                                 .map(com.multi.vidulum.common.CashChangeId::id).toList(),
-                        IngestionSaga.rollbackDeadline(now)), now);
+                        saga.rollbackDeadline(now)), now);
             }
 
             case BalanceConfirmed confirmed -> session.recordBalanceCheck(new BalanceCheck(

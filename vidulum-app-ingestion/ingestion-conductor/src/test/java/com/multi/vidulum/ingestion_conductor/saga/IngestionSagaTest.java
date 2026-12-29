@@ -150,10 +150,10 @@ class IngestionSagaTest {
     @Test
     void shouldSkipClassifyWhenItAlreadyFailed() {
         IngestionSessionEntity session = running(IngestionPhase.CLASSIFIED, IngestionStep.CLASSIFY, 1,
-                IngestionSaga.DEFAULT_MAX_ATTEMPTS);
+                StepFailurePolicy.DEFAULT_MAX_ATTEMPTS);
 
         NextAction action = saga.next(session, failed(session, IngestionStep.CLASSIFY, 1,
-                IngestionSaga.DEFAULT_MAX_ATTEMPTS,
+                StepFailurePolicy.DEFAULT_MAX_ATTEMPTS,
                 Failure.retryable(ErrorCode.INGESTION_STEP_FAILED, "model timed out",
                         IngestionStep.CLASSIFY)), NOW);
 
@@ -356,7 +356,7 @@ class IngestionSagaTest {
         Failure timeout = Failure.retryable(ErrorCode.INGESTION_STEP_FAILED, "timeout",
                 IngestionStep.IMPORT);
 
-        for (int attempt = 1; attempt < IngestionSaga.DEFAULT_MAX_ATTEMPTS; attempt++) {
+        for (int attempt = 1; attempt < StepFailurePolicy.DEFAULT_MAX_ATTEMPTS; attempt++) {
             IngestionSessionEntity session = running(IngestionPhase.IMPORTING, IngestionStep.IMPORT,
                     1, attempt);
 
@@ -376,12 +376,12 @@ class IngestionSagaTest {
         }
 
         IngestionSessionEntity exhausted = running(IngestionPhase.IMPORTING, IngestionStep.IMPORT, 1,
-                IngestionSaga.DEFAULT_MAX_ATTEMPTS);
+                StepFailurePolicy.DEFAULT_MAX_ATTEMPTS);
         exhausted.recordCompensations(Compensations.nothingYet()
                 .withImported(List.of("CC1000000001"), NOW.plus(Duration.ofHours(1))), NOW);
 
         NextAction afterLast = saga.next(exhausted, failed(exhausted, IngestionStep.IMPORT, 1,
-                IngestionSaga.DEFAULT_MAX_ATTEMPTS, timeout), NOW);
+                StepFailurePolicy.DEFAULT_MAX_ATTEMPTS, timeout), NOW);
 
         assertThat(afterLast).isInstanceOfSatisfying(NextAction.Compensate.class, compensate -> {
             assertThat(compensate.chain()).isNotEmpty();
@@ -393,12 +393,12 @@ class IngestionSagaTest {
     @Test
     void shouldNotImportWhenProvisioningFailed() {
         IngestionSessionEntity session = running(IngestionPhase.PROVISIONING_CATEGORIES,
-                IngestionStep.PROVISION_CATEGORIES, 1, IngestionSaga.DEFAULT_MAX_ATTEMPTS);
+                IngestionStep.PROVISION_CATEGORIES, 1, StepFailurePolicy.DEFAULT_MAX_ATTEMPTS);
         session.recordCompensations(Compensations.nothingYet()
                 .withCreatedCategories(List.of("Rozrywka")), NOW);
 
         NextAction action = saga.next(session, failed(session, IngestionStep.PROVISION_CATEGORIES, 1,
-                IngestionSaga.DEFAULT_MAX_ATTEMPTS,
+                StepFailurePolicy.DEFAULT_MAX_ATTEMPTS,
                 Failure.permanent(ErrorCode.INGESTION_STEP_FAILED,
                         "category 'Rozrywka' could not be created",
                         IngestionStep.PROVISION_CATEGORIES)), NOW);

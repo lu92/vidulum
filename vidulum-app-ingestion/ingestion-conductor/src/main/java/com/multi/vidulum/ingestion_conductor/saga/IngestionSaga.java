@@ -128,24 +128,15 @@ import java.util.Optional;
  */
 public final class IngestionSaga {
 
-    /** Until task K13 externalises it. */
-    public static final int DEFAULT_MAX_ATTEMPTS = 3;
-    /** How long a step may go unanswered before the recovery scheduler treats it as lost (W3). */
-    public static final Duration DEFAULT_STEP_TIMEOUT = Duration.ofMinutes(5);
-    /** How long after an import it may still be taken back (W2). */
-    private static final Duration ROLLBACK_WINDOW = Duration.ofHours(1);
-
-    private final int maxAttempts;
-    private final Duration stepTimeout;
+    private final StepFailurePolicy failurePolicy;
     private final MaterialityFilter materialityFilter;
 
     public IngestionSaga() {
-        this(DEFAULT_MAX_ATTEMPTS, DEFAULT_STEP_TIMEOUT, new MaterialityFilter());
+        this(new StepFailurePolicy(), new MaterialityFilter());
     }
 
-    public IngestionSaga(int maxAttempts, Duration stepTimeout, MaterialityFilter materialityFilter) {
-        this.maxAttempts = maxAttempts;
-        this.stepTimeout = stepTimeout;
+    public IngestionSaga(StepFailurePolicy failurePolicy, MaterialityFilter materialityFilter) {
+        this.failurePolicy = failurePolicy;
         this.materialityFilter = materialityFilter;
     }
 
@@ -282,13 +273,15 @@ public final class IngestionSaga {
     private NextAction afterFailure(IngestionSessionEntity session, StepReply reply,
                                     StepRecord running) {
         Failure failure = reply.failure();
-        if (failure.retryable() && running.attempt() < maxAttempts) {
-            return retry(session, running);
+        if (failurePolicy.shouldRetry(failure, running)) {
+            return failurePolicy.retryOf(session, running);
         }
-        if (reply.step() == IngestionStep.CLASSIFY) {
+        if (failurePolicy.isWorkedAround(reply.step())) {
+            // The policy says this step is worked around; WHAT the workaround is stays here, because
+            // it is the order of the process and that is this class's only subject.
             return carryOnWithoutTheModel(session);
         }
-        return compensate(session, failure);
+        return failurePolicy.compensationFor(session, failure);
     }
 
     /**
@@ -303,41 +296,7 @@ public final class IngestionSaga {
         return dispatchResolve(session, 2, List.of());
     }
 
-    /**
-     * The same instruction again, one attempt later.
-     *
-     * <p><b>The same instruction id</b>, which is what lets the worker recognise a repeat - only the
-     * attempt and the step id change. Three steps cannot be rebuilt from the session alone, and
-     * {@link SagaInstructions#rebuildableFromTheSession} says which - VALIDATE carries the rows, LEARN
-     * the owner's answers, and PARSE has no instruction at all.
-     */
-    private NextAction retry(IngestionSessionEntity session, StepRecord running) {
-        if (!SagaInstructions.rebuildableFromTheSession(running.step())) {
-            return new Ignore("retrying " + running.step() + " is the caller's to rebuild");
-        }
-        return new Dispatch(SagaInstructions.forStep(session, running.step(), running.attempt() + 1));
-    }
 
-    /**
-     * Undo what this session created, in order.
-     *
-     * <p>UNIMPORT, then UNLEARN, then DISCARD_ROWS - and only the parts that exist. The chain is
-     * dispatched one at a time by the caller, because forgetting what an import taught before undoing
-     * the import itself would leave a pattern learned from something that no longer exists.
-     */
-    private static NextAction compensate(IngestionSessionEntity session, Failure cause) {
-        List<SagaInstruction> chain = new ArrayList<>();
-        var compensations = session.getCompensations();
-        if (!compensations.importedCashChangeIds().isEmpty()
-                || !compensations.createdCategoryNames().isEmpty()) {
-            chain.add(SagaInstructions.forStep(session, IngestionStep.UNIMPORT, 1));
-        }
-        if (!compensations.learnedPatternIds().isEmpty()) {
-            chain.add(SagaInstructions.forStep(session, IngestionStep.UNLEARN, 1));
-        }
-        chain.add(SagaInstructions.forStep(session, IngestionStep.DISCARD_ROWS, 1));
-        return new Compensate(chain, cause);
-    }
 
     // ——————————————————————————— layer 4: the step succeeded - the order of the process
 
@@ -526,11 +485,11 @@ public final class IngestionSaga {
 
     /** When the recovery scheduler should consider a step lost. */
     public Instant deadlineFor(Instant startedAt) {
-        return startedAt.plus(stepTimeout);
+        return failurePolicy.deadlineFor(startedAt);
     }
 
     /** When an import may no longer be taken back. */
-    public static Instant rollbackDeadline(Instant importedAt) {
-        return importedAt.plus(ROLLBACK_WINDOW);
+    public Instant rollbackDeadline(Instant importedAt) {
+        return failurePolicy.rollbackDeadline(importedAt);
     }
 }

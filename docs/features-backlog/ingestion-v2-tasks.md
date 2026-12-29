@@ -58,8 +58,8 @@ Przeliczane skryptem. Nie edytuj ręcznie.
 
 | | P0 | P1 | P2 | P3 | razem |
 |---|---|---|---|---|---|
-| `finished` | 35 | 2 | 2 | 0 | **39** |
-| `open` | 3 | 40 | 15 | 5 | **63** |
+| `finished` | 37 | 2 | 2 | 0 | **41** |
+| `open` | 1 | 40 | 15 | 5 | **61** |
 | **razem** | 38 | 42 | 17 | 5 | **102** |
 
 ## Gotowe do wzięcia
@@ -68,9 +68,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 
 | # | prio | zadanie | odblokowuje |
 |---|---|---|---|
-| **K13** | P0 | Katalog kluczy konfiguracyjnych z wartościami domyślnymi | — |
 | **S13** | P0 | Tabela przejść sagi jako dokument, nie tylko nazwy testów | — |
-| **T2** | P0 | Reguły architektoniczne rodziny, zero zwolnień | — |
 | **L1** | P1 | Worker klasyfikacji i mapowanie na kontrakt silnika | L2, L3, L4 |
 | **M12** | P1 | Autoryzacja, storno i rozliczenie to jedna płatność | — |
 | **M14** | P1 | Pusty kontrahent: opłata banku nie ma drugiej strony | — |
@@ -113,7 +111,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **K10** | P0 | **finished** | Testy kontraktowe protokołu | K8 | — |
 | **K11** | P0 | **finished** | GroupKey zgodny z ContextMapping silnika | K5, K8 | L3, M4 |
 | **K12** | P0 | **finished** | Fixture kanoniczny dla dwóch banków | K3 | T1 |
-| **K13** | P0 | `open` | Katalog kluczy konfiguracyjnych z wartościami domyślnymi | K7 | — |
+| **K13** | P0 | **finished** | Katalog kluczy konfiguracyjnych z wartościami domyślnymi | K7 | — |
 | **K14** | P0 | **finished** | Dopełnienie pól typów wyników kroków | K7 | — |
 | **K15** | P1 | **finished** | Money.plus i minus nie pilnują waluty | K9 | — |
 
@@ -206,7 +204,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | # | prio | status | zadanie | zależy od | odblokowuje |
 |---|---|---|---|---|---|
 | **T1** | P0 | **finished** | Moduł testów integracyjnych i jego baza | K12, M3, S12, Z2 | T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T12 |
-| **T2** | P0 | `open` | Reguły architektoniczne rodziny, zero zwolnień | T1 | — |
+| **T2** | P0 | **finished** | Reguły architektoniczne rodziny, zero zwolnień | T1 | — |
 | **T3** | P0 | **finished** | Przepływ udany: AUTOPILOT na 402 wierszach | T1, Z4 | X1, X4 |
 | **T4** | P1 | `open` | Przepływ z decyzjami: ≤7 pytań, jedno żądanie | R4, S9, T1 | X4 |
 | **T5** | P1 | **finished** | Walidacja i odmowy na działającym serwerze | M3, T1 | X4, X6 |
@@ -462,19 +460,45 @@ Pliku kanonicznego 17-kolumnowego nie było w repo wcale (ten w zasobach jest SU
 ### K13 · Katalog kluczy konfiguracyjnych z wartościami domyślnymi
 
 **PR:** `docs(ingestion): wszystkie klucze konfiguracyjne rodziny w jednym miejscu`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** K7 · **Odblokowuje:** —
+**Priorytet:** P0 · **Status:** **finished (2026-12-29)** · **Zależy od:** K7 · **Odblokowuje:** —
 
 Na 247 KB projektu nazwany jest jeden klucz: vidulum.ingestion.step.transport. Brakuje nazw i domyślnych dla progów polityki, maxQuestions, TTL decyzji, maxAttempts, backoffu, deadline kroku, progressEvery, rozmiaru chunka, TTL wierszy, retencji sesji, okna rollbacku oraz partycji i retencji topiców.
 
+**ZROBIONE 2026-12-29.** Pełny reaktor: 39 modułów, 2710 testów, 10:53.
+
 **Definicja ukończenia:**
-- tabela klucz → typ → domyślna → kto czyta
-- AutonomyPolicy ma @ConfigurationProperties z tymi samymi nazwami
-- test: domyślne w yml zgadzają się z domyślnymi w kodzie
+- ✅ **tabela klucz → typ → domyślna → kto czyta** — 17 kluczy w specyfikacji 04, w czterech grupach
+  (`step`, `rows`, `session`, `policy`). **Trzy oznaczone wprost jako „bez czytelnika"** zamiast
+  pominięte: retencja topiców (S12 nazwało partycje i repliki, retencję zostawiło), retencja sesji (W6) i
+  rozmiar chunka do czasu M6. **Klucz bez czytelnika jest widoczny; nastawa bez nazwy nie jest**
+- ✅ **`IngestionProperties` jako `@ConfigurationProperties("vidulum.ingestion")`** — rekord z
+  `@DefaultValue` przy każdym polu. Domyślne to **wartości, których kod już używał**, nie nowe opinie:
+  gdzie istniała stała, jej liczba przeniosła się bez zmiany
+- ✅ **test, nie zależność** — `IngestionPropertiesDefaultsTest` (5 przypadków). `AutonomyPolicy` jest w
+  **domenie**, właściwości w **infrastrukturze**, więc polityka nie może ich czytać bez odwrócenia
+  kierunku, na którym ta rodzina stoi. Liczby są zapisane dwa razy celowo, a duplikację unieszkodliwia
+  test — dokładnie jak `TransactionClassificationVocabularyTest` robi to ze słownikiem dzielonym przez
+  granicę tekstową. **Duplikacja przez granicę wymaga testu, nie modułu**
+- ✅ **sabotaż:** podniesienie `step.max-attempts` w katalogu do 5 przy trójce w sadze wywala test. Bez
+  tego ktoś mógłby zmienić jedno i zostawić drugie, a liczba ponowień nie ogłasza się sama w produkcji
+- **`application.yml` celowo pusty dla tej rodziny.** Boot wiąże domyślne z kodu, gdy klucza brak, więc yml
+  pozostaje listą tego, co **ten deployment zmienia**, a nie kopią katalogu. Powód jest w repo zmierzony:
+  property, którego nikt nie ustawiał, z `matchIfMissing = true` na adapterze HTTP, kazało aplikacji
+  tworzyć kategorie przez własne endpointy po pętli zwrotnej — a każdy test to nadpisywał, więc nikt nie
+  zauważył. **Domyślna żyjąca w jednym miejscu nie może się z sobą nie zgadzać**
+- ✅ **jeden przypadek testowy ponad DoD:** AUTOPILOT różni się od `recommended()` **dokładnie jedną
+  liczbą** (`maxQuestions`), co asertuje `usingRecursiveComparison().ignoringFields("level", "maxQuestions")`.
+  To pilnuje, czym jest tryb: nie drugim zestawem progów, lecz tym samym z wyłączonymi pytaniami
 - doszły dwa klucze w S12 (2026-12-20): `vidulum.ingestion.step.partitions` (domyślnie 1) i
   `vidulum.ingestion.step.replicas` (domyślnie 1), czytane przez `IngestionKafkaConfig`. Partycje są
   jedyne, bo klucz `sessionId` jest już na każdym rekordzie — podniesienie liczby nie przestawia
   kolejności w sesji. **Retencji topiców nadal nie ma** i to zostaje tutaj
-- **przy okazji wyjąć `StepFailurePolicy` z sagi** (cięcie C z analizy SOLID, Dziennik 2026-12-20):
+- ✅ **ZROBIONE — `StepFailurePolicy` wyjęte z sagi**, 536 → 510 linii. **Czego NIE przeniosłem:**
+  `carryOnWithoutTheModel` został w sadze. Martwy klasyfikator obchodzi się przez wysłanie RESOLVE
+  przebieg 2, a **który krok jest następny, to kolejność procesu** — jedyny przedmiot tamtej klasy.
+  Polityka odpowiada więc, **czy** krok jest obchodzony (`isWorkedAround`), a saga **czym**. Przeniesienie
+  wysyłki wyglądałoby schludniej i postawiłoby granicę w złym miejscu
+- **oryginalne brzmienie punktu:** przy okazji wyjąć `StepFailurePolicy` z sagi (cięcie C z analizy SOLID, Dziennik 2026-12-20):
   `afterFailure` + `retry` + `compensate` + `carryOnWithoutTheModel`, razem ze stałymi
   `DEFAULT_MAX_ATTEMPTS` i `ROLLBACK_WINDOW`. Tutaj, a nie wcześniej, bo **to zadanie i tak zmienia tym
   nastawom właściciela** — wyjmowanie ich osobno znaczy przenoszenie dwa razy. Granica jest ostra i
@@ -1607,14 +1631,39 @@ Bez src/main, Testcontainers, własny IngestionTestApplication, trzech aktorów 
 ### T2 · Reguły architektoniczne rodziny, zero zwolnień
 
 **PR:** `test(ingestion): IngestionBoundariesArchTest — 13 reguł bez listy wyjątków`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** T1 · **Odblokowuje:** —
+**Priorytet:** P0 · **Status:** **finished (2026-12-29)** · **Zależy od:** T1 · **Odblokowuje:** —
 
 Conductor nie zależy od implementacji workera i nie zna AI, tylko writer pisze do cash flow, tylko staging pisze wiersze, klasyfikacja jest liściem, każdy @KafkaListener implementuje gniazdo, każde polecenie jest rekordem, brak cykli. Moduł jest nowy, więc nie ma długu do zmierzenia.
 
 **Definicja ukończenia:**
-- 13 reguł, zero zwolnień
-- trzy reguły na poziomie wywołań metod, nie pakietów
-- dowód negatywny dla reguły liścia
+- ✅ **pełny reaktor zielony: 39 modułów, 2705 testów, 14:51** — przyrost +11 to dokładnie liczba nowych
+  testów w tym pliku (było 3, jest 14)
+- ✅ **14 testów = 12 reguł + 2 dowody negatywne, zero zwolnień.** Osiem reguł dopisanych 2026-12-29 do
+  pięciu wcześniejszych: conductor nie zależy od implementacji workera · nie zna AI · tylko staging pisze
+  wiersze · klasyfikacja jest liściem · każdy `@KafkaListener` implementuje gniazdo · każde polecenie jest
+  rekordem · brak cykli · plus trzy na poziomie wywołań
+- ✅ **trzy reguły na poziomie wywołań metod — i to nie jest formalność.** **Moduł trzymający referencję
+  do kompozytu `CashFlowModuleApi`** (jak v1) **spełnia każdą regułę typową, wołając przez nią cokolwiek
+  zechce.** Reguła typowa mówi „nie nazywaj kontraktu zapisu"; ta mówi „nie wołaj jego metod, niezależnie
+  od tego, skąd masz referencję". Obie są potrzebne: pierwsza pilnuje grafu zależności, druga zachowania
+- **trzecia z nich napisana przez negację:** conductor nie może wołać **niczego poza `skeletonOf`**,
+  zamiast listy zakazanych metod — żeby metoda dodana jutro była odrzucona **domyślnie**, a nie dozwolona,
+  dopóki ktoś o tym teście nie pomyśli
+- ✅ **dowód negatywny dla reguły liścia** — bo ta reguła przechodzi dziś z niewłaściwego powodu:
+  `ingestion-classification` **nie ma ani jednej klasy**. Obok stoi więc test kierujący ten sam kształt
+  reguły na `ingestion_canonical`, pakiet, od którego zależą wszyscy, i żądający, by **zgłosił
+  naruszenia**. Cisza tam znaczyłaby, że mechanizm jest ślepy i zielona reguła nic nie mówi
+- ✅ **drugi dowód negatywny, nieprzewidziany w zadaniu: reguła cykli.** Przeszłaby identycznie, gdyby
+  wzorzec plastrów nie dopasował niczego. ArchUnit nie ma `notBeFreeOfCycles` do odwrócenia, więc kontrolą
+  jest `notDependOnEachOther` na tym samym wzorcu — te moduły na pewno od siebie zależą, więc brak
+  naruszeń oznaczałby brak plastrów
+- ✅ **sabotaż na regułach, które mogły dopasować nic:** odwrócenie `onlyStagingWritesRows` dało 68
+  naruszeń (nazwy klas się rozwiązują), a odwrócenie `nobodyButTheWriterCallsAWriteOnACashFlow` wykryło
+  **oba** wywołania zapisu u writera (predykat wywołania metody działa)
+- **pułapka narzędziowa warta zapamiętania:** `ArchPredicates.target` **nie istnieje** w ArchUnit 1.3.0 —
+  jest `JavaCall.Predicates.target`. Ten jeden zły import **wyłączył przetwarzanie adnotacji**, więc Lombok
+  przestał generować pola `log` i kompilator pokazał błędy w zupełnie niezwiązanym pliku. Objaw wyglądał
+  na coś innego niż przyczyna
 - reguła gniazd ma od 2026-12-20 precyzyjniejszy haczyk: `SagaInstructionHandler` (marker bez metod)
   zamiast gołego `ModuleEventHandler`, który nosi też gniazda tradingu. `StepReplyHandler` celowo go
   nie ma — reguła musi dopuszczać oba rodzaje gniazd, nie jeden
@@ -3938,7 +3987,7 @@ flowchart LR
     K10["K10 Testy kontraktowe protokołu"]:::done
     K11["K11 GroupKey zgodny z ContextMapping siln…"]:::done
     K12["K12 Fixture kanoniczny dla dwóch banków"]:::done
-    K13["K13 Katalog kluczy konfiguracyjnych z war…"]:::p0
+    K13["K13 Katalog kluczy konfiguracyjnych z war…"]:::done
     K14["K14 Dopełnienie pól typów wyników kroków"]:::done
     K15["K15 Money.plus i minus nie pilnują waluty"]:::done
     L1["L1 Worker klasyfikacji i mapowanie na ko…"]:::p1
@@ -3986,7 +4035,7 @@ flowchart LR
     S19["S19 Osiemnasta kolumna: saldo po operacji"]:::p1
     S20["S20 Pokrycie danych: luki, nachodzenie, z…"]:::p1
     T1["T1 Moduł testów integracyjnych i jego ba…"]:::done
-    T2["T2 Reguły architektoniczne rodziny, zero…"]:::p0
+    T2["T2 Reguły architektoniczne rodziny, zero…"]:::done
     T3["T3 Przepływ udany: AUTOPILOT na 402 wier…"]:::done
     T4["T4 Przepływ z decyzjami: ≤7 pytań, jedno…"]:::p1
     T5["T5 Walidacja i odmowy na działającym ser…"]:::done

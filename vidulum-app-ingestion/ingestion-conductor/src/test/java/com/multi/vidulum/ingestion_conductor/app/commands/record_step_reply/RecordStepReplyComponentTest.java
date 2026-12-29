@@ -35,6 +35,7 @@ import com.multi.vidulum.ingestion_conductor.domain.GroupRecord;
 import com.multi.vidulum.ingestion_conductor.domain.IngestionPhase;
 import com.multi.vidulum.ingestion_conductor.domain.IngestionSessionEntity;
 import com.multi.vidulum.ingestion_conductor.domain.RowCounters;
+import com.multi.vidulum.ingestion_conductor.saga.StepFailurePolicy;
 import com.multi.vidulum.ingestion_conductor.saga.IngestionSaga;
 import com.multi.vidulum.ingestion_conductor.saga.StepDispatcher;
 import com.multi.vidulum.ingestion_conductor.api.saga.SagaInstruction;
@@ -280,14 +281,14 @@ class RecordStepReplyComponentTest {
     @Test
     void shouldRecordTheFailureAndKeepItAfterCompensating() {
         IngestionSessionEntity session = running(IngestionStep.PROVISION_CATEGORIES, 1,
-                IngestionSaga.DEFAULT_MAX_ATTEMPTS);
+                StepFailurePolicy.DEFAULT_MAX_ATTEMPTS);
         session.recordCompensations(Compensations.nothingYet()
                 .withCreatedCategories(List.of("Rozrywka")), NOW);
         Failure cause = Failure.permanent(ErrorCode.INGESTION_STEP_FAILED,
                 "category 'Rozrywka' could not be created", IngestionStep.PROVISION_CATEGORIES);
 
         handler.handle(new RecordStepReplyCommand(StepReply.failed(SESSION,
-                stepId(session, IngestionStep.PROVISION_CATEGORIES, 1, IngestionSaga.DEFAULT_MAX_ATTEMPTS),
+                stepId(session, IngestionStep.PROVISION_CATEGORIES, 1, StepFailurePolicy.DEFAULT_MAX_ATTEMPTS),
                 IngestionStep.PROVISION_CATEGORIES,
                 instructionId(session, IngestionStep.PROVISION_CATEGORIES, 1), cause, NOW)));
 
@@ -323,21 +324,21 @@ class RecordStepReplyComponentTest {
         Failure timeout = Failure.retryable(ErrorCode.INGESTION_STEP_FAILED, "timeout",
                 IngestionStep.IMPORT);
 
-        for (int attempt = 1; attempt < IngestionSaga.DEFAULT_MAX_ATTEMPTS; attempt++) {
+        for (int attempt = 1; attempt < StepFailurePolicy.DEFAULT_MAX_ATTEMPTS; attempt++) {
             handler.handle(new RecordStepReplyCommand(StepReply.failed(SESSION,
                     stepId(session, IngestionStep.IMPORT, 1, attempt), IngestionStep.IMPORT,
                     instructionId(session, IngestionStep.IMPORT, 1), timeout, NOW)));
         }
 
         assertThat(session.getSteps())
-                .hasSize(IngestionSaga.DEFAULT_MAX_ATTEMPTS)
+                .hasSize(StepFailurePolicy.DEFAULT_MAX_ATTEMPTS)
                 .extracting(step -> step.attempt())
                 .containsExactly(1, 2, 3);
         assertThat(session.getSteps()).allSatisfy(step ->
                 assertThat(step.instructionId())
                         .withFailMessage("a retry reuses the instruction id - that is what makes it one")
                         .isEqualTo(instructionId(session, IngestionStep.IMPORT, 1)));
-        assertThat(dispatcher.instructions()).hasSize(IngestionSaga.DEFAULT_MAX_ATTEMPTS - 1);
+        assertThat(dispatcher.instructions()).hasSize(StepFailurePolicy.DEFAULT_MAX_ATTEMPTS - 1);
     }
 
     // ————————————————————————————————————————————————————— asking
