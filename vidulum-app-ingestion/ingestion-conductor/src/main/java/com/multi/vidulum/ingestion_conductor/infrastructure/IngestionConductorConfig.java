@@ -1,7 +1,10 @@
 package com.multi.vidulum.ingestion_conductor.infrastructure;
 
+import com.multi.vidulum.ingestion_conductor.policy.MaterialityFilter;
 import com.multi.vidulum.ingestion_conductor.saga.IngestionSaga;
+import com.multi.vidulum.ingestion_conductor.saga.StepFailurePolicy;
 import com.multi.vidulum.ingestion_intake.CanonicalCsvParser;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -23,6 +26,7 @@ import org.springframework.context.annotation.Configuration;
  * surface. It would have surfaced there instead, one task later.
  */
 @Configuration
+@EnableConfigurationProperties(IngestionProperties.class)
 public class IngestionConductorConfig {
 
     /**
@@ -36,9 +40,21 @@ public class IngestionConductorConfig {
         return new CanonicalCsvParser();
     }
 
-    /** No state and no collaborators worth configuring - one instance is enough. */
+    /**
+     * The saga, with its three numbers taken from configuration rather than from its own constants.
+     *
+     * <p><b>This bean is the whole point of K13 and was missing from the first attempt at it.</b> The
+     * catalogue existed, the defaults were tested against the code, and not one key did anything -
+     * {@code new IngestionSaga()} builds a {@code StepFailurePolicy} from its own defaults, so
+     * {@code vidulum.ingestion.step.max-attempts} was a documented name for a value nothing read. A key
+     * that cannot change behaviour is a comment with a colon in it.
+     */
     @Bean
-    public IngestionSaga ingestionSaga() {
-        return new IngestionSaga();
+    public IngestionSaga ingestionSaga(IngestionProperties properties) {
+        IngestionProperties.Step step = properties.step();
+        return new IngestionSaga(
+                new StepFailurePolicy(step.maxAttempts(), step.timeout(),
+                        properties.session().rollbackWindow()),
+                new MaterialityFilter());
     }
 }

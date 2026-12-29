@@ -18,15 +18,12 @@ import com.multi.vidulum.ingestion_conductor.domain.StepRecord;
 import com.multi.vidulum.ingestion_conductor.policy.MaterialityFilter;
 import com.multi.vidulum.ingestion_conductor.policy.OpenGroupRecords;
 import com.multi.vidulum.ingestion_conductor.saga.NextAction.Ask;
-import com.multi.vidulum.ingestion_conductor.saga.NextAction.Compensate;
 import com.multi.vidulum.ingestion_conductor.saga.NextAction.Dispatch;
 import com.multi.vidulum.ingestion_conductor.saga.NextAction.Fail;
 import com.multi.vidulum.ingestion_conductor.saga.NextAction.Finish;
 import com.multi.vidulum.ingestion_conductor.saga.NextAction.Ignore;
 
-import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -55,6 +52,12 @@ import java.util.Optional;
  *   <dd><b>Which open groups are worth a question.</b> The saga decides only <i>that</i> the owner is
  *       asked; the filter decides how many and about what, and {@code OpenGroupRecords} decides what
  *       the filter is shown.</dd>
+ *
+ *   <dt>{@link StepFailurePolicy}</dt>
+ *   <dd><b>What happens when a step fails</b>, and the three numbers that decide it - attempts, the
+ *       step deadline, the rollback window. The saga asks it three questions (retry? worked around?
+ *       what does undoing look like?) and keeps only the answer to "worked around <i>with what</i>",
+ *       because that answer is the order of the process and the order is this class's one subject.</dd>
  *
  *   <dt>{@link IngestionSessionEntity}</dt>
  *   <dd><b>What the session holds.</b> Questions about its own lists - {@code settledGroups()},
@@ -99,15 +102,22 @@ import java.util.Optional;
  * <pre>
  * layer 1  does this reply concern the running step at all?   reasonToIgnore(...)
  * layer 2  how did the step end?                              switch on StepStatus
- * layer 3  it failed: retry, work around, or undo            afterFailure(...)
+ * layer 3  it failed: ask the policy, then act              afterFailure(...)
  * layer 4  it succeeded: which step comes next                afterSuccess(...)
  * </pre>
  *
  * <p>Layers 3 and 4 are two sections rather than one because they are two decisions with nothing in
- * common: the failure path reads {@code maxAttempts} and knows nothing about the order of the
- * process, and the success path <b>is</b> the order of the process and never looks at an attempt
- * number. {@link #next} already separates them - {@code FAILED} and {@code SUCCEEDED} go to different
- * methods - so one heading over both contradicted the entry point.
+ * common: the failure path turns on an attempt count and knows nothing about the order of the process,
+ * and the success path <b>is</b> the order of the process and never looks at an attempt number.
+ * {@link #next} already separates them - {@code FAILED} and {@code SUCCEEDED} go to different methods -
+ * so one heading over both contradicted the entry point.
+ *
+ * <p><b>That seam is now a class boundary, and the measurement is why.</b> Layer 3 asks
+ * {@link StepFailurePolicy}; the attempt count, the deadline and the rollback window live there, and
+ * this class no longer holds a number at all. Only one piece of layer 3 stayed: a dead classifier is
+ * worked around by dispatching RESOLVE a second time, and <i>which step comes next</i> is the one thing
+ * the policy must not know. So the policy answers whether a step is worked around and the saga answers
+ * with what - moving the dispatch too would have looked tidier and put the boundary in the wrong place.
  *
  * <h2>Where the ids come from, and why it matters</h2>
  *
@@ -413,9 +423,10 @@ public final class IngestionSaga {
     /**
      * The next step's first attempt.
      *
-     * <p>The one place a forward step is dispatched, so the attempt number cannot drift apart between
-     * here and {@link #retry}. What the instruction <i>contains</i> is {@link SagaInstructions}'
-     * business - this file only decides that the step happens.
+     * <p>The one place a <b>forward</b> step is dispatched, so the attempt number cannot drift apart
+     * between here and the retry - which is now {@link StepFailurePolicy#retryOf}, on the other side of
+     * the failure seam. What the instruction <i>contains</i> is {@link SagaInstructions}' business; this
+     * file only decides that the step happens.
      */
     private static NextAction dispatchNext(IngestionSessionEntity session, IngestionStep step) {
         return new Dispatch(SagaInstructions.forStep(session, step, 1));

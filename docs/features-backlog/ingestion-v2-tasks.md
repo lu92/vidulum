@@ -464,7 +464,17 @@ Pliku kanonicznego 17-kolumnowego nie było w repo wcale (ten w zasobach jest SU
 
 Na 247 KB projektu nazwany jest jeden klucz: vidulum.ingestion.step.transport. Brakuje nazw i domyślnych dla progów polityki, maxQuestions, TTL decyzji, maxAttempts, backoffu, deadline kroku, progressEvery, rozmiaru chunka, TTL wierszy, retencji sesji, okna rollbacku oraz partycji i retencji topiców.
 
-**ZROBIONE 2026-12-29.** Pełny reaktor: 39 modułów, 2710 testów, 10:53.
+**ODHACZONE PRZEDWCZEŚNIE 2026-12-29, status cofnięty tego samego dnia.** Wszystkie cztery punkty DoD
+były formalnie spełnione — tabela, klasa właściwości, test, ekstrakcja — a mimo to **cel zadania nie**:
+`IngestionProperties` **nie był czytany przez nic w produkcji i nie był nawet beanem** (brak
+`@EnableConfigurationProperties` i `@ConfigurationPropertiesScan`), a `StepFailurePolicy` powstawał jako
+`new StepFailurePolicy()`, czyli zawsze z domyślnymi. Wpisanie `vidulum.ingestion.step.max-attempts: 9`
+do yml nie zmieniłoby niczego.
+
+**To jest ten sam wzorzec, który ta tablica katalogowała przez cały tydzień — blokada napisana, klucza
+nikt nie przekręca — tym razem popełniony przeze mnie.** Kolumna „kto czyta" wymieniała klasy czytające
+**stałe**, nie klucze. Reguła stąd: **punkt DoD „tabela klucz → kto czyta" jest spełniony dopiero wtedy,
+gdy ta kolumna jest prawdziwa** — a nie gdy wymienia klasę, która czytałaby, gdyby ktoś ją podłączył.
 
 **Definicja ukończenia:**
 - ✅ **tabela klucz → typ → domyślna → kto czyta** — 17 kluczy w specyfikacji 04, w czterech grupach
@@ -486,6 +496,58 @@ Na 247 KB projektu nazwany jest jeden klucz: vidulum.ingestion.step.transport. B
   property, którego nikt nie ustawiał, z `matchIfMissing = true` na adapterze HTTP, kazało aplikacji
   tworzyć kategorie przez własne endpointy po pętli zwrotnej — a każdy test to nadpisywał, więc nikt nie
   zauważył. **Domyślna żyjąca w jednym miejscu nie może się z sobą nie zgadzać**
+- ✅ **ZROBIONE: katalog jest czytany.** `@EnableConfigurationProperties(IngestionProperties.class)` plus
+  bean sagi biorący właściwości — siedem z dwunastu kluczy zmienia dziś zachowanie. `ConfiguredSagaTest`
+  dowodzi tego **przez kontekst**, bo wiązanie w izolacji tego nie dowodzi: sabotaż (powrót beana do
+  `new IngestionSaga()`) wywala 3 z 4 jego przypadków, a `IngestionPropertiesDefaultsTest` przechodzi
+  wtedy dalej
+- ✅ **tabela mówi prawdę:** ✅ przy siedmiu podłączonych, ⛔ przy pięciu, każdy z powodem i zadaniem, które
+  go ruszy (M6, W6, S8). **Punkt „tabela klucz → kto czyta" jest spełniony dopiero wtedy, gdy ta kolumna
+  jest prawdziwa**
+- ✅ **SZÓSTY PUNKT, dopisany 2026-12-29 po przeglądzie: cztery klucze mają domyślną w DWÓCH miejscach.**
+  `StepTransportConfig`, `IngestionKafkaConfig` i `ValidateRowsService` czytają swoje klucze przez
+  `@Value` **z własnym domyślnym w nawiasie** — `${vidulum.ingestion.step.transport:in-process}`,
+  `:1`, `:1`, `:PT24H` — a katalog deklaruje swoje przez `@DefaultValue`. Jeśli się rozjadą, **katalog
+  zacznie kłamać**, a `IngestionPropertiesDefaultsTest` tego nie wykryje, bo porównuje katalog ze
+  **stałymi w kodzie**, nie z literałami w adnotacjach. To ten sam kształt, który K13 miało usunąć:
+  jedna nastawa, dwa zapisy, nic ich nie wiąże
+- ✅ **rozwiązane testem, nie przeniesieniem** — bo `ValidateRowsService` żyje w `ingestion-staging`, które
+  katalogu **nie widzi** (zależy tylko od kontraktu conductora) i tak ma być. Nazwa property jest
+  kontraktem tekstowym; test czyta adnotacje `@Value` przez refleksję i porównuje ich domyślne z
+  katalogiem. Stoi w `vidulum-ingestion-tests`, bo tylko ten moduł widzi całą rodzinę — ta sama
+  przesłanka, co przy regułach ArchUnit. Łapie **dwa kształty**, bo rodzina używa dwóch: `@Value` na polu
+  oraz stałą SpEL `SagaInstructionHandler.ACTIVE_ON_KAFKA` — czytanie samych adnotacji przegapiłoby tę
+  drugą, a to **ona** niesie domyślną transportu, czyli klucza, za którego złą wartość repo już raz
+  zapłaciło pętlą zwrotną po HTTP
+- ✅ **asercja na LICZBĘ znalezisk, nie na niepustość.** Zacząłem od `isNotEmpty()`, ale to przechodzi tak
+  samo, gdy skan przestanie cokolwiek znajdować — a wtedy brak znalezisk czyta się jak „rodzina przestała
+  pisać domyślne w kodzie". Żąda teraz dokładnie czterech, wymienionych z nazwy
+- ✅ **klucze wypisane w `application.yml`, wbrew temu, co najpierw argumentowałem.** Twierdziłem, że yml ma
+  trzymać tylko to, co deployment **zmienia**, i podparłem to lekcją o `matchIfMissing` — a ta lekcja
+  dotyczyła czego innego: brakującego property z groźną domyślną, nie tego, **gdzie** domyślne mają być
+  widoczne. Repo mówi odwrotnie w liniach tuż nad tym blokiem: `valuation.currency: USD` ma komentarz
+  „stated here rather than defaulted deep in a client". **Nastawa, której operator nie widzi, to nastawa,
+  której nikt nie stroi**, a rekord w jarze nie jest miejscem, gdzie ktokolwiek zagląda
+- ✅ **pięć niepodłączonych kluczy jest w ymlu listą ZAKOMENTOWANĄ**, nie aktywnymi wpisami — martwy klucz
+  jako aktywny byłby gorszy od pominiętego: ktoś go ustawi i będzie wypatrywał efektu
+- ✅ **trzecie miejsce wymagało trzeciego testu.** Te liczby żyją w `@DefaultValue`, inline w `@Value` i w
+  ymlu. `IngestionYamlMatchesTheCatalogueTest` pilnuje trzeciej pary **porównaniem całych obiektów**, żeby
+  klucz dodany do ymla i pominięty w asercji nie przeszedł. Sabotaż (`max-attempts: 7`) daje komunikat
+  „one of the two is what the application does and the other is what every test asserts"
+- ✅ **rekord ścięty z 17 pól do 7, bo dziesięć nic nie robiło.** Zmierzone po referencji do rekordu, nie
+  po nazwie metody (pierwszy grep dał fałszywe trafienia na `AutonomyPolicy.maxQuestions()` i
+  `ImportRows.progressEvery()`): **trzy** pola czyta `IngestionConductorConfig`, **cztery** deklarują
+  domyślną porównywaną z inline `@Value`, a **dziesięć** — w tym cała grupa `policy` — nie miało
+  czytelnika. Najgorszy przypadek: `@DefaultValue("50") int progressEvery` **wyglądał** jak konfiguracja,
+  podczas gdy decydowała `SagaInstructions.DEFAULT_PROGRESS_EVERY = 50` tuż obok. Dwie liczby, jedna
+  bezwładna
+- **reguła zapisana w javadocu rekordu:** *zadeklarowane property, którego nikt nie czyta, nie jest
+  dokumentacją — jest pokrętłem, które nic nie kręci.* Klucze, w które ta rodzina wrośnie, są nazwane w
+  tabeli specyfikacji 04 wraz z zadaniem, które je urealni; nazwanie ich też w Javie byłoby obietnicą
+  złożoną dwa razy i spełnioną raz
+- ✅ **pełny reaktor zielony po obcięciu: 39 modułów, 2715 testów, 10:45.** Liczba ta sama co przed —
+  zniknął jeden przypadek (porównanie progów `AutonomyPolicy` z katalogiem, razem z grupą `policy`) i
+  doszedł jeden (`IngestionYamlMatchesTheCatalogueTest`)
 - ✅ **jeden przypadek testowy ponad DoD:** AUTOPILOT różni się od `recommended()` **dokładnie jedną
   liczbą** (`maxQuestions`), co asertuje `usingRecursiveComparison().ignoringFields("level", "maxQuestions")`.
   To pilnuje, czym jest tryb: nie drugim zestawem progów, lecz tym samym z wyłączonymi pytaniami

@@ -137,24 +137,45 @@ nie zgadzać.
 | `vidulum.ingestion.step.partitions` | `int` | `1` | `IngestionKafkaConfig` |
 | `vidulum.ingestion.step.replicas` | `short` | `1` | `IngestionKafkaConfig` |
 | `vidulum.ingestion.step.retention` | `Duration` | `PT168H` | — *(do podłączenia, S12 zostawiło to otwarte)* |
-| `vidulum.ingestion.step.max-attempts` | `int` | `3` | `StepFailurePolicy` |
-| `vidulum.ingestion.step.timeout` | `Duration` | `PT5M` | `StepFailurePolicy` (deadline kroku, W3) |
-| `vidulum.ingestion.step.progress-every` | `int` | `50` | `SagaInstructions`, `ImportRowsService` |
-| `vidulum.ingestion.step.chunk-size` | `int` | `100` | `SagaInstructions` (M6) |
-| `vidulum.ingestion.rows.ttl` | `Duration` | `PT24H` | `ValidateRowsService` |
-| `vidulum.ingestion.rows.page-size` | `int` | `100` | `ImportRowsService` |
-| `vidulum.ingestion.session.retention` | `Duration` | `PT2160H` | — *(W6)* |
-| `vidulum.ingestion.session.rollback-window` | `Duration` | `PT1H` | `StepFailurePolicy` |
-| `vidulum.ingestion.policy.auto-accept-confidence` | `int` | `90` | `AutonomyPolicy`, `MaterialityFilter` |
-| `vidulum.ingestion.policy.ask-confidence-floor` | `int` | `50` | `AutonomyPolicy`, `MaterialityFilter` |
-| `vidulum.ingestion.policy.ask-only-top-share-of-value` | `double` | `0.90` | `MaterialityFilter` |
-| `vidulum.ingestion.policy.max-questions` | `int` | `7` | `MaterialityFilter` |
-| `vidulum.ingestion.policy.decision-ttl` | `Duration` | `PT24H` | `MaterialityFilter` |
+| `vidulum.ingestion.step.max-attempts` | `int` | `3` | ✅ `StepFailurePolicy` przez `IngestionConductorConfig` |
+| `vidulum.ingestion.step.timeout` | `Duration` | `PT5M` | ✅ `StepFailurePolicy` (deadline kroku, W3) |
+| `vidulum.ingestion.step.progress-every` | `int` | `50` | ⛔ stała w `SagaInstructions` |
+| `vidulum.ingestion.step.chunk-size` | `int` | `100` | ⛔ stała w `SagaInstructions` (M6) |
+| `vidulum.ingestion.rows.ttl` | `Duration` | `PT24H` | ✅ `ValidateRowsService` przez `@Value` |
+| `vidulum.ingestion.rows.page-size` | `int` | `100` | ⛔ stała w `ImportRowsService` |
+| `vidulum.ingestion.session.retention` | `Duration` | `PT2160H` | ⛔ brak czytelnika (W6) |
+| `vidulum.ingestion.session.rollback-window` | `Duration` | `PT1H` | ✅ `StepFailurePolicy` |
+| `vidulum.ingestion.policy.auto-accept-confidence` | `int` | `90` | ⛔ literał w `AutonomyPolicy.recommended()` |
+| `vidulum.ingestion.policy.ask-confidence-floor` | `int` | `50` | ⛔ literał w `AutonomyPolicy.recommended()` |
+| `vidulum.ingestion.policy.ask-only-top-share-of-value` | `double` | `0.90` | ⛔ literał w `AutonomyPolicy.recommended()` |
+| `vidulum.ingestion.policy.max-questions` | `int` | `7` | ⛔ literał w `AutonomyPolicy.recommended()` |
+| `vidulum.ingestion.policy.decision-ttl` | `Duration` | `PT24H` | ⛔ literał w `AutonomyPolicy.recommended()` |
 
-**Trzy klucze nie mają jeszcze czytelnika** i są tu oznaczone wprost, zamiast być pominięte: retencja
-topiców (S12 nazwało partycje i repliki, retencję zostawiło), retencja sesji (W6) i — do czasu M6 —
-rozmiar chunka poza wartością domyślną w `SagaInstructions`. Klucz bez czytelnika jest widoczny; nastawa
-bez nazwy nie jest.
+### ✅ znaczy „ustawienie tego klucza zmienia zachowanie", ⛔ znaczy „jeszcze nie"
+
+**Ta kolumna była raz nieprawdziwa i to jest powód, dla którego ma teraz znaczniki.** Pierwsze podejście do
+K13 wymieniało tu klasy, które czytają **stałe**, nie klucze — a `IngestionProperties` nie był nawet beanem.
+Katalog opisywał nazwy, których nic nie używało, i zadanie zostało odhaczone. **Punkt „tabela klucz → kto
+czyta" jest spełniony dopiero wtedy, gdy ta kolumna jest prawdziwa.**
+
+Siedem kluczy jest podłączonych; `ConfiguredSagaTest` dowodzi tego przez kontekst, nie przez wiązanie w
+izolacji — sabotaż (powrót beana do `new IngestionSaga()`) wywala 3 z 4 jego przypadków.
+
+**Pięć czeka, każdy z własnego powodu, i żaden nie jest przeoczeniem:**
+
+- `step.progress-every`, `step.chunk-size`, `rows.page-size` — stałe w **statycznych** metodach
+  (`SagaInstructions.forStep`, `ImportRowsService`). Podłączenie wymaga, by przestały być statyczne, co
+  jest zmianą kształtu tych klas, nie konfiguracji. **M6** i tak je rusza
+- `session.retention` — nie ma czytelnika, bo nie ma jeszcze kasowania sesji (**W6**)
+- `policy.*` — pięć literałów w `AutonomyPolicy.recommended()`. Polityka jest w **domenie**, właściwości w
+  **infrastrukturze**, więc podłączenie znaczy: kontroler i handler podają skonfigurowane progi przy
+  budowaniu polityki. Robota na pół godziny, ale dotyka ścieżki, którą **S8** przepisuje
+
+**Dlaczego katalog jest w conductorze, choć nazywa klucze staging i writera.** `ingestion-staging` nie
+zależy od `ingestion-conductor`, tylko od jego kontraktu — i tak ma być. Nazwa property jest więc
+**kontraktem tekstowym**, nie wspólną klasą: staging czyta `vidulum.ingestion.rows.ttl` przez `@Value`, po
+nazwie. To ten sam wzorzec, którym repo dzieli słownik klasyfikacji między adapter i ingestion — wspólny typ
+Javy byłby wygodą udającą zależność.
 
 **Dlaczego progi polityki stoją w dwóch miejscach.** `AutonomyPolicy` jest w domenie, `IngestionProperties`
 w infrastrukturze — polityka nie może czytać właściwości bez odwrócenia kierunku, na którym ta rodzina

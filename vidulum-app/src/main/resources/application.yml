@@ -84,3 +84,48 @@ vidulum:
     cron: "0 5 * * * *"
     nbp:
       base-url: https://api.nbp.pl
+  # Bank statement ingestion (the conductor family). Written out rather than left to the defaults in
+  # IngestionProperties, for the same reason valuation.currency is above: a setting an operator cannot
+  # see is a setting nobody tunes. The record still declares every default, so a deployment that deletes
+  # this block keeps working - but this is where somebody looks first.
+  #
+  # The catalogue, with who reads what: docs/features-backlog/ingestion-conductor-design/04-...md
+  ingestion:
+    step:
+      # in-process or kafka. in-process by default on purpose: a monolith must not reach itself over a
+      # broker to make a method call - an HTTP adapter defaulting the other way once had this
+      # application creating categories through its own REST endpoints, once per category.
+      transport: in-process
+      # One partition is enough and is not a placeholder: every record carries sessionId as its key, so
+      # raising this does not reorder a session's own steps. One replica, because a development broker
+      # has one node.
+      partitions: 1
+      replicas: 1
+      # Retries of a retryable failure before the saga compensates, and when a step with no reply stops
+      # being slow and starts being hung (W3 acts on the second).
+      max-attempts: 3
+      timeout: PT5M
+    rows:
+      # Staged rows expire; the session's record of them does not. That distinction is the point - the
+      # rows are how the work was done, the session is what happened.
+      ttl: PT24H
+    session:
+      # After this, compensation is refused even in SETUP: by then the owner has treated the import as
+      # theirs, and undoing it silently would take data they have started to rely on.
+      rollback-window: PT1H
+  # Named in the catalogue and NOT listed above, because nothing reads them yet - setting one here would
+  # look like a knob and be a comment. Each becomes real with the task named next to it:
+  #   step.retention     PT168H  topic retention        (S12 left it; no reader)
+  #   step.progress-every    50  rows between PARTIALs  (constant in SagaInstructions, M6)
+  #   step.chunk-size       100  rows per instruction   (constant in SagaInstructions, M6)
+  #   rows.page-size        100  rows read at a time    (constant in ImportRowsService, M6)
+  #   session.retention  PT2160H how long a session is kept (W6)
+  # The five autonomy thresholds, named one by one because they are five decisions and not one: they are
+  # literals in AutonomyPolicy.recommended(), which is in the domain and cannot read a property without
+  # inverting the direction this family is built on. S8 rewrites the path that builds the policy, which is
+  # where they become settable.
+  #   policy.auto-accept-confidence        90  take a suggestion without asking at or above this
+  #   policy.ask-confidence-floor          50  below this a group is not worth asking about
+  #   policy.ask-only-top-share-of-value 0.90  questions cover this share of the open money, no more
+  #   policy.max-questions                  7  the ceiling the whole design is measured against
+  #   policy.decision-ttl              PT24H  after which an unanswered question expires
