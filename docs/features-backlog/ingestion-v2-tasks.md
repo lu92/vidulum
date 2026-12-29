@@ -58,8 +58,8 @@ Przeliczane skryptem. Nie edytuj ręcznie.
 
 | | P0 | P1 | P2 | P3 | razem |
 |---|---|---|---|---|---|
-| `finished` | 37 | 2 | 2 | 0 | **41** |
-| `open` | 1 | 40 | 15 | 5 | **61** |
+| `finished` | 37 | 3 | 2 | 0 | **42** |
+| `open` | 1 | 39 | 15 | 5 | **60** |
 | **razem** | 38 | 42 | 17 | 5 | **102** |
 
 ## Gotowe do wzięcia
@@ -73,7 +73,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **M12** | P1 | Autoryzacja, storno i rozliczenie to jedna płatność | — |
 | **M14** | P1 | Pusty kontrahent: opłata banku nie ma drugiej strony | — |
 | **M6** | P1 | Chunkowanie polecenia walidacji | T9 |
-| **R1** | P1 | Moduł rozstrzygania i trwałe mapowania | R2, R6, R7, T8 |
+| **R2** | P1 | CategoryLadder: sześć priorytetów w jednej kopii | R3, R5, R9 |
 | **S11** | P1 | Podgląd wierszy sesji przez staging-api | — |
 | **S15** | P1 | Endpoint przerwania sesji | U7 |
 | **S17** | P1 | Tryb sesji: backfill czy dowgranie | S18, S20, U8, X8 |
@@ -87,6 +87,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **X9** | P1 | confirmBalance w cashflow-api | S18 |
 | **Z3** | P1 | Wycofanie importu z prawdziwymi liczbami | W2 |
 | **M9** | P2 | Która data rządzi miesiącem transakcji | — |
+| **R7** | P2 | Zapominanie: pierwszy konsument forget | W2 |
 | **W1** | P2 | Ponowienia, backoff i rozróżnienie FAILED/REJECTED | W3 |
 | **W4** | P2 | DLQ dla poleceń i odpowiedzi | X3 |
 | **W5** | P2 | Częściowy import i raport odrzutów | U6 |
@@ -177,7 +178,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 
 | # | prio | status | zadanie | zależy od | odblokowuje |
 |---|---|---|---|---|---|
-| **R1** | P1 | `open` | Moduł rozstrzygania i trwałe mapowania | K7 | R2, R6, R7, T8 |
+| **R1** | P1 | **finished** | Moduł rozstrzygania i trwałe mapowania | K7 | R2, R6, R7, T8 |
 | **R2** | P1 | `open` | CategoryLadder: sześć priorytetów w jednej kopii | K8, R1 | R3, R5, R9 |
 | **R3** | P1 | `open` | Przebieg pierwszy: darmowa drabina bez modelu | R2 | R4 |
 | **R4** | P1 | `open` | Przebieg drugi z sugestiami i progami | L3, R3 | R8, T4 |
@@ -1435,13 +1436,44 @@ Timeout i 429 to FAILED retryable z backoffem; limit kosztu to REJECTED bez pona
 ### R1 · Moduł rozstrzygania i trwałe mapowania
 
 **PR:** `feat(ingestion): mapowania kategorii jako własność jednego modułu`  
-**Priorytet:** P1 · **Status:** `open` · **Zależy od:** K7 · **Odblokowuje:** R2, R6, R7, T8
+**Priorytet:** P1 · **Status:** **finished (2026-12-29)** · **Zależy od:** K7 · **Odblokowuje:** R2, R6, R7, T8
 
 CategoryMapping z @Version, repozytorium, cleaner. Pom ma cashflow-api wyłącznie dla typów Type i CategoryName — ani jednego wywołania metody, bo drzewo kategorii przychodzi w poleceniu jako CategorySnapshot.
 
+**ZROBIONE 2026-12-29.** Pełny reaktor: 39 modułów, 2726 testów. Moduł urósł z 9 do 20 testów.
+
 **Definicja ukończenia:**
-- cleaner dopisany, remove() nie dropCollection
-- reguła: zero wywołań CashFlowModuleApi z tego modułu
+- ✅ `MappingId` (nośnik, bez walidacji wzorca — id mapowania nie ma znaczenia biznesowego ani formatu,
+  od którego ktokolwiek zależy), `CategoryMapping`, kontrakt repozytorium, encja, adapter, cleaner
+- ✅ **cleaner dopisany, `remove()` nie `dropCollection`** — i to nie jest przepisanie reguły: ta kolekcja
+  ma **unikalny indeks złożony**, od którego zależy tożsamość mapowania, więc dropnięcie nie byłoby powolnym
+  wyciekiem, tylko po cichu zduplikowanym mapowaniem
+- ✅ **reguła „zero wywołań `CashFlowModuleApi`" BYŁA JUŻ ZROBIONA** — pokryły ją trzy reguły z **T2**.
+  Punkt odhaczony bez pisania czegokolwiek
+
+**Kolekcja `ingestion_category_mappings`, nie `category_mappings` — sprawdzone PRZED napisaniem encji.**
+v1 ma klasę o tej samej prostej nazwie na tej drugiej kolekcji, z innym kształtem dokumentu. Współdzielenie
+nazwy dałoby dwie generacje czytające swoje dokumenty nawzajem — defekt ujawniający się dopiero, gdy są dane.
+
+**DWIE KOLIZJE NAZW BEANÓW Z v1, obie przewidziane przy T11 i obie realne dopiero teraz.** Przy T11
+zapisałem, że spodziewam się takich kolizji i że **nie wystąpiły** — wystąpiły, gdy doszła nowa klasa:
+- `CategoryMappingDataCleaner` → `ConflictingBeanDefinitionException`, kontekst nie wstaje. **Objaw głośny**
+- `CategoryMappingMongoRepository` → **żadnego konfliktu**: Spring Data też wyprowadza nazwę beana z prostej
+  nazwy interfejsu, więc moje po prostu **wyparło v1-owe**, a kontekst padł trzy klasy dalej, na
+  `FinalizeImportJobCommandHandler` chcącym beana, który przestał istnieć. **Ta sama pomyłka z cichszym
+  objawem** — gdybym naprawił tylko pierwszą, druga wyglądałaby na niezwiązaną regresję
+
+Obie naprawione prefiksem `Ingestion`, który rodzina i tak stosuje (`IngestionSessionDataCleaner`,
+`IngestionRowDataCleaner`); moje klasy złamały ten wzorzec i dlatego trafiły na v1. **Reguła: dopóki v1 żyje,
+nowa klasa w rodzinie v2 nosi prefiks — prosta nazwa klasy jest przestrzenią nazw Springa, nie tylko Javy.**
+
+**To jest repozytorium bez wołającego**, czyli formalnie ten sam kształt, który ta tablica każe usuwać.
+Różnica: DoD R1 obejmuje wyłącznie persystencję, a konsumenci są wymienieni z numerami — **R2**
+(`CategoryLadder`, pierwszy czytelnik), **R7** (`forget`, stąd pole `learnedFrom`), **T8** (przeżycie
+restartu). Gdyby R2 nie istniało w planie, to by nie powstało.
+
+**Trzeci cleaner rodziny**, dokładnie tam, gdzie T11 przewidział: *„liczba rośnie razem z L2 i R1, nie
+tutaj"*. `BootstrapWiresEveryModuleTest` asertuje teraz trzy.
 
 **Pliki:** `vidulum-app-ingestion/ingestion-category-resolution/`
 **Specyfikacja:** [07](ingestion-conductor-design/07-ingestion-category-resolution.md)
@@ -4067,7 +4099,7 @@ flowchart LR
     M9["M9 Która data rządzi miesiącem transakcji"]:::p2
     M12["M12 Autoryzacja, storno i rozliczenie to…"]:::p1
     M14["M14 Pusty kontrahent: opłata banku nie ma…"]:::p1
-    R1["R1 Moduł rozstrzygania i trwałe mapowania"]:::p1
+    R1["R1 Moduł rozstrzygania i trwałe mapowania"]:::done
     R2["R2 CategoryLadder: sześć priorytetów w j…"]:::p1
     R3["R3 Przebieg pierwszy: darmowa drabina be…"]:::p1
     R4["R4 Przebieg drugi z sugestiami i progami"]:::p1

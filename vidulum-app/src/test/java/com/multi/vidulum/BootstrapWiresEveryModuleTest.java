@@ -87,13 +87,14 @@ class BootstrapWiresEveryModuleTest extends AppIntegrationTest {
                 .as("the saga is a bean, not something each test builds for itself")
                 .isNotNull();
 
-        // Two cleaners, which is the measured number rather than a lowered bar: the other two would
-        // belong to ingestion-classification and ingestion-category-resolution, and the first of those
-        // has no class yet. The count grows with L2, not here.
+        // Three cleaners now: R1 added the mappings one, exactly where T11 said the count would grow -
+        // "with L2 and R1, not here". The fourth belongs to ingestion-classification, which still has no
+        // class at all.
         assertThat(context.getBeansOfType(DataCleaner.class).values())
                 .as("a new @Document entity must reach a cleaner, or the next test run inherits its rows")
                 .extracting(cleaner -> cleaner.getClass().getSimpleName())
-                .contains("IngestionSessionDataCleaner", "IngestionRowDataCleaner");
+                .contains("IngestionSessionDataCleaner", "IngestionRowDataCleaner",
+                        "IngestionCategoryMappingDataCleaner");
 
         assertThat(context.getBeansOfType(CashFlowForecastApi.class))
                 .as("the forecast answers for itself. Its one consumer used to ask for month "
