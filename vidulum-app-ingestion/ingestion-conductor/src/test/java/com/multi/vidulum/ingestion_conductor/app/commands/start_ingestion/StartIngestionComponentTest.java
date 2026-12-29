@@ -18,6 +18,7 @@ import com.multi.vidulum.ingestion_conductor.domain.AutonomyPolicy;
 import com.multi.vidulum.ingestion_conductor.domain.Fingerprint;
 import com.multi.vidulum.ingestion_conductor.domain.IngestionPhase;
 import com.multi.vidulum.ingestion_conductor.domain.IngestionSessionEntity;
+import com.multi.vidulum.ingestion_conductor.saga.StepFailurePolicy;
 import com.multi.vidulum.ingestion_conductor.saga.IngestionSaga;
 import com.multi.vidulum.ingestion_intake.CanonicalCsvParser;
 import com.multi.vidulum.ingestion_intake.InvalidCanonicalCsvException;
@@ -97,7 +98,7 @@ class StartIngestionComponentTest {
         assertThat(session.getSteps()).singleElement().satisfies(step -> {
             assertThat(step.step()).isEqualTo(IngestionStep.VALIDATE);
             assertThat(step.finishedAt()).isNull();
-            assertThat(step.deadline()).isEqualTo(NOW.plus(IngestionSaga.DEFAULT_STEP_TIMEOUT));
+            assertThat(step.deadline()).isEqualTo(NOW.plus(StepFailurePolicy.DEFAULT_STEP_TIMEOUT));
         });
         assertThat(session.isCurrentInstruction(dispatcher.dispatched().getFirst().instructionId())).isTrue();
     }

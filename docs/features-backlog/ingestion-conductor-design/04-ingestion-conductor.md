@@ -117,6 +117,51 @@ record Fail(Failure failure) implements NextAction {}
 record Ignore(String reason) implements NextAction {}                 // duplikat, spóźniona odpowiedź
 ```
 
+## Katalog kluczy konfiguracyjnych (K13)
+
+Wszystkie nastawy rodziny w jednym miejscu, z domyślną obok. Źródłem prawdy jest
+`IngestionProperties` (`@ConfigurationProperties("vidulum.ingestion")`); ta tabela ma się z nim
+zgadzać, a `IngestionPropertiesDefaultsTest` pilnuje, że domyślne w katalogu są tymi, których kod
+naprawdę używa.
+
+**Czego tu nie ma i dlaczego: `application.yml`.** Boot wiąże domyślne zadeklarowane w kodzie, gdy
+klucza brakuje, więc yml pozostaje listą tego, co **ten deployment zmienia**, a nie kopią katalogu.
+Powód jest w tym repo zmierzony: property, którego nikt nie ustawiał, z `matchIfMissing = true` na
+adapterze HTTP kazało aplikacji tworzyć kategorie przez własne endpointy po pętli zwrotnej — a każdy
+test to nadpisywał, więc nikt nie zauważył. Domyślna, która żyje w jednym miejscu, nie może się z sobą
+nie zgadzać.
+
+| klucz | typ | domyślna | kto czyta |
+|---|---|---|---|
+| `vidulum.ingestion.step.transport` | `String` | `in-process` | `StepTransportConfig`, `StepReplyTransportConfig` |
+| `vidulum.ingestion.step.partitions` | `int` | `1` | `IngestionKafkaConfig` |
+| `vidulum.ingestion.step.replicas` | `short` | `1` | `IngestionKafkaConfig` |
+| `vidulum.ingestion.step.retention` | `Duration` | `PT168H` | — *(do podłączenia, S12 zostawiło to otwarte)* |
+| `vidulum.ingestion.step.max-attempts` | `int` | `3` | `StepFailurePolicy` |
+| `vidulum.ingestion.step.timeout` | `Duration` | `PT5M` | `StepFailurePolicy` (deadline kroku, W3) |
+| `vidulum.ingestion.step.progress-every` | `int` | `50` | `SagaInstructions`, `ImportRowsService` |
+| `vidulum.ingestion.step.chunk-size` | `int` | `100` | `SagaInstructions` (M6) |
+| `vidulum.ingestion.rows.ttl` | `Duration` | `PT24H` | `ValidateRowsService` |
+| `vidulum.ingestion.rows.page-size` | `int` | `100` | `ImportRowsService` |
+| `vidulum.ingestion.session.retention` | `Duration` | `PT2160H` | — *(W6)* |
+| `vidulum.ingestion.session.rollback-window` | `Duration` | `PT1H` | `StepFailurePolicy` |
+| `vidulum.ingestion.policy.auto-accept-confidence` | `int` | `90` | `AutonomyPolicy`, `MaterialityFilter` |
+| `vidulum.ingestion.policy.ask-confidence-floor` | `int` | `50` | `AutonomyPolicy`, `MaterialityFilter` |
+| `vidulum.ingestion.policy.ask-only-top-share-of-value` | `double` | `0.90` | `MaterialityFilter` |
+| `vidulum.ingestion.policy.max-questions` | `int` | `7` | `MaterialityFilter` |
+| `vidulum.ingestion.policy.decision-ttl` | `Duration` | `PT24H` | `MaterialityFilter` |
+
+**Trzy klucze nie mają jeszcze czytelnika** i są tu oznaczone wprost, zamiast być pominięte: retencja
+topiców (S12 nazwało partycje i repliki, retencję zostawiło), retencja sesji (W6) i — do czasu M6 —
+rozmiar chunka poza wartością domyślną w `SagaInstructions`. Klucz bez czytelnika jest widoczny; nastawa
+bez nazwy nie jest.
+
+**Dlaczego progi polityki stoją w dwóch miejscach.** `AutonomyPolicy` jest w domenie, `IngestionProperties`
+w infrastrukturze — polityka nie może czytać właściwości bez odwrócenia kierunku, na którym ta rodzina
+stoi. Liczby są więc zapisane dwa razy celowo, a duplikacja jest unieszkodliwiona tak, jak repo robi to
+już z inną: `TransactionClassificationVocabularyTest` pilnuje słownika dzielonego przez granicę tekstową.
+**Duplikacja przez granicę wymaga testu, nie modułu.**
+
 ## Scenariusze testowe
 
 ### A. `IngestionSaga` — poziom unit, tabela przejść
