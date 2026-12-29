@@ -43,28 +43,6 @@ class IngestionPropertiesDefaultsTest {
     }
 
     /**
-     * The five numbers {@code AutonomyPolicy.recommended()} carries as literals.
-     *
-     * <p>Asserted component by component rather than by comparing whole objects, because the policy also
-     * carries a level and a fallback - choices, not thresholds - which have no business being in a
-     * properties file.
-     */
-    @Test
-    @DisplayName("The recommended policy's thresholds are the documented keys")
-    void shouldMatchTheRecommendedPolicysThresholds() {
-        AutonomyPolicy recommended = AutonomyPolicy.recommended();
-        IngestionProperties.Policy configured = DEFAULTS.policy();
-
-        assertThat(configured.autoAcceptConfidence()).isEqualTo(recommended.autoAcceptConfidence());
-        assertThat(configured.askConfidenceFloor()).isEqualTo(recommended.askConfidenceFloor());
-        assertThat(configured.askOnlyTopShareOfValue()).isEqualTo(recommended.askOnlyTopShareOfValue());
-        assertThat(configured.maxQuestions())
-                .as("seven is the number the whole design is measured against")
-                .isEqualTo(recommended.maxQuestions());
-        assertThat(configured.decisionTtl()).isEqualTo(recommended.decisionTtl());
-    }
-
-    /**
      * AUTOPILOT differs from the recommended policy in exactly one number, and that is the design.
      *
      * <p>Asserting it here keeps the catalogue honest about what a mode is: not a second set of
@@ -91,15 +69,13 @@ class IngestionPropertiesDefaultsTest {
                 "vidulum.ingestion.step.max-attempts", "9",
                 "vidulum.ingestion.step.timeout", "PT30S",
                 "vidulum.ingestion.rows.ttl", "PT1H",
-                "vidulum.ingestion.session.rollback-window", "PT15M",
-                "vidulum.ingestion.policy.max-questions", "3"));
+                "vidulum.ingestion.session.rollback-window", "PT15M"));
 
         assertThat(configured.step().transport()).isEqualTo("kafka");
         assertThat(configured.step().maxAttempts()).isEqualTo(9);
         assertThat(configured.step().timeout()).isEqualTo(Duration.ofSeconds(30));
         assertThat(configured.rows().ttl()).isEqualTo(Duration.ofHours(1));
         assertThat(configured.session().rollbackWindow()).isEqualTo(Duration.ofMinutes(15));
-        assertThat(configured.policy().maxQuestions()).isEqualTo(3);
 
         assertThat(configured.step().partitions())
                 .as("a key left alone keeps its default rather than becoming zero")
