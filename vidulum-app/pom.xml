@@ -46,6 +46,50 @@
             <version>${project.version}</version>
         </dependency>
 
+        <!-- The ingestion conductor family (v2), at compile scope so the application actually
+             contains it. Until now every one of these modules existed only on the classpath of
+             vidulum-ingestion-tests, which means the saga, staging, the writer and the account and
+             currency guards were unreachable from a running application - the pipeline was built and
+             the application did not have it.
+
+             @SpringBootApplication scans com.multi.vidulum, so the ingestion_* packages are found on
+             their own - but only if they are here. Six modules: two that carry no Spring at all
+             (canonical, intake) are needed because the conductor's configuration builds their classes
+             by hand, and four that do.
+
+             Runs alongside bank-data-ingestion (v1) on purpose: v1 answers /api/v1 for the whole
+             migration and is deleted in X4. -->
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-ingestion-canonical</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-ingestion-intake</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-ingestion-conductor</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-ingestion-staging</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-ingestion-cashflow-writer</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-ingestion-category-resolution</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
         <!-- Bank data ingestion: left vidulum-cashflow and so the bootstrap names it directly.
              It arrives here at compile scope and nowhere else at compile scope, which is the rule
              for every implementation module. -->

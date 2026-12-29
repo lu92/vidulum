@@ -24,7 +24,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class ProvisionCategoriesListener implements ProvisionCategoriesHandler {
+class ProvisionCategoriesListener implements ProvisionCategoriesHandler {
 
     private final ProvisionCategoriesService service;
     private final StepReplyPublisher replies;

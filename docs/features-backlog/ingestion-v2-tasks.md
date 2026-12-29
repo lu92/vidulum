@@ -58,8 +58,8 @@ Przeliczane skryptem. Nie edytuj ręcznie.
 
 | | P0 | P1 | P2 | P3 | razem |
 |---|---|---|---|---|---|
-| `finished` | 34 | 2 | 2 | 0 | **38** |
-| `open` | 4 | 40 | 15 | 5 | **64** |
+| `finished` | 35 | 2 | 2 | 0 | **39** |
+| `open` | 3 | 40 | 15 | 5 | **63** |
 | **razem** | 38 | 42 | 17 | 5 | **102** |
 
 ## Gotowe do wzięcia
@@ -70,7 +70,6 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 |---|---|---|---|
 | **K13** | P0 | Katalog kluczy konfiguracyjnych z wartościami domyślnymi | — |
 | **S13** | P0 | Tabela przejść sagi jako dokument, nie tylko nazwy testów | — |
-| **T11** | P0 | Bootstrap: wiring, zależności, cleanery | — |
 | **T2** | P0 | Reguły architektoniczne rodziny, zero zwolnień | — |
 | **L1** | P1 | Worker klasyfikacji i mapowanie na kontrakt silnika | L2, L3, L4 |
 | **M12** | P1 | Autoryzacja, storno i rozliczenie to jedna płatność | — |
@@ -216,7 +215,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **T8** | P1 | `open` | Storage: indeksy, wersje, cleanery | L2, M2, R1, S1, T1 | — |
 | **T9** | P1 | `open` | Kafka jako kontrakt i parytet transportów | M6, S12, T1 | — |
 | **T10** | P1 | `open` | Test słownika klasyfikacji wobec adaptera | K5, T1 | — |
-| **T11** | P0 | `open` | Bootstrap: wiring, zależności, cleanery | S5, T1 | — |
+| **T11** | P0 | **finished** | Bootstrap: wiring, zależności, cleanery | S5, T1 | — |
 | **T12** | P1 | `open` | Zegar testowy rodziny: stały i przesuwalny | T1 | — |
 | **T13** | P2 | **finished** | Atrapy kontraktu cash flow: najpierw jedna, potem żadna | — | — |
 
@@ -1823,12 +1822,24 @@ Kopia enuma po dwóch stronach granicy tekstowej jest celowa, ale rozjazd jest c
 ### T11 · Bootstrap: wiring, zależności, cleanery
 
 **PR:** `feat(app): wpięcie rodziny ingestion do bootstrapu`  
-**Priorytet:** P0 · **Status:** `open` · **Zależy od:** S5, T1 · **Odblokowuje:** —
+**Priorytet:** P0 · **Status:** **finished (2026-12-29)** · **Zależy od:** S5, T1 · **Odblokowuje:** —
 
 Sześć zależności compile w vidulum-app (bez nich moduły się zbudują, ale nie wstaną), asercje w BootstrapWiresEveryModuleTest i cztery nowe DataCleaner zbierane przez List<DataCleaner>. @SpringBootApplication skanuje com.multi.vidulum, więc pakiety ingestion_* znajdą się same — o ile są na classpathie.
 
+**ZROBIONE 2026-12-29** (status po zielonym reaktorze — patrz ostatni punkt).
+
+**Znalezisko, które to zadanie w istocie opisuje, zmierzone przed wzięciem go:** **żaden** z sześciu
+modułów rodziny v2 nie był zależnością `vidulum-app`. Saga, staging, writer, rozstrzyganie, a także
+strażnicy rachunku (**M8**) i waluty (**M7**) istniały wyłącznie na classpathzie
+`vidulum-ingestion-tests`. **Pipeline był zbudowany, a aplikacja go nie zawierała** — przez cały czas,
+gdy dokładaliśmy do niego kolejne zadania. `@SpringBootApplication` skanuje `com.multi.vidulum`, więc
+pakiety `ingestion_*` znajdują się same, ale tylko jeśli są na classpathie.
+
 **Definicja ukończenia:**
-- kontroler v2 obecny w kontekście
+- ✅ **sześć zależności `compile` w `vidulum-app`**, z komentarzem mówiącym, co naprawiają — sam blok XML
+  tego nie powie. Dwa z tych modułów (`canonical`, `intake`) celowo nie mają Springa i są potrzebne, bo
+  konfiguracja conductora buduje ich klasy ręcznie
+- ✅ kontroler v2 obecny w kontekście
 - ~~cztery cleanery widoczne jako beany~~ → **dwa**, i to jest stan faktyczny, nie obniżenie poprzeczki
   (ZMIERZONE 2026-12-26): `IngestionSessionDataCleaner` w conductorze i `IngestionRowDataCleaner` w
   stagingu. Pozostałe dwa miały należeć do `ingestion-classification` i `ingestion-category-resolution`,
@@ -1837,8 +1848,41 @@ Sześć zależności compile w vidulum-app (bez nich moduły się zbudują, ale 
   Springa, więc parser nie ma adnotacji), co wywalało start kontekstu na `StartIngestionCommandHandler`.
   Powstał `IngestionConductorConfig`, więc T11 tego już nie odkryje — a odkryłoby, bo pierwszy prawdziwy
   kontekst nad tą rodziną padł dokładnie na to
-- do sprawdzenia przy okazji: `bank-data-ingestion` deklaruje dwa startery spring-ai i nie importuje z
-  nich ani jednej klasy — ta sama nieużywana zależność, którą T1 usunęło z `vidulum-cashflow`
+- ✅ **plus `IngestionSaga` jako bean** — nie coś, co każdy test buduje sobie sam
+- ✅ **dwa cleanery widoczne jako beany**, sprawdzone po nazwie klasy
+- ✅ **nieużywany starter spring-ai usunięty** z `bank-data-ingestion`. Zapis mówił o **dwóch**, jest
+  **jeden** — drugi zniknął wcześniej; zero importów `org.springframework.ai` w module. **Sprawdzone po
+  usunięciu, czy kontekst nadal wstaje**, bo starter dostarcza beany przez autokonfigurację i brak
+  importów go nie dowodzi. Wstaje
+- **czego się spodziewałem, a nie wystąpiło:** kolizji beanów przy v1 i v2 naraz na classpathie — dwóch
+  implementacji jednego kontraktu albo zduplikowanych nazw. Kontekst wstał za pierwszym razem, co jest
+  argumentem za tym, że rozdział na `*-api` plus marker `ModuleApi` działa: obie generacje mówią do
+  cashflow przez te same kontrakty i nie wchodzą sobie w drogę
+- **dlaczego test na kompilację by tego nie wykrył** (zapisane przy asercjach): moduł nieobecny w
+  aplikacji kompiluje się tak samo dobrze jak obecny. Pyta o to wyłącznie kontekst
+- ✅ **pełny reaktor zielony: 39 modułów, 2694 testy, 12:12** — za drugim podejściem, patrz niżej
+
+**PIERWSZY PRZEBIEG PADŁ, I TO JEST NAJWAŻNIEJSZY WYNIK TEGO ZADANIA.** `ModuleBoundariesArchTest`
+zgłosił **9 naruszeń** dwóch reguł, które istnieją od dawna: osiem publicznych listenerów Kafki
+(`StepReplyListener`, `ValidateRowsListener`, `ApplyResolutionListener`, `DiscardRowsListener`,
+`MarkImportedListener`, `ImportRowsListener`, `ProvisionCategoriesListener`, `ResolveCategoriesListener`)
+oraz publiczne `IngestionRowsApiImpl`.
+
+**Ten dług narastał przez cały czas budowania v2 i nie miał jak wyjść**, bo ten test czyta
+`com.multi.vidulum` **z classpathu `vidulum-app`**, na którym tej rodziny nie było. Czyli: rodzina rosła
+**poza zasięgiem reguł, które miały jej pilnować**, a wpięcie do bootstrapu je uruchomiło. Dzień wcześniej
+trafiłem na drugą stronę tej samej monety — własne reguły granicy przeszły tam jako puste i musiałem je
+przenieść do `IngestionBoundariesArchTest`.
+
+**Wskazówka dla T2:** dwie siatki widzą co innego i pytają o co innego. `IngestionBoundariesArchTest`
+tych dziewięciu naruszeń **nie łapał** — ma reguły o granicach kontraktu cash flow, nie o widoczności
+listenerów. Część z pozostałych ośmiu reguł trzeba będzie sprawdzić w obu miejscach.
+
+- ✅ **naprawione: dziewięć klas straciło `public`.** Sprawdzone przed cięciem, nie po: żaden listener nie
+  jest nigdzie nazwany po imieniu, a `IngestionRowsApiImpl` tylko przez własny test komponentowy, który
+  leży w **tym samym pakiecie** — więc widoczność pakietowa wystarcza
+- **drobiazg metodyczny:** ósmy listener (`ValidateRowsListener`) nie zmieścił się w pierwszym wycinku
+  logu, który obejrzałem. Naprawa z pamięci zamiast z pełnej listy zostawiłaby jeden
 
 **Pliki:** `vidulum-app/pom.xml`, `vidulum-app/src/test/java/com/multi/vidulum/BootstrapWiresEveryModuleTest.java`
 **Specyfikacja:** [10](ingestion-conductor-design/10-granice-artefaktow.md) §8
@@ -3951,7 +3995,7 @@ flowchart LR
     T8["T8 Storage: indeksy, wersje, cleanery"]:::p1
     T9["T9 Kafka jako kontrakt i parytet transpo…"]:::p1
     T10["T10 Test słownika klasyfikacji wobec adap…"]:::p1
-    T11["T11 Bootstrap: wiring, zależności, cleane…"]:::p0
+    T11["T11 Bootstrap: wiring, zależności, cleane…"]:::done
     T12["T12 Zegar testowy rodziny: stały i przesu…"]:::p1
     T13["T13 Atrapy kontraktu cash flow: najpierw…"]:::done
     U1["U1 Ekran startu i trzy odmowy wejściowe"]:::p1

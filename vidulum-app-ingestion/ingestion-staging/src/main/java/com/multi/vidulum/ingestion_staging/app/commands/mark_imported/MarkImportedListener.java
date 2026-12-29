@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class MarkImportedListener implements MarkImportedHandler {
+class MarkImportedListener implements MarkImportedHandler {
 
     private final MarkImportedService service;
     private final StepReplyPublisher replies;

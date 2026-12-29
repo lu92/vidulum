@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class DiscardRowsListener implements DiscardRowsHandler {
+class DiscardRowsListener implements DiscardRowsHandler {
 
     private final DiscardRowsService service;
     private final StepReplyPublisher replies;

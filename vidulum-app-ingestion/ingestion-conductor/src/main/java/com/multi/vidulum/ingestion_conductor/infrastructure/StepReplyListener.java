@@ -32,7 +32,7 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = StepTransportConfig.TRANSPORT_PROPERTY, havingValue = "kafka")
-public class StepReplyListener implements StepReplyHandler {
+class StepReplyListener implements StepReplyHandler {
 
     private final RecordStepReplyCommandHandler bookings;
 

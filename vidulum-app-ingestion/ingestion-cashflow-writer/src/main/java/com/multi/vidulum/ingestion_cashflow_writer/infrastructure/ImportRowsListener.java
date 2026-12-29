@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class ImportRowsListener implements ImportRowsHandler {
+class ImportRowsListener implements ImportRowsHandler {
 
     private final ImportRowsService service;
     private final StepReplyPublisher replies;

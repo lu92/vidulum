@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class ApplyResolutionListener implements ApplyResolutionHandler {
+class ApplyResolutionListener implements ApplyResolutionHandler {
 
     private final ApplyResolutionService service;
     private final StepReplyPublisher replies;

@@ -6,6 +6,9 @@ import com.multi.vidulum.cashflow.api.CashFlowImportQueryModuleApi;
 import com.multi.vidulum.cashflow.api.CashFlowModuleApi;
 import com.multi.vidulum.cashflow.api.CashFlowSkeletonModuleApi;
 import com.multi.vidulum.cashflow.api.forecast.CashFlowForecastApi;
+import com.multi.vidulum.ingestion_conductor.app.IngestionRestController;
+import com.multi.vidulum.ingestion_conductor.saga.IngestionSaga;
+import com.multi.vidulum.shared.DataCleaner;
 import com.multi.vidulum.exchange_connection.api.ExchangeConnectionApi;
 import com.multi.vidulum.portfolio.api.PortfolioModuleApi;
 import com.multi.vidulum.quotation.api.QuotationApi;
@@ -71,6 +74,26 @@ class BootstrapWiresEveryModuleTest extends AppIntegrationTest {
                 .as("and it is the same object behind all of them, which is why narrowing a field "
                         + "changed no wiring")
                 .isSameAs(context.getBean(CashFlowImportModuleApi.class));
+
+        // Task T11: the conductor family is in the application, not only on a test module's classpath.
+        // Until T11 none of these six modules was a dependency of vidulum-app - the saga, staging, the
+        // writer and the account and currency guards all existed and none of them was reachable from a
+        // running application. A test asserting the classes compile would not have noticed; only asking
+        // the context does.
+        assertThat(context.getBeansOfType(IngestionRestController.class))
+                .as("the v2 endpoint the owner's browser calls")
+                .hasSize(1);
+        assertThat(context.getBean(IngestionSaga.class))
+                .as("the saga is a bean, not something each test builds for itself")
+                .isNotNull();
+
+        // Two cleaners, which is the measured number rather than a lowered bar: the other two would
+        // belong to ingestion-classification and ingestion-category-resolution, and the first of those
+        // has no class yet. The count grows with L2, not here.
+        assertThat(context.getBeansOfType(DataCleaner.class).values())
+                .as("a new @Document entity must reach a cleaner, or the next test run inherits its rows")
+                .extracting(cleaner -> cleaner.getClass().getSimpleName())
+                .contains("IngestionSessionDataCleaner", "IngestionRowDataCleaner");
 
         assertThat(context.getBeansOfType(CashFlowForecastApi.class))
                 .as("the forecast answers for itself. Its one consumer used to ask for month "
