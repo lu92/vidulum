@@ -30,14 +30,29 @@
 
     <dependencies>
         <!--
-            Enough for the fallback resolver Z4 needs: the group vocabulary, the step protocol, and
-            Spring to be a bean in. No Mongo - this worker remembers nothing yet; durable mappings and
-            the six-priority ladder are R1 and R2, and they are what will add a repository here.
+            The group vocabulary, the step protocol, what this cash flow has been taught, and storage to
+            remember it in. The note that used to stand here said "No Mongo - this worker remembers
+            nothing yet"; R1 gave it durable mappings and R2 the ladder that reads them, so it does.
+            Mongo arrived transitively in the meantime, which compiles and says nothing - a pom lists
+            data-mongodb to state that this module PERSISTS, the same way spring-kafka states that it
+            speaks events.
         -->
         <dependency>
             <groupId>com.multi</groupId>
             <artifactId>vidulum-ingestion-canonical</artifactId>
             <version>${project.version}</version>
+        </dependency>
+        <!-- PatternMatches: the ladder's PATTERN rung reads what this cash flow has been taught about a
+             counterparty. The contract, not the engine - which module answers matchLearned, and whether
+             a model is involved at all, is deliberately not this module's business. -->
+        <dependency>
+            <groupId>com.multi</groupId>
+            <artifactId>vidulum-bank-data-ai-categorization-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-mongodb</artifactId>
         </dependency>
         <dependency>
             <groupId>com.multi</groupId>

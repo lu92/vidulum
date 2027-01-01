@@ -83,6 +83,27 @@ class ProtocolValueTypesTest {
         assertThat(snapshot.contains(new CategoryName("Zakupy kartą"), Type.INFLOW)).isFalse();
     }
 
+    /**
+     * The case the javadoc describes and the only test above never asked for.
+     *
+     * <p>{@code parentOf} promises "null when the category is top-level or unknown" and threw
+     * {@code NullPointerException} for the first of those, because it mapped to the parent before
+     * {@code findFirst}, and {@code findFirst} refuses a null element. It survived because the test above
+     * asks about a subcategory, so the documented path was never taken until the category ladder (R2)
+     * became this method's first production caller. <b>A method with one test and no caller is tested
+     * for the case its author happened to think of.</b>
+     */
+    @Test
+    void categorySnapshotAnswersNullForATopLevelParentRatherThanThrowing() {
+        CategorySnapshot snapshot = new CategorySnapshot(List.of(
+                new CategoryEntry(ROZRYWKA, null, Type.OUTFLOW),
+                new CategoryEntry(new CategoryName("Zakupy kartą"), ROZRYWKA, Type.OUTFLOW)));
+
+        assertThat(snapshot.parentOf(ROZRYWKA, Type.OUTFLOW)).isNull();
+        assertThat(snapshot.parentOf(new CategoryName("Nobody knows this one"), Type.OUTFLOW)).isNull();
+        assertThat(snapshot.parentOf(new CategoryName("Zakupy kartą"), Type.OUTFLOW)).isEqualTo(ROZRYWKA);
+    }
+
     /** The invariant to assert instead of absolute group counts, which are only facts after a run. */
     @Test
     void groupSummarySharesSumToOne() {

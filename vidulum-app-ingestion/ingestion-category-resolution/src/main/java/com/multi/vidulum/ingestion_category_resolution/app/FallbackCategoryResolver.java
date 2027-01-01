@@ -62,8 +62,16 @@ public class FallbackCategoryResolver {
      */
     public static final CategoryName UNCATEGORIZED = new CategoryName("Uncategorized");
 
-    /** Movements between the owner's own accounts, which are neither income nor spending. */
-    public static final CategoryName SELF_TRANSFERS = new CategoryName("Self Transfers");
+    /**
+     * Movements between the owner's own accounts, which are neither income nor spending.
+     *
+     * <p>Borrowed from {@link CategoryLadder#SELF_TRANSFER_CATEGORY}, which takes it from the engine's
+     * contract, rather than spelled again here. It read {@code "Self Transfers"} until it turned out the
+     * old import path writes the contract's name for the same movement - and self-transfers are
+     * {@code 141 of 1193} fixture rows, so two spellings meant two categories for the commonest decision
+     * either path makes. {@link #UNCATEGORIZED} stays English because nothing else names that one.
+     */
+    public static final CategoryName SELF_TRANSFERS = CategoryLadder.SELF_TRANSFER_CATEGORY;
 
     /**
      * A resolution for every group handed in, so nothing is left open.

@@ -16,6 +16,9 @@ Sekcje **Postęp**, **Gotowe do wzięcia** i **Graf zależności** są **wyprowa
 nieznane id, duplikaty i wpisy w kolumnie „odblokowuje", którym po drugiej stronie nie odpowiada
 zależność. Tryb `--check` nadaje się do CI.
 
+**Ścieżka jest obowiązkowa.** Bez niej skrypt bierze tablicę OKX i melduje „up to date (142 tasks)" —
+co czyta się jak sukces, a jedynym sygnałem jest liczba zadań niezgodna z tą tablicą (102).
+
 **Dla świeżej sesji:** zacznij od „Gotowe do wzięcia" — to zadania otwarte, których wszystkie
 zależności są zrobione. Opis każdego zadania, wraz z gotowym tytułem PR i definicją ukończenia,
 jest w „Opisy zadań" niżej. Co zostało zrobione i czego się przy tym nauczyliśmy — w „Dziennik".
@@ -58,9 +61,9 @@ Przeliczane skryptem. Nie edytuj ręcznie.
 
 | | P0 | P1 | P2 | P3 | razem |
 |---|---|---|---|---|---|
-| `finished` | 37 | 3 | 2 | 0 | **42** |
-| `open` | 1 | 39 | 15 | 5 | **60** |
-| **razem** | 38 | 42 | 17 | 5 | **102** |
+| `finished` | 37 | 4 | 2 | 0 | **43** |
+| `open` | 1 | 38 | 16 | 5 | **60** |
+| **razem** | 38 | 42 | 18 | 5 | **103** |
 
 ## Gotowe do wzięcia
 
@@ -73,7 +76,9 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **M12** | P1 | Autoryzacja, storno i rozliczenie to jedna płatność | — |
 | **M14** | P1 | Pusty kontrahent: opłata banku nie ma drugiej strony | — |
 | **M6** | P1 | Chunkowanie polecenia walidacji | T9 |
-| **R2** | P1 | CategoryLadder: sześć priorytetów w jednej kopii | R3, R5, R9 |
+| **R3** | P1 | Przebieg pierwszy: darmowa drabina bez modelu | R4 |
+| **R5** | P1 | Plan kategorii: rodzice przed dziećmi | R10 |
+| **R9** | P1 | Generyczne kategorie banku nie są dopasowaniem | — |
 | **S11** | P1 | Podgląd wierszy sesji przez staging-api | — |
 | **S15** | P1 | Endpoint przerwania sesji | U7 |
 | **S17** | P1 | Tryb sesji: backfill czy dowgranie | S18, S20, U8, X8 |
@@ -87,6 +92,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **X9** | P1 | confirmBalance w cashflow-api | S18 |
 | **Z3** | P1 | Wycofanie importu z prawdziwymi liczbami | W2 |
 | **M9** | P2 | Która data rządzi miesiącem transakcji | — |
+| **R11** | P2 | Jeden język nazw kategorii, razem z promptami | — |
 | **R7** | P2 | Zapominanie: pierwszy konsument forget | W2 |
 | **W1** | P2 | Ponowienia, backoff i rozróżnienie FAILED/REJECTED | W3 |
 | **W4** | P2 | DLQ dla poleceń i odpowiedzi | X3 |
@@ -179,7 +185,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | # | prio | status | zadanie | zależy od | odblokowuje |
 |---|---|---|---|---|---|
 | **R1** | P1 | **finished** | Moduł rozstrzygania i trwałe mapowania | K7 | R2, R6, R7, T8 |
-| **R2** | P1 | `open` | CategoryLadder: sześć priorytetów w jednej kopii | K8, R1 | R3, R5, R9 |
+| **R2** | P1 | **finished** | CategoryLadder: sześć priorytetów w jednej kopii | K8, R1 | R3, R5, R9 |
 | **R3** | P1 | `open` | Przebieg pierwszy: darmowa drabina bez modelu | R2 | R4 |
 | **R4** | P1 | `open` | Przebieg drugi z sugestiami i progami | L3, R3 | R8, T4 |
 | **R5** | P1 | `open` | Plan kategorii: rodzice przed dziećmi | R2 | R10 |
@@ -188,6 +194,7 @@ Zadania otwarte, których **wszystkie zależności są zrobione**.
 | **R8** | P1 | `open` | Drugi upload tego samego banku nie pyta o nic | R4, R6 | — |
 | **R9** | P1 | `open` | Generyczne kategorie banku nie są dopasowaniem | R2 | — |
 | **R10** | P2 | `open` | Próg tworzenia nowej kategorii dla ogona | R5 | — |
+| **R11** | P2 | `open` | Jeden język nazw kategorii, razem z promptami | — | — |
 
 ### W — Wytrzymałość
 
@@ -1481,17 +1488,90 @@ tutaj"*. `BootstrapWiresEveryModuleTest` asertuje teraz trzy.
 ### R2 · CategoryLadder: sześć priorytetów w jednej kopii
 
 **PR:** `feat(ingestion): drabina rozstrzygania kategorii w jednym miejscu`  
-**Priorytet:** P1 · **Status:** `open` · **Zależy od:** K8, R1 · **Odblokowuje:** R3, R5, R9
+**Priorytet:** P1 · **Status:** **finished (2026-12-30)** · **Zależy od:** K8, R1 · **Odblokowuje:** R3, R5, R9
 
 Self-transfer, dopasowanie bezpośrednie, wzorzec wyuczony, mapowanie, słowo klasyfikacji, sugestia AI — w tej kolejności, raz. Dziś drabina stoi w dwóch kopiach (763 i 436 linii), które już się rozjechały co do priorytetów.
 
 **Definicja ukończenia:**
-- test parametryzowany po ResolutionSource.values(): każde źródło kiedyś wygrywa
-- grupa pasująca do wszystkiego rozstrzyga się najwyższym
-- matchLearned raz na przebieg, nie per grupa
+- ✅ test parametryzowany po ResolutionSource.values(): każde źródło kiedyś wygrywa —
+  `shouldLetEverySourceWinSomewhere`, z `USER` i `FALLBACK` wyłączonymi i **osobną asercją, że drabina
+  nigdy ich nie wystawia** (`shouldNeverAnswerWithASourceThatIsNotItsToGive`); samo wykluczenie
+  z parametrów powiedziałoby tylko, że ich nie testujemy
+- ✅ grupa pasująca do wszystkiego rozstrzyga się najwyższym — `shouldSettleOnTheHighestRungWhenEverythingMatches`
+- ✅ matchLearned raz na przebieg, nie per grupa — **strukturalnie**: drabina dostaje `PatternMatches`
+  jako wartość i nie ma referencji do `TransactionCategorizationApi`, więc nie ma czym zawołać go per
+  grupę. Miejsce wołania raz na przebieg powstaje w R3
 
 **Pliki:** `vidulum-app-ingestion/ingestion-category-resolution/`
 **Specyfikacja:** [07](ingestion-conductor-design/07-ingestion-category-resolution.md) §A
+
+**Co powstało:** `CategoryLadder` (sześć szczebli w metodzie `settle`), `LadderResult`
+(`resolved` + `open` + `plan`) i `Thresholds` w `ingestion-conductor-api` — 20 testów drabiny, 40 w module.
+
+**Czego nie dowiodło dwadzieścia zielonych testów.** Kolejność szczebli to cała treść tego zadania,
+więc sprawdziłem ją sabotażem: sześć przestawień sąsiadujących par, każde osobno, z przywróceniem
+i `diff -q` na końcu. Pierwszy przebieg złapał **pięć z sześciu**:
+
+| przestawienie | czy test padł |
+|---|---|
+| pattern ponad direct | **nie** — test przechodził z niewłaściwego powodu |
+| mapping ponad pattern | tak |
+| mapping ponad direct | tak |
+| classification ponad mapping | tak |
+| ai ponad classification | **nie** — żaden test nie trzymał obu naraz |
+| direct ponad self | tak |
+
+Oba przecieki są tej samej natury — **test, który przechodzi, bo przeciwnik nie wystartował**:
+
+- `shouldPreferDirectOverPattern` kierował wzorzec na kategorię, której nie było w snapshocie, a
+  szczebel wzorca sam odmawia nazwania kategorii nieistniejącej w cash flow. DIRECT wygrywał walkowerem,
+  w dowolnej kolejności. Naprawa: obie kategorie w snapshocie, więc o wyniku decyduje wyłącznie kolejność.
+- Szczebel AI strzela dopiero od przebiegu drugiego, a wszystkie testy słowa klasyfikacji szły w
+  pierwszym — więc **żaden test nie miał jednocześnie słowa klasyfikacji i sugestii modelu**, a to jedyna
+  sytuacja, w której ta para o czymkolwiek decyduje. Doszedł
+  `shouldPreferTheClassificationWordOverAConfidentModel` (pass 2, confidence 99 → wygrywa CLASSIFICATION).
+
+Po obu naprawach **sześć z sześciu** przestawień wywraca dokładnie jeden test.
+
+**Defekt w artefakcie kontraktu, który wyszedł dopiero przy pierwszym wołającym.**
+`CategorySnapshot.parentOf` obiecuje w javadoc „null when the category is top-level or unknown",
+a rzucało `NullPointerException` właśnie dla pierwszego z tych przypadków: mapowało na rodzica
+**przed** `findFirst`, a `findFirst` odmawia elementu `null`. Kolejność dwóch operacji strumienia to
+cała naprawa — `.findFirst().map(CategoryEntry::parent)` zamiast odwrotnie, bo `Optional.map` zwraca
+puste dla `null`. Przetrwało, bo metoda miała **jednego wołającego: test pytający o podkategorię**.
+Udokumentowana ścieżka nie została nigdy przejechana, dopóki drabina nie stała się pierwszym
+produkcyjnym wołającym. Dopisany `categorySnapshotAnswersNullForATopLevelParentRatherThanThrowing`,
+sprawdzony sabotażem (cofnięcie kolejności → NPE w dokładnie tym teście).
+
+**Uzupełnienie c1 (2027-01-01): szczebel klasyfikacji pyta kontrakt, nie własną mapę.** Wyszło
+z pytania o zagraniczne konto. Drabina miała własną kopię mapowania słowo → kategoria, która
+(a) nazywała **cztery słowa spoza słownictwa** — TAX, LOAN, INSURANCE, SALARY, **0 wierszy na 1193**
+w obu fixture'ach — i gubiła trzy, które słownictwo ma (`CASH_WITHDRAWAL` to **15 prawdziwych
+wierszy** Pekao); (b) była **trzecią kopią** mapowania, które kontrakt silnika już trzymał, w innym
+języku. Jedna opłata bankowa dostałaby więc `Opłaty bankowe` starą ścieżką i `Bank fees` nową —
+dwie kategorie dla jednego faktu, sumowane w prognozie osobno.
+
+Mapa skasowana; szczebel woła `CategorizationSuggestions.AutoCategorizableSuggestion`, dostając przy
+okazji rodzica (`Zarządzanie kontem`), o którym nie wiedział. W ten sam sposób ujednolicony
+`SELF_TRANSFER_CATEGORY` — bo self-transfery to **141 z 1193** wierszy, najczęstsza decyzja obu
+ścieżek. `SELF_TRANSFER` jest tu **świadomie odmawiany** mimo że kontrakt ma dla niego nazwę: szczebel
+wyżej klucza na fladze liczonej z faktycznych kont właściciela, a adapter *mówiący* „przelew własny"
+nie może tego przesądzać — gdy oba źródła się nie zgadzają, to kontrola kont jest tą, która sprawdziła.
+
+Dowód, że to jedna kopia, a nie dwie zgodne: pierwszy sabotaż (podmiana nazwy w kontrakcie) **nic nie
+wykrył**, bo asercja testu też bierze nazwę z kontraktu — obie strony ruszyły się razem. Dopiero
+sabotaż kasujący `BANK_FEE` z kontraktu wywrócił **4 testy**, bo test jest sterowany
+`TransactionClassification.values()`, nie mapą. **Sabotaż, który zmienia oba końce naraz, niczego nie
+dowodzi.**
+
+Język nazw wymyślanych został świadomie **poza** c1 i jest osobnym zadaniem **R11** — jego zmierzony
+zakres to cały słownik produktu razem z promptami (52 asercje na literały, dwa buildery promptów,
+czwarta kopia inline w `StageTransactionsCommandHandler`), a nie pięć stringów.
+
+> **Metoda z jednym testem i bez wołającego jest przetestowana dla przypadku, o którym akurat pomyślał
+> autor.** To ten sam wzorzec, co pięć razy wcześniej na tej tablicy — mechanizm napisany,
+> przetestowany i niepodłączony — tyle że tu brak wołającego ukrył nie martwy kod, lecz **błąd w kodzie
+> żywym i zielonym**.
 
 ### R3 · Przebieg pierwszy: darmowa drabina bez modelu
 
@@ -1589,6 +1669,23 @@ Po pierwszym imporcie drugi plik tego samego banku rozstrzyga się na prioryteta
 - lista generycznych w jednym miejscu, z Inne, Bez kategorii, Uncategorized i pustą
 - wiersz z kategorią generyczną przechodzi do wzorców i AI, nie do dopasowania bezpośredniego
 - test: 265 wierszy Pekao nie rozstrzyga się priorytetem 0
+- **lista obowiązuje oba miejsca, nie tylko drabinę** — patrz niżej
+
+**Korekta zakresu (2026-12-30, z analizy R2).** Lista musi obowiązywać także
+`FallbackCategoryResolver.categoryFor`, które dziś pożycza `bankCategory()` dosłownie, a jedynym
+filtrem jest „niepuste". Inaczej domyka się pętla: **fallback zakłada kategorię-kosz, a drabina ją
+potem utwierdza** — przy drugim imporcie szczebel 0 dopasowuje do niej bezpośrednio, z
+`confidence 100` i źródłem DIRECT, mijając wzorce i model. Kosz wygląda wtedy na pewną decyzję.
+
+**Lista jest związana z językiem i to jest jej granica.** Siedem słów (pięć polskich, dwa
+angielskie) nie łapie niemieckiego „Sonstiges", hiszpańskiego „Otros" ani francuskiego „Divers" —
+więc dla zagranicznego wyciągu pętla wyżej odpala mimo R9. Dopasowanie bezpośrednie kończy na
+`findIgnoringCase`, czyli dopasowuje **tylko kategorię, którą cash flow już ma**, więc świeży cash
+flow jest bezpieczny; groźny jest dopiero drugi import. Dwa wyjścia, oba poza R9: sygnał z adaptera
+(„to jest generyczna kategoria banku" jako fakt w zamkniętym słowniku, nie słowo do zgadywania),
+albo próg statystyczny (kategoria pokrywająca >N% wyciągu przy niskiej różnorodności merchantów jest
+koszem niezależnie od języka). Pierwsze jest zgodne z zasadą „kontrakt tekstowy z zamkniętym
+słownikiem, nie współdzielony typ"; drugie nie potrzebuje słownika wcale.
 
 **Pliki:** `vidulum-app-ingestion/ingestion-category-resolution/`
 **Specyfikacja:** [11](ingestion-conductor-design/11-znaleziska-z-danych.md)
@@ -1607,6 +1704,46 @@ Plan kategorii dla Nest to 4 pozycje, dla Pekao 38 — z czego 11 dotyczy grup p
 
 **Pliki:** `vidulum-app-ingestion/ingestion-category-resolution/`
 **Specyfikacja:** [11](ingestion-conductor-design/11-znaleziska-z-danych.md)
+
+### R11 · Jeden język nazw kategorii, razem z promptami
+
+**PR:** `refactor(ingestion): jeden język nazw kategorii w całym produkcie`  
+**Priorytet:** P2 · **Status:** `open` · **Zależy od:** — · **Odblokowuje:** —
+
+Nazwy kategorii, które aplikacja **wymyśla**, są dziś w dwóch językach naraz: kontrakt silnika mówi
+`Opłaty bankowe` / `Zarządzanie kontem`, a `FallbackCategoryResolver` mówi `Uncategorized`. Zadanie
+c1 ujednoliciło **jedno** mapowanie (klasyfikacja + self-transfer biorą nazwę z kontraktu), ale to
+był zabieg na duplikacji, nie na języku — i świadomie zostawił resztę.
+
+**Dlaczego to osobne zadanie, a nie wtrącenie.** Zmierzone przy c1: sensowny zakres to nie pięć
+stringów w kontrakcie, lecz cały słownik kategorii produktu **razem z promptami**. Tabele w
+`EnrichmentPromptBuilder` i `AiCategorizationPromptBuilder` każą modelowi zwracać polskie nazwy
+(`Rozrywka`, `Zakupy spożywcze`, `Przelewy przychodzące`), więc przepisanie samego kontraktu
+rozjechałoby mapowanie z promptem. Do tego dochodzą **52 asercje na literały** w czterech plikach
+testowych (`CashFlowForecastProcessorTest` 25, `SelfTransferDetectionIntegrationTest` 24,
+`ImportRowsComponentTest` 2, `CashFlowMonthlyForecastTest` 1) oraz druga kopia hard-kodowana inline
+w `StageTransactionsCommandHandler:299-300`.
+
+**Czego to zadanie NIE załatwi, i to jest jego granica.** Jeden język nazw wymyślanych **nie daje
+jednego języka w cash flow**. Dopasowanie bezpośrednie (szczebel 0 drabiny) i fallback **pożyczają
+słowo banku dosłownie** — i tak ma być, bo tłumaczenie go byłoby wymyśleniem kategorii, której
+wyciąg nie ma. Polski użytkownik zobaczy więc `Artykuły spożywcze` od banku obok nazw wymyślonych,
+w którymkolwiek języku je wybierzemy. **Uzasadnienie „dwa języki w cash flow są gorsze niż jeden
+niewłaściwy" jest fałszywe** i nie wolno go użyć do uzasadnienia tego zadania — mieszanka zostanie
+tak czy inaczej. Prawdziwy powód jest węższy: **nazwy, które wymyślamy sami, mają być spójne między
+sobą**, żeby ten sam fakt nie dostał dwóch kategorii.
+
+**Definicja ukończenia:**
+- jeden język nazw wymyślanych, wybrany świadomie i zapisany tu jako decyzja
+- kontrakt, `FallbackCategoryResolver`, `CategoryLadder` i inline w `StageTransactionsCommandHandler`
+  mówią tym samym językiem
+- tabele kategorii w obu builderach promptów zgadzają się z mapowaniem
+- test, który pada, gdy prompt zacznie zwracać nazwę spoza słownika — inaczej rozjazd jest cichy
+- żadnej asercji na literał nazwy: testy biorą nazwę ze źródła, które ją definiuje
+
+**Pliki:** `bank-data-ai-categorization-api`, `bank-data-adapter`, `bank-data-ingestion`,
+`ingestion-category-resolution`
+**Specyfikacja:** — (decyzja produktowa, nie ma specyfikacji)
 
 ### W1 · Ponowienia, backoff i rozróżnienie FAILED/REJECTED
 
@@ -3721,10 +3858,14 @@ asercje: każda grupa niesie decyzję, cash flow ma niepuste listy kategorii, li
 `GroupRecord` tych pól **nie przechowuje**. Resolver dostaje grupy pozbawione dokładnie tych trzech, na
 których stoi jego drabinka, więc wszystkie 22 spadają na ostatni szczebel: plan to
 `[Uncategorized/OUTFLOW, Uncategorized/INFLOW]`, dwie kategorie zamiast DoD-owych jedenastu.
-Nazwy, które ten resolver **wymyśla**, są angielskie (`Uncategorized`, `Self Transfers`) —
-`Uncategorized` tym samym słowem i tą samą pisownią co `CanonicalRow.UNCATEGORIZED` i
-`MAP_TO_UNCATEGORIZED`. Te, które **pożycza** od banku, zostają w języku wyciągu, bo
-przetłumaczenie ich byłoby wymyśleniem kategorii, której wyciąg nie ma.
+Nazwy, które ten resolver **wymyśla**, były wtedy angielskie (`Uncategorized`, `Self Transfers`).
+**Poprawione 2027-01-01 (c1):** `SELF_TRANSFERS` bierze teraz nazwę z kontraktu silnika, bo stara
+ścieżka importu zapisuje dla tego samego ruchu `Przelewy własne`, a self-transfery to **141 z 1193**
+wierszy fixture'ów — dwie pisownie znaczyły dwie kategorie dla najczęstszej decyzji obu ścieżek.
+`Uncategorized` zostaje angielskie, bo nic innego tej kategorii nie nazywa, i tym samym słowem oraz
+tą samą pisownią co `CanonicalRow.UNCATEGORIZED` i `MAP_TO_UNCATEGORIZED`. Te, które **pożycza** od
+banku, zostają w języku wyciągu, bo przetłumaczenie ich byłoby wymyśleniem kategorii, której wyciąg
+nie ma. Język nazw wymyślanych jako całość to osobne zadanie — **R11**.
 Zmierzone, nie zgadnięte: fixture ma `bankCategory` w **402 z 402** wierszy i sześć różnych wartości.
 
 Do rozstrzygnięcia przy domykaniu Z4: `GroupRecord` niesie to, czym grupa jest, albo resolver czyta te
@@ -4100,7 +4241,7 @@ flowchart LR
     M12["M12 Autoryzacja, storno i rozliczenie to…"]:::p1
     M14["M14 Pusty kontrahent: opłata banku nie ma…"]:::p1
     R1["R1 Moduł rozstrzygania i trwałe mapowania"]:::done
-    R2["R2 CategoryLadder: sześć priorytetów w j…"]:::p1
+    R2["R2 CategoryLadder: sześć priorytetów w j…"]:::done
     R3["R3 Przebieg pierwszy: darmowa drabina be…"]:::p1
     R4["R4 Przebieg drugi z sugestiami i progami"]:::p1
     R5["R5 Plan kategorii: rodzice przed dziećmi"]:::p1
@@ -4109,6 +4250,7 @@ flowchart LR
     R8["R8 Drugi upload tego samego banku nie py…"]:::p1
     R9["R9 Generyczne kategorie banku nie są dop…"]:::p1
     R10["R10 Próg tworzenia nowej kategorii dla og…"]:::p2
+    R11["R11 Jeden język nazw kategorii, razem z p…"]:::p2
     S1["S1 Encja sesji: jedna maszyna stanów z F…"]:::done
     S2["S2 IngestionSaga jako czysta funkcja"]:::done
     S3["S3 StepDispatcher in-process i przełączn…"]:::done
