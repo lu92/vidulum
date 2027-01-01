@@ -463,6 +463,9 @@ annotation exists proves nothing; assert the index is in the database
 | ingestion `staging` | `StagingDataCleaner` | StagingSessionEntity, StagedTransactionEntity |
 | ingestion `mappings` | `CategoryMappingDataCleaner` | CategoryMappingEntity |
 | ingestion `importing` | `ImportJobDataCleaner` | ImportJobEntity |
+| ingestion v2 `session` | `IngestionSessionDataCleaner` | IngestionSessionEntity |
+| ingestion v2 `rows` | `IngestionRowDataCleaner` | IngestionRowEntity |
+| ingestion v2 `category-resolution` | `IngestionCategoryMappingDataCleaner` | CategoryMappingEntity (v2's own) |
 | bank_data_ai_categorization | `AiCategorizationDataCleaner` | PatternMappingEntity |
 | bank_data_adapter | `BankDataAdapterDataCleaner` | AiCsvTransformationDocument, MappingRules |
 | user_financial_profile | `UserFinancialProfileDataCleaner` | UserFinancialProfileEntity |
@@ -492,13 +495,10 @@ When the user asks to "restart Docker" or "rebuild Docker image", **ALWAYS** per
 #   unzip -p /tmp/m.jar <YourClass>.class | grep -ac <yourNewMethod>
 ./mvnw clean package -DskipTests
 
-# 2. Build fresh Docker image WITHOUT CACHE
-# IMPORTANT: Always use --no-cache to ensure latest JAR is used
-# IMPORTANT: Always use vidulum-app:latest (NOT vidulum:latest)
+# 2. Build fresh image (see the three flags below)
 docker build --no-cache -t vidulum-app:latest .
 
 # 3. Stop and remove all containers AND VOLUMES (clean slate)
-# The -v flag removes all volumes (MongoDB data, Kafka data, etc.)
 docker-compose -f docker-compose-final.yml down -v
 
 # 4. Start fresh from scratch
@@ -559,12 +559,6 @@ UI mockups → `docs/design/` · reference docs → repo root or `docs/` root.
 | `docs/FEATURES_BACKLOG_DETAILED.md` | detailed description of all unimplemented features |
 | `docs/manual-testing/CASHFLOW_IMPORT_TEST_GUIDE.md` | **manual CSV import walkthrough** |
 | `tools/task-board/refresh.py` | regenerates a task board's derived sections and validates its dependency graph |
-
-## Manual Testing - CSV Import Flow
-
-See **`docs/manual-testing/CASHFLOW_IMPORT_TEST_GUIDE.md`** for the full walkthrough; the
-consistency rules and the error table are under "CSV Import Business Flow" above. Start from the
-clean slate the Docker rebuild above gives you — `down -v` is the part that matters.
 
 ## Error Handling Guidelines
 

@@ -60,15 +60,24 @@ public record CategorySnapshot(List<CategoryEntry> categories) {
                 .findFirst();
     }
 
-    /** The parent, or null when the category is top-level or unknown. */
+    /**
+     * The parent, or null when the category is top-level or unknown.
+     *
+     * <p><b>The {@code findFirst} comes after the {@code map}, and that order is the whole fix.</b> The
+     * other way round - {@code .map(CategoryEntry::parent).findFirst()} - throws
+     * {@code NullPointerException} for exactly the case this method documents, because
+     * {@code findFirst} refuses a null element. It stood that way until the category ladder (R2) became
+     * its first production caller; its only test asked about a subcategory, so the top-level path, the
+     * one the javadoc describes, was never taken.
+     */
     public CategoryName parentOf(CategoryName name, Type type) {
         if (name == null || type == null) {
             return null;
         }
         return categories.stream()
                 .filter(entry -> entry.type() == type && entry.name().equals(name))
-                .map(CategoryEntry::parent)
                 .findFirst()
+                .map(CategoryEntry::parent)
                 .orElse(null);
     }
 
